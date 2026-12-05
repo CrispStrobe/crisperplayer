@@ -489,10 +489,11 @@ audio.onplay = () => { trackWasPlaying = true; controls(); };
 audio.onpause = () => { if (!audio.ended) trackWasPlaying = false; controls(); safe(checkpoint)(); };
 audio.onseeked = () => { progress(); safe(checkpoint)(); };
 audio.onended = safe(async () => {
-  const advance = trackWasPlaying && !loading && !restoring;
+  const book = selected, token = generation;
+  const advance = book && trackWasPlaying && !loading && !restoring;
   trackWasPlaying = false;
   await checkpoint();
-  if (advance && selected && selected.track + 1 < tracks.length) await switchTrack(selected.track + 1, 0, true);
+  if (advance && book === selected && token === generation && book.track + 1 < tracks.length) await switchTrack(book.track + 1, 0, true);
   else controls();
 });
 audio.onerror = () => {

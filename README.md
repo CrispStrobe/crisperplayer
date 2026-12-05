@@ -136,7 +136,7 @@ before app-store or binary distribution. Existing license notices are preserved.
 ## Current scope
 
 - Android and iOS playback, with notification/lock-screen controls and background audio.
-- Desktop playback using the native macOS backend or media_kit on Linux/Windows.
+- Desktop playback using the native macOS backend or the Glint decoder and native audio output on Linux/Windows.
 - Imports copy selected audio into application storage; deleting a book removes its managed copies, not the source files.
 - Multi-file books use natural filename order and measured per-track durations. Unknown durations remain unknown until the decoder provides them.
 - Resume positions, bookmarks and listening history are stored locally. Bookmarks restore the book and physical track as well as the position.
@@ -296,6 +296,8 @@ iOS icons are opaque; macOS uses a rounded tile; adaptive and maskable icons
 keep the emblem inside their mask's safe area.
 
 ## Feature priorities
+
+The [development plan](PLAN.md) scopes upcoming work on direct audio, personal servers, podcast feeds and listening tools.
 
 The local audiobook experience is the first milestone. The reference apps are
 [BookPlayer](https://github.com/TortugaPower/BookPlayer),

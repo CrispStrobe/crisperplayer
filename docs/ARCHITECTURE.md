@@ -5,8 +5,8 @@ Flutter renders the UI; Riverpod owns service lifetimes and exposes Drift querie
 ## Storage engine boundary
 
 Remote imports, credentials, queues and playback coordination remain in Dart.
-The shared SMB facade defaults to C libsmb2 through a Dart wrapper, with an
-optional Rust engine. Filen/Internxt currently use Dart clients; reusing Sorter's
+The app defaults to the shared SMB Auto mode, which selects the bundled Rust
+engine first and falls back to libsmb2 when that bridge cannot load. Filen/Internxt currently use Dart clients; reusing Sorter's
 Rust provider libraries through a shared bridge is proposed work. The desktop
 CLI controls the same running service and saved connections as the GUI.
 
@@ -17,9 +17,9 @@ defaults. No Filen/Internxt Rust selector is implemented by that design document
 
 ## Playback
 
-`PlaybackService` serializes UI, lifecycle and native media commands. Its `AudioBackend` boundary has a just_audio implementation and a deterministic test implementation. A single native `AudioPlayer` is shared with `CrisperAudioHandler`, which publishes media metadata and delegates controls to the coordinator.
+`PlaybackService` serializes UI, lifecycle and native media commands. Its `AudioBackend` boundary selects just_audio on Android and Apple platforms or `NativeAudioBackend` on Windows/Linux. Tests can inject a deterministic backend. `CrisperAudioHandler` publishes media metadata and delegates controls to the coordinator.
 
-The application awaits playback initialization before rendering. Windows/Linux register media_kit before creating any players. Android's activity extends `AudioServiceActivity` so background playback uses the same Flutter engine. Native initialization failures surface as startup errors.
+The application awaits playback initialization before rendering. Android's activity extends `AudioServiceActivity` so background playback uses the same Flutter engine. Native initialization failures surface as startup errors.
 
 `play()` requests playback without awaiting the long-lived just_audio playback future. Ready/playing events open a listening session; pauses, buffering and completion close it. Sessions use a monotonic stopwatch and checkpoint into SQLite every two seconds. Backgrounding checkpoints without ending an ongoing session. Book changes save and close the old session before replacing its queue.
 
@@ -161,11 +161,11 @@ data has no automatic retention cap and is excluded from progress sync.
 
 ## Speed processing
 
-`SpeedProcessing.configureForStartup` sets the supported media-kit pitch-control
-option before constructing any player. Automatic uses mpv's own pitch-preserving
-speed path; Legacy scaletempo retains the previous adapter behavior. The saved
-selection and current process's selection are distinct until restart. Other
-platforms retain their native processor. See [speed details](SPEED_PROCESSING.md).
+Processor preferences take effect at startup. Windows/Linux use the Glint
+decoder, shared native speed processing and native output. Android uses
+Media3. Apple platforms offer system time-pitch algorithms and portable
+processors for supported local files. See [speed processing](SPEED_PROCESSING.md)
+and [platform coverage](PORTABLE_AUDIO_PROCESSORS.md).
 
 ## Distribution and browser player
 

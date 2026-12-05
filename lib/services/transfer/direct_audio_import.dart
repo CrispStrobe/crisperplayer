@@ -127,6 +127,9 @@ class DirectAudioImport {
       deadline.cancel();
       _client?.close();
       _client = null;
+      // Release request/response listeners, including signed URL references,
+      // when the UI keeps the completed job to display its result.
+      if (!_abort.isCompleted) _abort.complete();
       if (stage != null) await stage.delete(recursive: true);
     }
   }
@@ -139,7 +142,14 @@ class DirectAudioImport {
           http.AbortableRequest('GET', uri, abortTrigger: _abort.future)
             ..followRedirects = false
             ..headers['Accept-Encoding'] = 'identity';
-      final response = await client.send(request).timeout(timeout);
+      final response = await Future.any<http.StreamedResponse>([
+        client.send(request).timeout(timeout),
+        // Name resolution can still be outstanding when a socket is aborted.
+        _abort.future.then<http.StreamedResponse>((_) {
+          _checkTransfer();
+          throw const DirectAudioImportException('Audio download closed.');
+        }),
+      ]);
       _checkTransfer();
       if (const {301, 302, 303, 307, 308}.contains(response.statusCode)) {
         final location = response.headers['location'];
@@ -181,8 +191,7 @@ class DirectAudioImport {
         .first
         .trim()
         .toLowerCase();
-    if (type.startsWith('text/') ||
-        type.contains('html') ||
+    if (type.contains('html') ||
         response.headers.containsKey('icy-metaint') ||
         response.headers.containsKey('content-range') ||
         (response.headers['content-encoding'] ?? 'identity').toLowerCase() !=
@@ -203,6 +212,7 @@ class DirectAudioImport {
     final part = File(p.join(stage.path, 'download.part'));
     final output = await part.open(mode: FileMode.write);
     final prefix = <int>[];
+    String? extension;
     var received = 0;
     try {
       onProgress?.call(0, total);
@@ -219,7 +229,10 @@ class DirectAudioImport {
             'The audio file size changed.',
           );
         }
-        if (prefix.length < 16) prefix.addAll(chunk.take(16 - prefix.length));
+        if (prefix.length < 16) {
+          prefix.addAll(chunk.take(16 - prefix.length));
+          if (prefix.length == 16) extension = _audioExtension(prefix, uri);
+        }
         await output.writeFrom(chunk);
         onProgress?.call(received, total);
       }
@@ -232,18 +245,23 @@ class DirectAudioImport {
         'The audio download was incomplete.',
       );
     }
-    final extension = _audioExtension(prefix, uri);
+    extension ??= _audioExtension(prefix, uri);
+    return part.rename(p.join(stage.path, 'Audio download$extension'));
+  }
+
+  static String _audioExtension(List<int> bytes, Uri uri) {
+    final extension = _recognizeContainer(bytes, uri);
     if (extension == null) {
       throw const DirectAudioImportException(
         'The link did not return a recognized audio file.',
       );
     }
-    return part.rename(p.join(stage.path, 'Audio download$extension'));
+    return extension;
   }
 
   // Use the container signature as the acceptance check. A suggested filename
   // may refine a shared container (.m4b/.m4a, .opus/.ogg), never the disk path.
-  static String? _audioExtension(List<int> bytes, Uri uri) {
+  static String? _recognizeContainer(List<int> bytes, Uri uri) {
     if (bytes.length < 12) return null;
     final head = String.fromCharCodes(bytes);
     final hint = uri.pathSegments.isEmpty

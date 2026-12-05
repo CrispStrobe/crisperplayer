@@ -366,12 +366,23 @@ test('a temporary HTTPS recording plays, seeks and returns to the saved offline 
   expect(JSON.stringify(backup)).not.toContain('example.test');
   await openAudioLink(page, linkedAudioUrl);
   await expect(page.locator('#duration')).toHaveText('01:00');
-  const count = requests.length;
   await page.reload();
   await expect(page.locator('#title')).toHaveText('Offline');
   await expect.poll(() => page.locator('#audio').evaluate(a => a.currentTime)).toBe(17);
   await expect(page.locator('#close-link')).toBeHidden();
-  expect(requests).toHaveLength(count);
+  await expect(page.locator('#audio')).toHaveAttribute('src', /^blob:/);
+  // A fresh tab has the same IndexedDB and its own request stream. The old
+  // document can still send a final range request as it is discarded.
+  const address = page.url(), context = page.context();
+  await page.close();
+  const fresh = await context.newPage();
+  try {
+    const freshRequests = await serveLinkedAudio(fresh);
+    await fresh.goto(address);
+    await expect(fresh.locator('#title')).toHaveText('Offline');
+    await expect(fresh.locator('#play')).toBeEnabled();
+    expect(freshRequests).toHaveLength(0);
+  } finally { await fresh.close(); }
 });
 test('invalid and unavailable links are recoverable with an empty library', async ({page}) => {
   await page.goto('./');
@@ -400,7 +411,8 @@ test('linked controls follow a missing duration and a changing live seek window'
   await serveLinkedAudio(page);
   await page.goto('./'); await openAudioLink(page, linkedAudioUrl);
   await expect(page.locator('#duration')).toHaveText('01:00');
-  const ranges = async (total, seekable) => page.locator('#audio').evaluate((a, {total, seekable}) => {
+  const ranges = async (total, seekable) => page.evaluate(({total, seekable}) => {
+    const a = document.getElementById('audio');
     // Simulate the same duration/range transitions a browser exposes for live media.
     Object.defineProperty(a, 'duration', {configurable: true, get: () => total === 'live' ? Infinity : NaN});
     Object.defineProperty(a, 'seekable', {configurable: true, get: () => ({

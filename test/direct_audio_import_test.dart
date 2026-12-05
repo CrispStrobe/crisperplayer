@@ -75,6 +75,7 @@ void main() {
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     server.listen((request) async {
       final response = request.response;
+      response.headers.contentType = ContentType.binary;
       try {
         switch (request.uri.pathSegments.first) {
           case 'redirect':
@@ -105,7 +106,7 @@ void main() {
             );
             socket.add(wav);
             await socket.flush();
-            await socket.close();
+            socket.destroy();
             return;
           case 'chunked':
             response.bufferOutput = false;

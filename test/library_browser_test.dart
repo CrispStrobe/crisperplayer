@@ -19,13 +19,16 @@ void main() {
     tester,
   ) async {
     final h = PlaybackHarness();
-    await tester.runAsync(h.init);
+    final uiSettings = (await tester.runAsync(() async {
+      await h.init();
+      return SettingsService(await SharedPreferences.getInstance());
+    }))!;
     try {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             appDatabaseProvider.overrideWithValue(h.db),
-            settingsProvider.overrideWith((ref) => h.settings),
+            settingsProvider.overrideWith((ref) => uiSettings),
             playbackProvider.overrideWithValue(h.playback),
             libraryServiceProvider.overrideWithValue(h.library),
             libraryBooksProvider.overrideWith((ref) => Stream.value([])),

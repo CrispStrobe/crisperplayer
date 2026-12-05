@@ -19,7 +19,7 @@ class DirectAudioImportException implements Exception {
 class DirectAudioImport {
   final LibraryService library;
   final http.Client Function() _newClient;
-  final Directory? _temporaryDirectory;
+  final Directory? temporaryDirectory;
   final int maxBytes;
   final Duration timeout;
   final Duration maxDuration;
@@ -32,12 +32,11 @@ class DirectAudioImport {
   DirectAudioImport(
     this.library, {
     http.Client Function()? clientFactory,
-    Directory? temporaryDirectory,
+    this.temporaryDirectory,
     this.maxBytes = 2 * 1024 * 1024 * 1024,
     this.timeout = const Duration(seconds: 30),
     this.maxDuration = const Duration(hours: 2),
-  }) : _newClient = clientFactory ?? http.Client.new,
-       _temporaryDirectory = temporaryDirectory;
+  }) : _newClient = clientFactory ?? http.Client.new;
 
   bool get canCancel => _transferring && !_abort.isCompleted;
 
@@ -90,7 +89,7 @@ class DirectAudioImport {
     });
     try {
       final uri = _validate(Uri.tryParse(url.trim()));
-      stage = await (_temporaryDirectory ?? Directory.systemTemp).createTemp(
+      stage = await (temporaryDirectory ?? Directory.systemTemp).createTemp(
         'crisper-audio-',
       );
       final (response, finalUri) = await _open(uri);

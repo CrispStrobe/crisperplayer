@@ -6,6 +6,14 @@ support. Import one book at a time; multiple files use natural filename order.
 Use a regular browser window to save audio. WebKit private sessions cannot persist
 audio blobs in IndexedDB ([upstream report](https://github.com/microsoft/playwright/issues/42795)).
 
+## Open an audio link
+
+Choose **Open audio link**, enter a direct HTTPS URL for audio you may access, and choose **Open link**. Press **Play** to listen. The browser contacts the host after you submit. The host sees the request and any access token already in the URL. The page uses a no-referrer policy. A provider's catalog page requires its own player.
+
+Linked audio uses the browser's decoder. A finite recording can be paused and sought within the ranges reported by the browser. A live stream shows **Live** when the browser identifies it, or **Duration unknown** while its length is unavailable. Jump and skip controls follow the available seek window.
+
+A linked session stays out of IndexedDB and progress backups. Browser and server HTTP caching still follow their own policies. Choose **Return to book** to reopen the previous offline book at its saved position, or **Close audio link** if you started with an empty library. Reloading the page discards the session. If the host refuses a request, a signed link expires or the browser cannot decode the audio, open another link or return to the library.
+
 ## Back up and restore
 
 1. Select a book and choose **Export progress**. Keep that JSON file and the original audio.

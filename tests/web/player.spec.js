@@ -307,3 +307,119 @@ test('natural playback completion still continues to the next track', async ({pa
   await expect(page.locator('#play')).toHaveText('Pause');
   await expect.poll(() => page.locator('#audio').evaluate(a => a.currentTime)).toBeGreaterThan(.1);
 });
+
+const linkedAudioUrl = 'https://audio.example.test/recording.wav?signature=private-fixture-token';
+async function serveLinkedAudio(page) {
+  const requests = [];
+  const file = wav('Linked.wav').buffer;
+  await page.route(linkedAudioUrl, async route => {
+    const headers = await route.request().allHeaders();
+    requests.push(headers);
+    const range = /^bytes=(\d+)-(\d*)$/.exec(headers.range ?? '');
+    const start = range ? Number(range[1]) : 0;
+    const end = range?.[2] ? Math.min(Number(range[2]), file.length - 1) : file.length - 1;
+    if (start > end) {
+      await route.fulfill({status: 416, headers: {'content-range': 'bytes */' + file.length}});
+      return;
+    }
+    const responseHeaders = {'content-type': 'audio/wav', 'accept-ranges': 'bytes'};
+    if (range) responseHeaders['content-range'] = `bytes ${start}-${end}/${file.length}`;
+    await route.fulfill({status: range ? 206 : 200, headers: responseHeaders, body: file.subarray(start, end + 1)});
+  });
+  return requests;
+}
+async function openAudioLink(page, url) {
+  await page.getByRole('button', {name: 'Open audio link', exact: true}).click();
+  await page.getByLabel('Direct HTTPS audio URL').fill(url);
+  await page.getByRole('button', {name: 'Open link', exact: true}).click();
+}
+test('a temporary HTTPS recording plays, seeks and returns to the saved offline book', async ({page}) => {
+  const requests = await serveLinkedAudio(page);
+  await page.goto('./'); await add(page, [wav('Offline.wav')]);
+  await page.locator('#seek').fill('17');
+  await bookmark(page, 'Offline marker');
+  await page.locator('#speed').selectOption('1.5');
+  await page.getByRole('button', {name: 'Open audio link', exact: true}).click();
+  await page.getByLabel('Direct HTTPS audio URL').fill(linkedAudioUrl);
+  expect(requests).toHaveLength(0);
+  await page.getByRole('button', {name: 'Open link', exact: true}).click();
+  await expect(page.locator('#title')).toHaveText('Linked audio');
+  await expect(page.locator('#export')).toBeHidden();
+  await expect(page.locator('#books button')).toHaveCount(1);
+  await page.getByRole('button', {name: 'Play', exact: true}).click();
+  await expect.poll(() => page.locator('#audio').evaluate(a => a.currentTime)).toBeGreaterThan(.1);
+  await page.locator('#play').click();
+  await expect.poll(() => page.locator('#audio').evaluate(a => a.paused)).toBe(true);
+  await page.locator('#seek').fill('25');
+  await expect.poll(() => page.locator('#audio').evaluate(a => a.currentTime)).toBe(25);
+  await page.locator('#mute').click(); await page.locator('#mute').click();
+  await expect(page.getByLabel('Direct HTTPS audio URL', {exact: true})).toHaveValue('');
+  expect(await page.locator('body').innerText()).not.toContain('private-fixture-token');
+  expect(requests.length).toBeGreaterThan(0);
+  expect(requests.every(headers => !headers.referer)).toBe(true);
+  await page.getByRole('button', {name: 'Return to book'}).click();
+  await expect(page.locator('#play')).toBeEnabled();
+  await expect(page.locator('#speed')).toHaveValue('1.5');
+  await expect(page.locator('#bookmarks')).toContainText('Offline marker');
+  const backup = await exportProgress(page);
+  expect(backup.position).toBe(17);
+  expect(JSON.stringify(backup)).not.toContain('example.test');
+  await openAudioLink(page, linkedAudioUrl);
+  await expect(page.locator('#duration')).toHaveText('01:00');
+  const count = requests.length;
+  await page.reload();
+  await expect(page.locator('#title')).toHaveText('Offline');
+  await expect.poll(() => page.locator('#audio').evaluate(a => a.currentTime)).toBe(17);
+  await expect(page.locator('#close-link')).toBeHidden();
+  expect(requests).toHaveLength(count);
+});
+test('invalid and unavailable links are recoverable with an empty library', async ({page}) => {
+  await page.goto('./');
+  await page.getByRole('button', {name: 'Open audio link', exact: true}).click();
+  for (const url of ['not a URL', 'http://audio.example.test/a', 'https://user:password@audio.example.test/a']) {
+    await page.getByLabel('Direct HTTPS audio URL').fill(url);
+    await page.getByRole('button', {name: 'Open link', exact: true}).click();
+    await expect(page.locator('#link-error')).toHaveText('Enter a direct HTTPS audio link without a username or password.');
+    await expect(page.locator('#audio')).not.toHaveAttribute('src', /.+/);
+  }
+  await page.getByRole('button', {name: 'Cancel', exact: true}).click();
+  await page.route('https://audio.example.test/missing*', route => route.fulfill({status: 403, body: 'Forbidden'}));
+  await openAudioLink(page, 'https://audio.example.test/missing?signature=secret');
+  await expect(page.locator('#status')).toContainText('Could not load this audio link');
+  await expect(page.locator('#play')).toBeDisabled();
+  expect(await page.locator('body').innerText()).not.toContain('signature=secret');
+  await serveLinkedAudio(page);
+  await openAudioLink(page, linkedAudioUrl);
+  await expect(page.locator('#duration')).toHaveText('01:00');
+  await page.getByRole('button', {name: 'Close audio link'}).click();
+  await expect(page.locator('#title')).toHaveText('Choose a book');
+  await expect(page.locator('#books button')).toHaveCount(0);
+  await expect(page.locator('#audio')).not.toHaveAttribute('src', /.+/);
+});
+test('linked controls follow a missing duration and a changing live seek window', async ({page}) => {
+  await serveLinkedAudio(page);
+  await page.goto('./'); await openAudioLink(page, linkedAudioUrl);
+  await expect(page.locator('#duration')).toHaveText('01:00');
+  const ranges = async (total, seekable) => page.locator('#audio').evaluate((a, {total, seekable}) => {
+    // Simulate the same duration/range transitions a browser exposes for live media.
+    Object.defineProperty(a, 'duration', {configurable: true, get: () => total === 'live' ? Infinity : NaN});
+    Object.defineProperty(a, 'seekable', {configurable: true, get: () => ({
+      length: seekable ? 1 : 0, start: () => 40, end: () => 65,
+    })});
+    a.dispatchEvent(new Event('durationchange'));
+  }, {total, seekable});
+  await ranges('unknown', false);
+  await expect(page.locator('#duration')).toHaveText('Duration unknown');
+  await expect(page.locator('#seek')).toBeDisabled();
+  await ranges('live', false);
+  await expect(page.locator('#duration')).toHaveText('Live');
+  for (const id of ['seek', 'elapsed', 'rewind', 'forward']) await expect(page.locator('#' + id)).toBeDisabled();
+  await ranges('live', true);
+  await expect(page.locator('#seek')).toBeEnabled();
+  await expect(page.locator('#seek')).toHaveAttribute('min', '40');
+  await expect(page.locator('#seek')).toHaveAttribute('max', '65');
+  await page.locator('#elapsed').click();
+  await page.locator('#jump-input').fill('12');
+  await page.locator('#jump-input').press('Enter');
+  await expect(page.locator('#jump-error')).toContainText('00:40 to 01:05');
+});

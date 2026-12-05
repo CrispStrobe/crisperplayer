@@ -15,6 +15,51 @@ Future<void> reveal(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  testWidgets('Import menu opens a retryable direct link dialog', (
+    tester,
+  ) async {
+    final h = PlaybackHarness();
+    await tester.runAsync(h.init);
+    try {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(h.db),
+            settingsProvider.overrideWith((ref) => h.settings),
+            playbackProvider.overrideWithValue(h.playback),
+            libraryServiceProvider.overrideWithValue(h.library),
+            libraryBooksProvider.overrideWith((ref) => Stream.value([])),
+          ],
+          child: const MaterialApp(home: LibraryScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FloatingActionButton, 'Import'));
+      await tester.pumpAndSettle();
+      final entry = find.text('Download audio link');
+      await tester.ensureVisible(entry);
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      final dialog = find.byType(AlertDialog);
+      final input = find
+          .descendant(of: dialog, matching: find.byType(TextField))
+          .first;
+      await tester.enterText(
+        input,
+        'http://example.invalid/test.wav?signature=hidden',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Download'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Enter a direct HTTPS'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Download'), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(dialog, findsNothing);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(h.dispose);
+    }
+  });
   for (final (size, scale) in const [
     (Size(320, 568), 1.0),
     (Size(320, 568), 2.0),

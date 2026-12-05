@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'support/audio_fixture.dart';
 import 'package:crisperplayer/services/audio/waveform_service.dart';
 import 'package:drift/drift.dart' show Value;
 import 'dart:convert';
@@ -35,6 +38,76 @@ void main() {
     await server.dispose();
     await h.dispose();
   });
+
+  test(
+    'CLI imports an HTTPS file and keeps playback controls available during cancellation',
+    () async {
+      final fixture = await writeTestWav(
+        File('${h.root.path}/source.wav'),
+        seconds: 1,
+      );
+      final bytes = await fixture.readAsBytes();
+      final requested = Completer<void>();
+      final release = Completer<void>();
+      await server.dispose();
+      server = DesktopControlService(
+        library: h.library,
+        playback: h.playback,
+        descriptor: descriptor,
+      );
+      await http.runWithClient(
+        server.start,
+        () => MockClient((request) async {
+          if (request.url.path == '/slow') {
+            requested.complete();
+            await release.future;
+          }
+          return http.Response.bytes(
+            bytes,
+            200,
+            headers: {'content-type': 'audio/wav'},
+          );
+        }),
+      );
+      final result =
+          await client.command('import-url', {
+                'url': 'https://audio.example/file?signature=secret',
+                'title': 'A reading',
+              })
+              as Map;
+      expect(
+        (await h.db.getBook(result['bookId'] as String))!.title,
+        'A reading',
+      );
+      expect(
+        jsonEncode(await h.db.exportAllJson()),
+        isNot(contains('signature=secret')),
+      );
+      final importing = client.command('import-url', {
+        'url': 'https://audio.example/slow',
+      });
+      final cancelled = expectLater(
+        importing,
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.toString(),
+            'message',
+            contains('cancelled'),
+          ),
+        ),
+      );
+      try {
+        await requested.future.timeout(const Duration(seconds: 3));
+        await client.command('status').timeout(const Duration(seconds: 3));
+        final response = await client.command('import-url-cancel') as Map;
+        expect(response['cancelled'], isTrue);
+      } finally {
+        release.complete();
+      }
+      await cancelled;
+      expect(await h.db.allBooks, hasLength(1));
+    },
+  );
 
   test(
     'waveform analysis keeps playback commands responsive and shares measured data',

@@ -6,7 +6,7 @@ The native apps already import files and download from Plex, WebDAV, SFTP, SMB, 
 
 ## First delivery
 
-These slices can be reviewed independently. Use a generated or project-owned audio fixture and the existing production entry point for every acceptance test. Track completion here when the corresponding change lands.
+The native SMB restore, temporary browser playback and native/CLI offline import are implemented. Their regression tests live in `test/database_migration_test.dart`, `tests/web/player.spec.js`, `test/direct_audio_import_test.dart`, `test/desktop_control_test.dart` and `test/library_browser_test.dart`. The next native playback task is CP-01b together with CP-02c. CP-03a and CP-04a can start independently using offline import.
 
 | ID | Work and starting point | Done when |
 | --- | --- | --- |

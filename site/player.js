@@ -33,6 +33,8 @@ let books = [], selected = null, tracks = [], objectUrl = null;
 let loading = false, pendingPosition = 0, playWhenReady = false, generation = 0;
 let trackChange = 0, sourceGeneration = 0;
 let trackWasPlaying = false;
+// A temporary link has no library entry. Only the media element holds its URL.
+let linkSession = null;
 let lastCheckpoint = 0, beforeMute = 1;
 let backupBusy = false, restoring = false, pendingRestore = null, editingBookmark = null;
 const safe = fn => (...args) => Promise.resolve().then(() => fn(...args)).catch(e => message(e.message || String(e)));
@@ -55,23 +57,54 @@ async function checkpoint() {
   await saveBook(book);
 }
 function controls() {
-  for (const id of ['play', 'rewind', 'forward', 'bookmark', 'export', 'restore', 'delete', 'elapsed', 'mute']) $(id).disabled = !selected || loading;
-  for (const id of ['speed', 'volume']) $(id).disabled = !selected || loading;
+  const playable = !loading && (selected || (linkSession && !audio.error));
+  for (const id of ['play', 'speed', 'volume', 'mute']) $(id).disabled = !playable;
+  for (const id of ['bookmark', 'export', 'restore', 'delete']) $(id).disabled = !selected || loading;
+  $('book-tools').hidden = !!linkSession;
+  $('close-link').hidden = !linkSession;
   for (const id of ['export', 'restore']) $(id).disabled ||= backupBusy;
   $('previous').disabled = !selected || loading || selected.track === 0;
   $('next').disabled = !selected || loading || selected.track >= tracks.length - 1;
   $('play').textContent = audio.paused ? 'Play' : 'Pause';
 }
+function seekWindow() {
+  if (loading) return null;
+  if (selected && Number.isFinite(audio.duration) && audio.duration > 0) return {start: 0, end: audio.duration};
+  if (!linkSession || audio.error) return null;
+  const ranges = audio.seekable;
+  for (let i = 0; i < ranges.length; i++) {
+    const start = ranges.start(i), end = ranges.end(i);
+    if (Number.isFinite(end) && end > start && (audio.currentTime < end || i === ranges.length - 1)) {
+      return {start, end};
+    }
+  }
+  return null;
+}
 function progress() {
-  const total = Number.isFinite(audio.duration) ? audio.duration : 0;
+  const range = seekWindow();
   const pos = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
-  $('seek').max = total;
+  const knownDuration = Number.isFinite(audio.duration);
+  const total = linkSession && !knownDuration
+    ? (audio.duration === Infinity ? 'Live' : 'Duration unknown')
+    : duration(audio.duration);
+  $('seek').min = range?.start ?? 0;
+  $('seek').max = range?.end ?? 0;
   $('seek').value = pos;
-  $('seek').disabled = !selected || loading || total <= 0;
-  $('seek').setAttribute('aria-valuetext', `${duration(pos)} of ${duration(total)}`);
-  $('elapsed').textContent = `${duration(pos)} ✎`;
-  $('elapsed').setAttribute('aria-label', `Jump to time. Current track position ${duration(pos)}`);
-  $('duration').textContent = duration(total);
+  for (const id of ['seek', 'rewind', 'forward', 'elapsed']) $(id).disabled = !range;
+  $('seek').setAttribute('aria-valuetext', knownDuration ? `${duration(pos)} of ${total}` : `${duration(pos)}, ${total}`);
+  $('elapsed').textContent = range ? `${duration(pos)} ✎` : duration(pos);
+  $('elapsed').setAttribute('aria-label', `${range ? 'Jump to time. ' : ''}Current track position ${duration(pos)}`);
+  $('duration').textContent = total;
+}
+function clampToRange(target, range) {
+  return Math.max(range.start, Math.min(range.end, target));
+}
+async function seekTo(target) {
+  const range = seekWindow();
+  if (!range || !Number.isFinite(target)) return;
+  audio.currentTime = clampToRange(target, range);
+  await checkpoint();
+  progress();
 }
 function renderBooks() {
   const query = $('search').value.trim().toLocaleLowerCase();
@@ -185,6 +218,8 @@ async function selectBook(id, scroll = false) {
   const db = await database;
   const loaded = await request(db.transaction('tracks').objectStore('tracks').index('bookId').getAll(id));
   if (token !== generation) return;
+  if (linkSession) message('');
+  linkSession = null;
   selected = book; tracks = loaded.sort((a,b) => a.index - b.index);
   // Do not checkpoint the previous audio position into the newly selected book.
   await switchTrack(book.track || 0, book.position || 0, false);
@@ -206,17 +241,88 @@ async function importBook(files) {
   message('Book saved in this browser. Press Play to listen.');
   navigator.storage?.persist?.().catch(() => {});
 }
+$('open-link').onclick = () => {
+  $('link-error').textContent = '';
+  $('link-dialog').showModal();
+  $('link-url').focus();
+};
+$('link-cancel').onclick = () => $('link-dialog').close();
+$('link-dialog').onclose = () => { $('link-url').value = ''; };
+$('link-form').onsubmit = event => {
+  event.preventDefault();
+  const input = $('link-url').value.trim();
+  let url;
+  try { url = new URL(input); } catch (_) { /* Display a generic error below. */ }
+  if (!/^https:\/\//i.test(input) || url?.protocol !== 'https:' || url.username || url.password) {
+    $('link-error').textContent = 'Enter a direct HTTPS audio link without a username or password.';
+    $('link-url').focus();
+    return;
+  }
+  $('link-url').value = '';
+  $('link-dialog').close();
+  safe(openAudioLink)(url.href);
+};
+async function openAudioLink(url) {
+  if (restoring) throw new Error('Wait for the restore to finish.');
+  const returnBookId = selected?.id ?? linkSession?.returnBookId;
+  const saved = checkpoint(), token = ++generation;
+  loading = true; trackWasPlaying = false;
+  audio.pause(); controls(); progress();
+  try { await saved; } catch (error) {
+    if (token === generation) { loading = false; controls(); progress(); }
+    throw error;
+  }
+  if (token !== generation) return;
+  if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
+  selected = null; tracks = []; playWhenReady = false;
+  linkSession = {returnBookId};
+  sourceGeneration = token;
+  audio.src = url;
+  audio.defaultPlaybackRate = audio.playbackRate = 1;
+  selectSpeed(1);
+  audio.load();
+  loading = false;
+  $('title').textContent = 'Linked audio';
+  $('track-name').textContent = 'Temporary session';
+  $('close-link').textContent = returnBookId ? 'Return to book' : 'Close audio link';
+  renderBooks(); renderBookmarks(); renderTracks(); controls(); progress();
+  message('Audio link opened. Press Play to listen.');
+  $('play').focus();
+}
+$('close-link').onclick = safe(async () => {
+  if (!linkSession) return;
+  if (linkSession.returnBookId) {
+    await selectBook(linkSession.returnBookId);
+    $('title').focus();
+    return;
+  }
+  ++generation; linkSession = null; loading = false;
+  audio.pause(); audio.removeAttribute('src'); audio.load();
+  $('title').textContent = 'Choose a book';
+  $('track-name').textContent = 'Progress and bookmarks are saved locally.';
+  controls(); progress(); message('Audio link closed.'); $('open-link').focus();
+});
+async function playCurrent() {
+  const session = linkSession;
+  try { await audio.play(); }
+  catch (error) {
+    if (!session) throw error;
+    if (linkSession === session && error.name !== 'AbortError' && !audio.error) {
+      message('Playback could not start. Press Play to retry or open another audio link.');
+    }
+  }
+}
 $('add-book').onclick = () => $('files').click();
 $('files').onchange = safe(async event => {
   try { await importBook(event.target.files); } finally { event.target.value = ''; }
 });
 $('search').oninput = renderBooks;
-$('play').onclick = safe(async () => { if (audio.paused) await audio.play(); else audio.pause(); });
+$('play').onclick = safe(async () => { if (audio.paused) await playCurrent(); else audio.pause(); });
 $('previous').onclick = safe(() => switchTrack(selected.track - 1, 0, !audio.paused));
 $('next').onclick = safe(() => switchTrack(selected.track + 1, 0, !audio.paused));
-$('rewind').onclick = safe(async () => { audio.currentTime = Math.max(0, audio.currentTime - 30); await checkpoint(); progress(); });
-$('forward').onclick = safe(async () => { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 30); await checkpoint(); progress(); });
-$('seek').oninput = safe(async event => { audio.currentTime = Number(event.target.value); await checkpoint(); progress(); });
+$('rewind').onclick = safe(() => seekTo(audio.currentTime - 30));
+$('forward').onclick = safe(() => seekTo(audio.currentTime + 30));
+$('seek').oninput = safe(event => seekTo(Number(event.target.value)));
 $('speed').onchange = safe(async event => { audio.playbackRate = Number(event.target.value); await checkpoint(); });
 $('volume').oninput = safe(async event => { audio.volume = Number(event.target.value); await checkpoint(); });
 function parseTime(text) {
@@ -226,28 +332,36 @@ function parseTime(text) {
     if (index > 0 && Number(part) >= 60) throw new Error('Minutes and seconds must be below 60.');
     value = value * 60 + Number(part);
   }
-  if (!Number.isFinite(value) || value > audio.duration) throw new Error(`Enter a time up to ${duration(audio.duration)}.`);
+  const range = seekWindow();
+  if (!range) throw new Error('Seeking is unavailable.');
+  if (!Number.isFinite(value) || value < range.start || value > range.end) {
+    throw new Error(`Enter a time from ${duration(range.start)} to ${duration(range.end)}.`);
+  }
   return value;
 }
 $('elapsed').onclick = () => {
   $('jump-input').value = duration(audio.currentTime); $('jump-error').textContent = '';
-  $('jump-limit').textContent = `Track duration ${duration(audio.duration)}`;
+  const range = seekWindow();
+  if (!range) return;
+  $('jump-limit').textContent = `Seek from ${duration(range.start)} to ${duration(range.end)}`;
   $('jump').showModal(); $('jump-input').focus(); $('jump-input').select();
 };
 $('jump-cancel').onclick = () => $('jump').close();
 $('jump-form').addEventListener('submit', event => event.preventDefault());
 $('jump-form').onsubmit = safe(async () => {
-  try { audio.currentTime = parseTime($('jump-input').value); await checkpoint(); progress(); $('jump').close(); }
+  try { await seekTo(parseTime($('jump-input').value)); $('jump').close(); }
   catch (error) { $('jump-error').textContent = error.message; }
 });
 for (const [id, change] of [['jump-back', -30], ['jump-forward', 30]]) {
   $(id).onclick = () => {
     let current; try { current = parseTime($('jump-input').value); } catch (_) { current = audio.currentTime; }
-    $('jump-input').value = duration(Math.max(0, Math.min(audio.duration, current + change))); $('jump-error').textContent = '';
+    const range = seekWindow();
+    if (!range) return;
+    $('jump-input').value = duration(clampToRange(current + change, range)); $('jump-error').textContent = '';
   };
 }
 $('mute').onclick = safe(async () => {
-  if (audio.volume > 0) { beforeMute = audio.volume; selected.unmutedVolume = beforeMute; audio.volume = 0; } else audio.volume = beforeMute;
+  if (audio.volume > 0) { beforeMute = audio.volume; if (selected) selected.unmutedVolume = beforeMute; audio.volume = 0; } else audio.volume = beforeMute;
   $('volume').value = audio.volume; $('mute').textContent = audio.volume === 0 ? 'Unmute' : 'Mute'; await checkpoint();
 });
 audio.onvolumechange = () => { $('volume').value = audio.volume; $('mute').textContent = audio.volume === 0 ? 'Unmute' : 'Mute'; };
@@ -356,6 +470,7 @@ async function seekLoadedTrack(target, source) {
   throw new Error('The browser could not restore the track position. Try Jump to time.');
 }
 audio.onloadedmetadata = safe(async () => {
+  if (linkSession && sourceGeneration === generation) { controls(); progress(); return; }
   if (!selected || sourceGeneration !== generation) return;
   const source = objectUrl, token = sourceGeneration;
   try {
@@ -368,6 +483,7 @@ audio.onloadedmetadata = safe(async () => {
     if (objectUrl === source && token === generation) { loading = false; controls(); throw error; }
   }
 });
+audio.onprogress = audio.ondurationchange = () => { if (linkSession) progress(); };
 audio.ontimeupdate = () => { progress(); if (Date.now() - lastCheckpoint > 5000) { lastCheckpoint = Date.now(); safe(checkpoint)(); } };
 audio.onplay = () => { trackWasPlaying = true; controls(); };
 audio.onpause = () => { if (!audio.ended) trackWasPlaying = false; controls(); safe(checkpoint)(); };
@@ -379,14 +495,25 @@ audio.onended = safe(async () => {
   if (advance && selected && selected.track + 1 < tracks.length) await switchTrack(selected.track + 1, 0, true);
   else controls();
 });
-audio.onerror = () => { if (audio.getAttribute('src')) { loading = false; controls(); message('This browser could not decode this track. Try a supported MP3/M4A/WAV file or use the native app.'); } };
+audio.onerror = () => {
+  if (!audio.error || !audio.getAttribute('src') || sourceGeneration !== generation) return;
+  loading = false; controls(); progress();
+  message(linkSession ? 'Could not load this audio link. Open another direct HTTPS audio link or close this session.' :
+    'This browser could not decode this track. Try a supported MP3/M4A/WAV file or use the native app.');
+};
 document.addEventListener('visibilitychange', () => { if (document.hidden) safe(checkpoint)(); });
 window.addEventListener('pagehide', () => { safe(checkpoint)(); });
 $('about-open').onclick = () => $('about').showModal();
 $('about-close').onclick = () => $('about').close();
 if ('mediaSession' in navigator) {
-  for (const [action, handler] of Object.entries({play: () => audio.play(), pause: () => audio.pause(), seekbackward: () => { audio.currentTime = Math.max(0, audio.currentTime - 30); }, seekforward: () => { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 30); }, previoustrack: () => switchTrack(selected.track - 1, 0, true), nexttrack: () => switchTrack(selected.track + 1, 0, true)})) {
-    try { navigator.mediaSession.setActionHandler(action, safe(() => { if (selected && !loading && !restoring) return handler(); })); } catch (_) { /* Browser-specific support. */ }
+  const actions = {
+    play: playCurrent, pause: () => audio.pause(),
+    seekbackward: () => seekTo(audio.currentTime - 30), seekforward: () => seekTo(audio.currentTime + 30),
+    previoustrack: () => selected && switchTrack(selected.track - 1, 0, true),
+    nexttrack: () => selected && switchTrack(selected.track + 1, 0, true),
+  };
+  for (const [action, handler] of Object.entries(actions)) {
+    try { navigator.mediaSession.setActionHandler(action, safe(() => { if ((selected || linkSession) && !loading && !restoring) return handler(); })); } catch (_) { /* Browser-specific support. */ }
   }
 }
 $('files').disabled = true; $('add-book').disabled = true;
@@ -394,5 +521,5 @@ safe(async () => {
   const db = await database;
   books = await request(db.transaction('books').objectStore('books').getAll());
   $('files').disabled = false; $('add-book').disabled = false; renderBooks();
-  if (books.length) await selectBook([...books].sort((a,b) => b.updatedAt - a.updatedAt)[0].id);
+  if (books.length && generation === 0) await selectBook([...books].sort((a,b) => b.updatedAt - a.updatedAt)[0].id);
 })();

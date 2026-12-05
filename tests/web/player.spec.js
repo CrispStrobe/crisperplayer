@@ -373,10 +373,12 @@ test('a temporary HTTPS recording plays, seeks and returns to the saved offline 
   await expect(page.locator('#audio')).toHaveAttribute('src', /^blob:/);
   // A fresh tab has the same IndexedDB and its own request stream. The old
   // document can still send a final range request as it is discarded.
-  const fresh = await page.context().newPage();
+  const address = page.url(), context = page.context();
+  await page.close();
+  const fresh = await context.newPage();
   try {
     const freshRequests = await serveLinkedAudio(fresh);
-    await fresh.goto(page.url());
+    await fresh.goto(address);
     await expect(fresh.locator('#title')).toHaveText('Offline');
     await expect(fresh.locator('#play')).toBeEnabled();
     expect(freshRequests).toHaveLength(0);

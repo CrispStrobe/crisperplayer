@@ -2,3 +2,4 @@
 #elapsed{font-variant-numeric:tabular-nums;padding:4px 10px}#jump-input{width:100%}#jump-error{color:#ffb4b4}
 #bookmarks li{padding:8px 0;border-bottom:1px solid var(--line)}#bookmarks .bookmark-actions{display:flex;flex-wrap:wrap;gap:8px}#bookmarks .bookmark-actions button{width:auto;min-width:76px;margin:0}#bookmark-edit-label{width:100%;margin:8px 0 16px}#restore-summary,#restore-match{overflow-wrap:anywhere}
 #restore-error,#bookmark-edit-error{color:#ffb4b4}
+#link-url{width:100%}#link-error{color:#ffb4b4}

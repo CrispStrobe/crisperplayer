@@ -47,6 +47,8 @@ Usage: crisperplayer [--control-file PATH] COMMAND [ARG]
   stats                  Show listening time (today, last 7 days, total)
   list [--query TEXT] [--sort FIELD] [--filter all|recent|finished|unfinished|unread] [--series NAME] [--collection NAME]
   import FILE...         Import files or folders as one multi-track book
+  import-url - [--title TITLE]  Download a direct HTTPS audio link from stdin
+  import-url-cancel      Cancel the active CLI audio-link download
   import-library FOLDER [--dry-run]  Import nested folders as separate books
   chapters [BOOK_ID]      List chapters
   refresh-chapters [BOOK_ID]  Re-read embedded chapters without re-importing
@@ -119,6 +121,24 @@ Future<void> main(List<String> arguments) async {
         result = await client.command('server-settings', {
           'connectionId': args.first,
           if (args.length == 2) 'smbBackend': args[1],
+        });
+      case 'import-url':
+        if ((args.length != 1 && args.length != 3) ||
+            args.first != '-' ||
+            (args.length == 3 && args[1] != '--title')) {
+          throw const FormatException(
+            'Use import-url - [--title TITLE] and supply the URL on stdin.',
+          );
+        }
+        final url = stdin.readLineSync(encoding: utf8)?.trim();
+        if (url == null || url.isEmpty) {
+          throw const FormatException(
+            'Expected one HTTPS audio link on stdin.',
+          );
+        }
+        result = await client.command('import-url', {
+          'url': url,
+          if (args.length == 3) 'title': args[2],
         });
       case 'import-library':
         final dryRun = args.remove('--dry-run');
@@ -239,6 +259,7 @@ Future<void> main(List<String> arguments) async {
           'trail-continue' ||
           'unmute' ||
           'waveform' ||
+          'import-url-cancel' ||
           'server-cancel' ||
           'server-downloads' ||
           'servers' ||

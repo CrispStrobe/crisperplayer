@@ -36,6 +36,10 @@ an abrupt system/process termination can leave disposable staging files until
 OS cleanup. The app's persistent library and JSON metadata backups are not
 separately encrypted by CrisperPlayer and rely on device/OS protection.
 
+## Direct audio links
+
+Opening or downloading a link contacts the audio host, which receives the media request, the URL including any signature, and ordinary network information such as your IP address. Host and browser caching or request logging depend on their policies. The native app retains the imported audio as a managed file. The Pages player holds an opened link for the current session. CrisperPlayer does not include these locators in library backups, listening history or analytics.
+
 ## Optional browser uploads
 
 When you start Upload from browser, the installed app receives audio over a

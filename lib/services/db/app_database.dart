@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'package:crisp_storage/crisp_storage.dart' show RemoteConnection;
 import '../../models/book_preferences.dart';
 import '../../models/listening_journal.dart';
 import 'package:drift/drift.dart';
@@ -781,12 +782,15 @@ class AppDatabase extends _$AppDatabase {
         final link = RemoteLink.fromJson((row as Map).cast<String, dynamic>());
         final uri = Uri.tryParse(link.serverUrl);
         if (uri == null ||
-            !{'https', 'http', 'sftp'}.contains(uri.scheme) ||
+            !{'https', 'http', 'sftp', 'smb'}.contains(uri.scheme) ||
             uri.host.isEmpty ||
             uri.userInfo.isNotEmpty ||
             uri.hasQuery ||
             uri.hasFragment) {
           throw const FormatException('Invalid remote link');
+        }
+        if (uri.scheme == 'smb') {
+          RemoteConnection.validateUrl(link.serverUrl, false, smb: true);
         }
         await into(remoteLinks).insertOnConflictUpdate(link.toCompanion(true));
       }

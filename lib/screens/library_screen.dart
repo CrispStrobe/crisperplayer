@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import '../utils/folder_import.dart';
 import '../widgets/folder_import_dialog.dart';
+import '../widgets/direct_audio_import_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -701,6 +702,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   onTap: () => Navigator.pop(context, 'library'),
                 ),
               ListTile(
+                leading: const Icon(Icons.link),
+                title: const Text('Download audio link'),
+                onTap: () => Navigator.pop(context, 'audio-link'),
+              ),
+              ListTile(
                 leading: const Icon(Icons.wifi),
                 title: const Text('Upload from browser'),
                 onTap: () => Navigator.pop(context, 'upload'),
@@ -716,6 +722,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       ),
     );
     if (!mounted) return;
+    if (choice == 'audio-link') {
+      final library = ref.read(libraryServiceProvider);
+      final bookId = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => DirectAudioImportDialog(library: library),
+      );
+      if (mounted && bookId != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Book imported for offline listening')),
+        );
+      }
+      return;
+    }
     if (choice == 'files') await _import();
     if (choice == 'upload' && mounted) context.push('/settings/upload');
     if (choice == 'server' && mounted) context.push('/settings/sync');

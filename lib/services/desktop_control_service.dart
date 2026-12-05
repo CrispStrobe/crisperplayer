@@ -22,6 +22,7 @@ import 'package:path/path.dart' as p;
 
 import 'audio/playback_service.dart';
 import 'library_service.dart';
+import 'transfer/direct_audio_import.dart';
 import 'settings_service.dart';
 import 'db/app_database.dart';
 
@@ -40,6 +41,8 @@ class DesktopControlService {
     List<int>.generate(32, (_) => Random.secure().nextInt(256)),
   );
   final Map<String, ({Directory directory, List<String> files})> _batches = {};
+  DirectAudioImport? _linkImport;
+  Future<String>? _linkResult;
   HttpServer? _server;
   StreamSubscription<HttpRequest>? _requests;
   Future<void> _commands = Future.value();
@@ -67,6 +70,7 @@ class DesktopControlService {
       // Transfer pause/status must remain responsive while a download command
       // owns the normal mutation queue. Authentication is still checked below.
       if (request.uri.path == '/transfers' ||
+          request.uri.path == '/audio-link' ||
           request.uri.path == '/waveform' ||
           request.uri.path == '/sync' ||
           request.uri.path == '/diagnostics') {
@@ -161,6 +165,7 @@ class DesktopControlService {
         result = await _import(request);
       } else if (request.uri.path == '/command' ||
           request.uri.path == '/transfers' ||
+          request.uri.path == '/audio-link' ||
           request.uri.path == '/waveform' ||
           request.uri.path == '/sync' ||
           request.uri.path == '/diagnostics') {
@@ -196,6 +201,12 @@ class DesktopControlService {
         if (request.uri.path == '/waveform' && body['command'] != 'waveform') {
           throw const FormatException(
             'Only waveform analysis can bypass this queue',
+          );
+        }
+        if ((request.uri.path == '/audio-link') !=
+            audioLinkCommands.contains(body['command'])) {
+          throw const FormatException(
+            'Use the audio link endpoint for link imports',
           );
         }
         result = await _command(body);
@@ -284,6 +295,25 @@ class DesktopControlService {
     final command = args['command'];
     final bookId = args['bookId'];
     switch (command) {
+      case 'import-url-cancel':
+        return {'cancelled': _linkImport?.cancel() ?? false};
+      case 'import-url':
+        if (_server == null || _linkImport != null) {
+          throw StateError('An audio link import cannot start right now.');
+        }
+        final url = _string(args, 'url');
+        final job = DirectAudioImport(library);
+        _linkImport = job;
+        try {
+          final result = _linkResult = job.importUrl(
+            url,
+            title: args['title'] as String?,
+          );
+          return {'bookId': await result};
+        } finally {
+          _linkImport = null;
+          _linkResult = null;
+        }
       case 'smb-check':
         final engines = args['engines'];
         return smbCheck.run(
@@ -1028,9 +1058,19 @@ class DesktopControlService {
   }
 
   Future<void> dispose() async {
-    await _requests?.cancel();
-    await _server?.close(force: true);
+    final server = _server;
     _server = null;
+    _linkImport?.cancel();
+    final pendingLink = _linkResult;
+    await _requests?.cancel();
+    await server?.close(force: true);
+    if (pendingLink != null) {
+      try {
+        await pendingLink;
+      } catch (_) {
+        // The client receives the transfer error; cleanup is complete.
+      }
+    }
     await _commands;
     for (final batch in _batches.values) {
       if (await batch.directory.exists()) {

@@ -13,7 +13,7 @@ Keep your place, organize your books, and download from Plex, Filen, Internxt, N
 | macOS Intel | [App + CLI ZIP](https://github.com/CrispStrobe/crisperplayer/releases/latest/download/CrisperPlayer-macos-x64.zip) |
 | Linux x64 | [App + CLI archive](https://github.com/CrispStrobe/crisperplayer/releases/latest/download/CrisperPlayer-linux-x64.tar.gz) |
 | iOS 15+ | Internal TestFlight; team access required |
-| Browser | [GitHub Pages local-file player](https://crispstrobe.github.io/crisperplayer/) |
+| Browser | [GitHub Pages audio player](https://crispstrobe.github.io/crisperplayer/) |
 
 Extract desktop archives completely before launching; keep their libraries and data together.
 Windows builds are unsigned and Mac downloads are ad-hoc signed, not notarized.
@@ -87,6 +87,19 @@ Downloads. Supported audio remains selectable even when the file provider labels
 it as generic binary data. To import a folder, select a book subfolder: Android
 blocks selecting the Downloads root as a whole folder.
 
+## Listen from a direct audio link
+
+In an installed app, choose **Import → Download audio link**, paste a direct HTTPS link to an audio file you may download, and optionally give the book a title. After import, it behaves like a local audiobook, including offline listening, bookmarks and chapters when present. You can cancel during download. Files are limited to 2 GiB, and staging plus the managed copy need temporary disk space. For a redirect to another host, use the final audio link.
+
+The desktop CLI reads the link from standard input. A second invocation can cancel the active CLI download while playback controls remain available.
+
+```sh
+crisperplayer import-url - --title "Evening lecture" < audio-link.txt
+crisperplayer import-url-cancel
+```
+
+On the Pages site, **Open audio link** starts a temporary streaming session. Close it to return to the local book. The browser forgets the link on reload. Seeking depends on the remote media and browser.
+
 ## Send books from a computer
 
 In the installed app choose **Add books → Upload from browser**. Start sharing,
@@ -99,7 +112,7 @@ See [limits, permissions and platform behavior](docs/BROWSER_UPLOADS.md).
 
 ## Browser player
 
-The Pages site plays audio files selected from your device and stores audio, progress,
+The Pages site plays audio files selected from your device or a temporary direct HTTPS link. For local files it stores audio, progress,
 speed, volume and bookmarks in IndexedDB. Select one file or all tracks of one book;
 tracks use natural filename order. It supports search, track navigation, editable/deletable
 bookmarks, and JSON progress backup/restore. Restore checks the selected audio, shows a
@@ -150,7 +163,7 @@ before app-store or binary distribution. Existing license notices are preserved.
 - Plex music-library albums and WebDAV/SFTP/SMB NAS folders download as offline books; files stream to disk and credentials stay in platform secure storage. Mounted shares can be imported as folders on desktop.
 - JSON metadata export/import. Exports do not contain audio files; restoring on another device still requires accessible audio files.
 
-Plex, Filen, Internxt, Nextcloud, WebDAV, SFTP and SMB support browsing and offline downloads. Optional [progress sync](docs/CLOUD_SYNC.md) supports Plex and encrypted files in your own cloud folder. The Pages browser player has the smaller local-file scope described above.
+Plex, Filen, Internxt, Nextcloud, WebDAV, SFTP and SMB support browsing and offline downloads. Optional [progress sync](docs/CLOUD_SYNC.md) supports Plex and encrypted files in your own cloud folder. The Pages browser player supports local files and temporary direct HTTPS playback.
 
 ## Playback controls
 

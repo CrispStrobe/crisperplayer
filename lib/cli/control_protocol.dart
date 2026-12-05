@@ -12,3 +12,6 @@ const independentSyncCommands = {
 /// Long-running diagnostics that never touch playback or the library. They
 /// use their own endpoint so a slow NAS check cannot block player commands.
 const diagnosticCommands = {'smb-check'};
+
+/// Direct-link transfers run independently from playback commands.
+const audioLinkCommands = {'import-url', 'import-url-cancel'};

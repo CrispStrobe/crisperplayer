@@ -45,6 +45,8 @@ class ControlClient {
         ? '/sync'
         : diagnosticCommands.contains(name)
         ? '/diagnostics'
+        : audioLinkCommands.contains(name)
+        ? '/audio-link'
         : name == 'waveform'
         ? '/waveform'
         : '/command',
@@ -162,9 +164,11 @@ class ControlClient {
         request.headers.contentType = ContentType.json;
         request.write(jsonEncode(body));
       }
-      final response = await request.close().timeout(
-        const Duration(minutes: 10),
-      );
+      final pending = request.close();
+      // A large transfer has its own idle/total timeouts in the app.
+      final response = body?['command'] == 'import-url'
+          ? await pending
+          : await pending.timeout(const Duration(minutes: 10));
       final data = jsonDecode(await utf8.decoder.bind(response).join());
       if (response.statusCode != HttpStatus.ok) {
         throw StateError(

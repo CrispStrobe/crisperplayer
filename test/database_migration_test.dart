@@ -158,6 +158,72 @@ void main() {
     },
   );
   test(
+    'SMB download identity and bookmarks survive metadata restore',
+    () async {
+      final original = AppDatabase.forTesting(NativeDatabase.memory());
+      final restored = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(original.close);
+      addTearDown(restored.close);
+      for (final id in ['nas-book', 'local-book']) {
+        await original.upsertBook(
+          BooksCompanion.insert(
+            id: id,
+            title: id,
+            filePathsJson: '["/managed/$id.wav"]',
+            addedAtMs: 1,
+          ),
+        );
+      }
+      const origin = 'smb://nas.local/Books/Shelf/';
+      final link = RemoteLinksCompanion.insert(
+        bookId: 'nas-book',
+        serverUrl: origin,
+        itemId: '/Shelf/Book',
+        userId: 'reader',
+      );
+      await original.into(original.remoteLinks).insert(link);
+      await original.insertBookmark(
+        BookmarksCompanion.insert(
+          id: 'mark',
+          bookId: 'nas-book',
+          title: 'Chapter 2',
+          filePath: '/managed/nas-book.wav',
+          positionMs: 1200,
+          bookPositionMs: 1200,
+          createdAtMs: 2,
+        ),
+      );
+      final backup = await original.exportAllJson();
+      final originRow = (backup['remoteLinks'] as List).single as Map;
+      for (final invalid in [
+        'smb://nas.local/',
+        'smb://u:pw@nas.local/Books',
+        'smb://nas.local/Books?token=sensitive',
+      ]) {
+        await expectLater(
+          restored.importAllJson({
+            ...backup,
+            'remoteLinks': [
+              {...originRow, 'serverUrl': invalid},
+            ],
+          }),
+          throwsFormatException,
+        );
+        expect(await restored.allBooks, isEmpty);
+      }
+      await restored.importAllJson(backup);
+      expect(
+        (await restored.allBooks).map((book) => book.id),
+        unorderedEquals(['nas-book', 'local-book']),
+      );
+      expect(
+        (await restored.select(restored.remoteLinks).getSingle()).toJson(),
+        originRow,
+      );
+      expect((await restored.bookmarksFor('nas-book')).single.positionMs, 1200);
+    },
+  );
+  test(
     'export/import roundtrip preserves tracks; repeated import keeps children',
     () async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());

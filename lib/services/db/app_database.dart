@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:math' as math;
+
 import 'package:crisp_storage/crisp_storage.dart' show RemoteConnection;
+
 import '../../models/book_preferences.dart';
 import '../../models/listening_journal.dart';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
@@ -16,6 +19,16 @@ class Books extends Table {
   TextColumn get collection => text().withDefault(const Constant(''))();
   TextColumn get playbackPreferencesJson =>
       text().withDefault(const Constant('{}'))();
+
+  /// 'audiobook' or 'music'. Long-form resume, chapters, bookmarks and the
+  /// Return Trail apply to audiobooks; music uses track navigation and an
+  /// optional shuffle/repeat album queue instead.
+  TextColumn get mediaType => text().withDefault(const Constant('audiobook'))();
+
+  /// Album artist for grouping music. Falls back to [author] when empty.
+  TextColumn get albumArtist => text().withDefault(const Constant(''))();
+  TextColumn get genre => text().withDefault(const Constant(''))();
+  TextColumn get year => text().withDefault(const Constant(''))();
   TextColumn get author => text().withDefault(const Constant('Unknown'))();
   TextColumn get coverPath => text().withDefault(const Constant(''))();
   TextColumn get filePathsJson => text()();
@@ -38,6 +51,11 @@ class BookTracks extends Table {
   )();
   IntColumn get trackIndex => integer()();
   TextColumn get filePath => text()();
+
+  /// Human-readable song title for music; audiobooks use chapters instead.
+  TextColumn get trackTitle => text().nullable()();
+  IntColumn get trackNumber => integer().nullable()();
+  IntColumn get discNumber => integer().nullable()();
   IntColumn get durationMs => integer().nullable()();
   @override
   Set<Column> get primaryKey => {bookId, trackIndex};
@@ -176,7 +194,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'crisperplayer'));
   AppDatabase.forTesting(super.e);
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
@@ -221,6 +239,20 @@ class AppDatabase extends _$AppDatabase {
         await _createJournalIndexes();
         // Existing session endpoints and timeless coverage cannot supply
         // historical timestamped physical evidence. Do not backfill them.
+      }
+      if (from < 8) {
+        await m.addColumn(books, books.mediaType);
+        await m.addColumn(books, books.albumArtist);
+        await m.addColumn(books, books.genre);
+        await m.addColumn(books, books.year);
+        // A pre-v2 database has no track table; createTable already used the
+        // current definition, so only older tables need these columns.
+        if (from >= 2) {
+          await m.addColumn(bookTracks, bookTracks.trackTitle);
+          await m.addColumn(bookTracks, bookTracks.trackNumber);
+          await m.addColumn(bookTracks, bookTracks.discNumber);
+        }
+        // Every earlier import was long-form; mediaType defaults to audiobook.
       }
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
@@ -446,6 +478,11 @@ class AppDatabase extends _$AppDatabase {
             ..where((t) => t.bookId.equals(bookId))
             ..orderBy([(t) => OrderingTerm.asc(t.trackIndex)]))
           .get();
+  Stream<List<BookTrack>> watchTracks(String bookId) =>
+      (select(bookTracks)
+            ..where((t) => t.bookId.equals(bookId))
+            ..orderBy([(t) => OrderingTerm.asc(t.trackIndex)]))
+          .watch();
   Future<void> replaceTracks(String bookId, List<BookTracksCompanion> tracks) =>
       transaction(() async {
         await (delete(bookTracks)..where((t) => t.bookId.equals(bookId))).go();
@@ -599,6 +636,10 @@ class AppDatabase extends _$AppDatabase {
               'id': e.id,
               'title': e.title,
               'author': e.author,
+              'mediaType': e.mediaType,
+              'albumArtist': e.albumArtist,
+              'genre': e.genre,
+              'year': e.year,
               'series': e.series,
               'seriesOrder': e.seriesOrder,
               'collection': e.collection,
@@ -748,11 +789,19 @@ class AppDatabase extends _$AppDatabase {
       final booksJson = (data['books'] as List?) ?? [];
       for (final m in booksJson) {
         final mm = (m as Map).cast<String, dynamic>();
+        final mediaType = mm['mediaType'] as String? ?? 'audiobook';
+        if (!{'audiobook', 'music'}.contains(mediaType)) {
+          throw const FormatException('Invalid media type');
+        }
         await into(books).insertOnConflictUpdate(
           BooksCompanion.insert(
             id: mm['id'] as String,
             title: mm['title'] as String,
             author: Value(mm['author'] as String? ?? 'Unknown'),
+            mediaType: Value(mediaType),
+            albumArtist: Value(mm['albumArtist'] as String? ?? ''),
+            genre: Value(mm['genre'] as String? ?? ''),
+            year: Value(mm['year'] as String? ?? ''),
             series: Value(mm['series'] as String? ?? ''),
             seriesOrder: Value((mm['seriesOrder'] as num?)?.toDouble()),
             collection: Value(mm['collection'] as String? ?? ''),
@@ -804,7 +853,10 @@ class AppDatabase extends _$AppDatabase {
       }
       for (final row in (data['tracks'] as List? ?? [])) {
         final t = BookTrack.fromJson((row as Map).cast<String, dynamic>());
-        if (t.trackIndex < 0 || (t.durationMs != null && t.durationMs! < 0)) {
+        if (t.trackIndex < 0 ||
+            (t.durationMs != null && t.durationMs! < 0) ||
+            (t.trackNumber != null && t.trackNumber! < 0) ||
+            (t.discNumber != null && t.discNumber! < 0)) {
           throw const FormatException('Invalid track timing');
         }
         await into(bookTracks).insertOnConflictUpdate(t.toCompanion(true));

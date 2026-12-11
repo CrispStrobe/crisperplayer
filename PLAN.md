@@ -52,6 +52,12 @@ Select one track per PR after the dependencies are available. These use the user
 | CP-15 | Optional music track | Prototype Apple Music playback on a supported Apple target using MusicKit, explicit user authorization and subscription checks. Use only MusicKit-exposed controls and provider-owned playback. Test a subscriber, unavailable item and revoked authorization on device. Review the exact distribution terms before proposing additional platforms. [MusicKit](https://developer.apple.com/musickit/) |
 | CP-16 | No service credentials | Let users keep ordinary provider-supplied title links as external shortcuts. Label the action with its destination and let the OS open the HTTPS link. A shortcut opens the intended title and contributes no fabricated local progress, playback time or offline availability. |
 
+> **CP-09 local-collection checkpoint.** Album and artist views, explicit music
+> import, a track queue, remembered shuffle/repeat, content-specific long-form
+> behavior and audiobook-preferring launch restore are implemented. Gapless
+> playback is not advertised while backend qualification remains open, and
+> CP-08 provider-backed browsing is not included in this checkpoint.
+
 ## Release and validation work
 
 - **Desktop AAC.** The project's license audit records unresolved patent coverage for its bundled Windows/Linux Glint AAC-LC path. Qualify the proposed Windows OS decoder and select a distributable Linux configuration before promoting affected binaries. Independent MP3/WAV work can use existing supported paths. Record source and actual artifact evidence separately. [Codec assessment](docs/AUDIO_PATENTS.md) · [Dependency policy](docs/LICENSE_POLICY.md)

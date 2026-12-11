@@ -1,7 +1,10 @@
 import 'dart:async';
+
 import 'package:just_audio/just_audio.dart';
+
 import 'android_audio_effects.dart';
 import 'speed_processing.dart';
+
 import 'package:flutter/foundation.dart';
 
 /// The player boundary used by playback coordination and its regression tests.
@@ -27,6 +30,9 @@ abstract interface class AudioBackend {
   Future<void> setSpeed(double speed);
   Future<void> setVolume(double volume);
   Future<void> setSkipSilence(bool enabled);
+  bool get shuffleModeEnabled;
+  Future<void> setShuffleMode(bool enabled);
+  Future<void> setLoopMode(LoopMode mode);
   Future<void> dispose();
 }
 
@@ -116,6 +122,14 @@ class JustAudioBackend implements AudioBackend, AudioEffectsBackend {
     // intact and leave the native player at its disabled default in this mode.
     if (supportsSkipSilence) await player.setSkipSilenceEnabled(enabled);
   }
+
+  @override
+  bool get shuffleModeEnabled => player.shuffleModeEnabled;
+  @override
+  Future<void> setShuffleMode(bool enabled) =>
+      player.setShuffleModeEnabled(enabled);
+  @override
+  Future<void> setLoopMode(LoopMode mode) => player.setLoopMode(mode);
 
   @override
   Future<void> dispose() async {

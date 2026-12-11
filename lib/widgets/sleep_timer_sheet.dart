@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+
 import '../utils/format.dart';
 import '../services/audio/playback_service.dart';
 
@@ -75,6 +77,7 @@ class _SleepSheetState extends State<_SleepSheet> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isActive = _remaining != Duration.zero || _waiting || _endOfChapter;
+    final boundary = widget.svc.isMusic ? 'track' : 'chapter';
     return Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
@@ -126,7 +129,7 @@ class _SleepSheetState extends State<_SleepSheet> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Will pause at end of chapter',
+                            'Will pause at end of $boundary',
                             style: TextStyle(
                               color: cs.onPrimaryContainer,
                               fontWeight: FontWeight.w600,
@@ -153,7 +156,7 @@ class _SleepSheetState extends State<_SleepSheet> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Sleep in ${formatDuration(_remaining)} → end of chapter',
+                            'Sleep in ${formatDuration(_remaining)} → end of $boundary',
                             style: TextStyle(
                               color: cs.onPrimaryContainer,
                               fontWeight: FontWeight.w600,
@@ -264,7 +267,7 @@ class _SleepSheetState extends State<_SleepSheet> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'End of chapter',
+                  'End of $boundary',
                   style: Theme.of(
                     context,
                   ).textTheme.labelLarge?.copyWith(color: cs.onSurfaceVariant),
@@ -274,14 +277,16 @@ class _SleepSheetState extends State<_SleepSheet> {
                   spacing: 8,
                   children: [
                     _PresetChip(
-                      icon: Icons.menu_book,
-                      label: 'End of chapter',
+                      icon: widget.svc.isMusic
+                          ? Icons.music_note
+                          : Icons.menu_book,
+                      label: 'End of $boundary',
                       selected: _waiting,
                       onTap: () => _set(Duration.zero, eoc: true),
                     ),
                     _PresetChip(
                       icon: Icons.schedule,
-                      label: '15 min → EoC',
+                      label: '15 min → EOF',
                       selected:
                           _remaining == const Duration(minutes: 15) &&
                           _endOfChapter,
@@ -289,7 +294,7 @@ class _SleepSheetState extends State<_SleepSheet> {
                     ),
                     _PresetChip(
                       icon: Icons.schedule_outlined,
-                      label: '30 min → EoC',
+                      label: '30 min → EOF',
                       selected:
                           _remaining == const Duration(minutes: 30) &&
                           _endOfChapter,
@@ -323,7 +328,7 @@ class _SleepSheetState extends State<_SleepSheet> {
                       ),
                       CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Finish the chapter after the timer'),
+                        title: Text('Finish the $boundary after the timer'),
                         value: _customChapterEnd,
                         onChanged: (value) =>
                             setState(() => _customChapterEnd = value ?? false),

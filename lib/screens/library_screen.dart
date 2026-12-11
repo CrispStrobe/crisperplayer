@@ -1,11 +1,15 @@
 import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
+
 import '../utils/folder_import.dart';
 import '../widgets/folder_import_dialog.dart';
 import '../widgets/direct_audio_import_dialog.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../providers/providers.dart';
 import '../services/db/app_database.dart';
 import '../utils/format.dart';
@@ -23,6 +27,7 @@ class LibraryScreen extends ConsumerStatefulWidget {
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   String _query = '';
   String _filter = 'all';
+  String _media = 'all';
   String _sortBy = 'recent';
   String _collection = '';
   String _series = '';
@@ -41,6 +46,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     'unread': 'Unread',
     'recent': 'Recent',
     'finished': 'Finished',
+  };
+  static const _mediaTypes = {
+    'all': 'All content',
+    'audiobook': 'Audiobooks',
+    'music': 'Music',
   };
   static const _sorts = {
     'recent': 'Added',
@@ -71,6 +81,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.library_music_outlined),
+            tooltip: 'Music',
+            onPressed: () => context.push('/music'),
+          ),
           IconButton(
             icon: const Icon(Icons.queue_music),
             tooltip: 'Up next',
@@ -136,6 +151,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                             _filter = value;
                             if (value == 'recent') _sortBy = 'lastPlayed';
                           }),
+                        ),
+                        _menu(
+                          'Content type',
+                          Icons.category_outlined,
+                          _media,
+                          _mediaTypes,
+                          (value) => setState(() => _media = value),
                         ),
                         _menu(
                           'Sort books',
@@ -224,6 +246,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                             (collection.isEmpty ||
                                 book.collection == collection) &&
                             (series.isEmpty || book.series == series) &&
+                            (_media == 'all' || book.mediaType == _media) &&
                             (_filter != 'finished' || book.isFinished) &&
                             (_filter != 'unfinished' || !book.isFinished) &&
                             (_filter != 'unread' ||
@@ -626,7 +649,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'Import m4b, m4a, mp3, flac, ogg, wav and more.\nWe track progress and bookmarks automatically.',
+              'Import audiobooks or music. Books keep progress and bookmarks; '
+              'albums play with shuffle and repeat.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
@@ -640,6 +664,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               icon: const Icon(Icons.file_open),
               label: const Text('Import audiobooks'),
               onPressed: _chooseImport,
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const ValueKey('library-import-music'),
+              icon: const Icon(Icons.album_outlined),
+              label: const Text('Import music album'),
+              onPressed: _importMusic,
             ),
             const SizedBox(height: 8),
             TextButton.icon(
@@ -702,6 +733,26 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   onTap: () => Navigator.pop(context, 'library'),
                 ),
               ListTile(
+                leading: const Icon(Icons.album_outlined),
+                title: const Text('Import music album'),
+                subtitle: const Text(
+                  'Select tracks; embedded tags set album, artist and order',
+                ),
+                onTap: () => Navigator.pop(context, 'music-files'),
+              ),
+              if (Platform.isMacOS ||
+                  Platform.isWindows ||
+                  Platform.isLinux ||
+                  Platform.isAndroid)
+                ListTile(
+                  leading: const Icon(Icons.library_music_outlined),
+                  title: const Text('Import music folder'),
+                  subtitle: const Text(
+                    'Import one album folder in track order',
+                  ),
+                  onTap: () => Navigator.pop(context, 'music-folder'),
+                ),
+              ListTile(
                 leading: const Icon(Icons.link),
                 title: const Text('Download audio link'),
                 onTap: () => Navigator.pop(context, 'audio-link'),
@@ -736,6 +787,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       }
       return;
     }
+    if (choice == 'music-files') await _importMusic();
+    if (choice == 'music-folder') await _importMusicFolder();
     if (choice == 'files') await _import();
     if (choice == 'upload' && mounted) context.push('/settings/upload');
     if (choice == 'server' && mounted) context.push('/settings/sync');
@@ -778,6 +831,58 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   Future<void> _import() async {
     try {
       await _importFiles();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Import failed: $e')));
+      }
+    }
+  }
+
+  Future<void> _importMusic() async {
+    try {
+      final lib = ref.read(libraryServiceProvider);
+      final paths = await lib.pickAudioFiles();
+      if (paths.isEmpty) return;
+      await lib.importMusic(paths);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              paths.length == 1
+                  ? 'Imported 1 track'
+                  : 'Imported ${paths.length} tracks as one album',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Import failed: $e')));
+      }
+    }
+  }
+
+  Future<void> _importMusicFolder() async {
+    try {
+      final path = await FilePicker.getDirectoryPath();
+      if (path == null) return;
+      final lib = ref.read(libraryServiceProvider);
+      final files = await lib.scanFolder(path);
+      if (files.isEmpty) {
+        throw const FormatException('No supported audio files in this folder');
+      }
+      await lib.importMusic(files);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Imported ${files.length} tracks as one album'),
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -909,13 +1014,19 @@ class _BookListItem extends StatelessWidget {
             width: 48,
             height: 48,
             child: book.coverPath.isEmpty
-                ? const Icon(Icons.menu_book)
+                ? Icon(
+                    book.mediaType == 'music' ? Icons.album : Icons.menu_book,
+                  )
                 : ClipRRect(
                     borderRadius: BorderRadius.circular(6),
                     child: Image.file(
                       File(book.coverPath),
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const Icon(Icons.menu_book),
+                      errorBuilder: (_, _, _) => Icon(
+                        book.mediaType == 'music'
+                            ? Icons.album
+                            : Icons.menu_book,
+                      ),
                     ),
                   ),
           ),
@@ -1204,7 +1315,9 @@ class _BookCardWithMeta extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Icon(
-                Icons.menu_book_rounded,
+                book.mediaType == 'music'
+                    ? Icons.album_rounded
+                    : Icons.menu_book_rounded,
                 size: 18,
                 color: Colors.white.withValues(alpha: 0.8),
               ),

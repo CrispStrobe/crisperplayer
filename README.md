@@ -1,7 +1,7 @@
 # CrisperPlayer
 
-A local-first audiobook player for Android, iOS, macOS, Windows and Linux.
-Keep your place, organize your books, and download from Plex, Filen, Internxt, Nextcloud or your NAS for offline listening.
+A local-first audiobook and music player for Android, iOS, macOS, Windows and Linux.
+Keep your place, organize your books and albums, and download from Plex, Filen, Internxt, Nextcloud or your NAS for offline listening.
 
 [**Download the native apps and CLI**](https://github.com/CrispStrobe/crisperplayer/releases/latest) · [**Listen in your browser**](https://crispstrobe.github.io/crisperplayer/) · [Installation and release automation](docs/RELEASES.md)
 
@@ -59,6 +59,23 @@ separate, including Return Trail replays; old dates are never inferred from
 resume positions. Explicit metadata backups include the journal. See
 [journal behavior and commands](docs/LISTENING_JOURNAL.md).
 
+## Local music albums
+
+Open **Music** to browse imported albums by **Albums** or **Artists**. Choose
+**Import album**, or use **Import → Import music album** or **Import music
+folder** in the library. One import becomes one album. Disc, track and title
+tags keep its order, while album artist, genre, year and cover art appear in the
+album sheet.
+
+The album sheet starts normal or shuffled playback and shows the track list.
+Shuffle and repeat (**off**, **all**, **one**) are remembered as player settings
+and apply only to music. Albums start at 1.0× speed unless that album has a saved
+speed. Playing an album does not overwrite an audiobook's long-form place:
+launch restore still chooses the most recently played audiobook, including its
+chapter and bookmarks. Chapters, bookmarks, Return Trail, the listening map,
+smart rewind and automatic bookmarks remain audiobook-only. See
+[local music behavior, tags and limits](docs/MUSIC.md).
+
 ## Precise speed controls
 
 Choose exact playback rates from **0.50× to 3.00×**, adjust in **0.05×** steps,
@@ -99,6 +116,18 @@ crisperplayer import-url-cancel
 ```
 
 On the Pages site, **Open audio link** starts a temporary streaming session. Close it to return to the local book. The browser forgets the link on reload. Seeking depends on the remote media and browser.
+
+## Credential storage
+
+Server passwords and the folder-sync passphrase use OS secure storage. On macOS
+the default is the **data-protection keychain**, never the login keychain.
+**Settings → Credentials → Credential storage** can instead select a dedicated
+macOS keychain file or session-only storage; the choice applies after restart
+and does not copy existing credentials. A build without data-protection
+entitlement fails explicitly rather than prompting for the login keychain.
+Local signed builds use `scripts/macos_local.py`, which signs with the
+`brickwright-build` keychain and pins it for the app. See
+[credential backends and migration behavior](docs/CREDENTIAL_STORAGE.md).
 
 ## Send books from a computer
 

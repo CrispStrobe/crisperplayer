@@ -1,8 +1,10 @@
 import '../services/sync/folder_progress_service.dart';
 import '../services/sync/plex_progress_service.dart';
 import '../services/server/remote_library_service.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
+
 import '../services/db/app_database.dart';
 import '../services/library_service.dart';
 import '../services/bookmark_service.dart';
@@ -71,6 +73,14 @@ final libraryBooksProvider = StreamProvider<List<Book>>((ref) {
 final bookProvider = StreamProvider.family<Book?, String>((ref, id) {
   final db = ref.watch(appDatabaseProvider);
   return db.watchBook(id);
+});
+
+final tracksProvider = StreamProvider.family<List<BookTrack>, String>((
+  ref,
+  bookId,
+) {
+  final db = ref.watch(appDatabaseProvider);
+  return db.watchTracks(bookId);
 });
 
 final chaptersProvider = StreamProvider.family<List<Chapter>, String>((

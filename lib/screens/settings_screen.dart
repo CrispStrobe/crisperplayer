@@ -13,6 +13,7 @@ import '../services/audio/speed_processing.dart';
 import '../services/db/app_database.dart';
 import '../utils/platform_utils.dart';
 import '../widgets/about_app_dialog.dart';
+import '../widgets/credential_storage_sheet.dart';
 import '../widgets/listening_journal_view.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -226,6 +227,32 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: const Text('Remove all auto & manual bookmarks'),
             trailing: const Icon(Icons.chevron_right, size: 16),
             onTap: () => _confirmClearBookmarks(context, db),
+          ),
+          const Divider(),
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Credentials',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.key_outlined, size: 20),
+            title: const Text('Credential storage'),
+            subtitle: Text(
+              switch (settings.credentialStorageMode) {
+                'keychain' =>
+                  settings.credentialKeychainPath.isEmpty
+                      ? 'Keychain file not selected'
+                      : 'Keychain file · ${settings.credentialKeychainPath}',
+                'session' => 'This session only',
+                _ => 'System secure storage · no login keychain',
+              },
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: const Icon(Icons.chevron_right, size: 16),
+            onTap: () => showCredentialStorageSheet(context, settings),
           ),
           const Divider(),
           const Padding(

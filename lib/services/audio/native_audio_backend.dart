@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:crisper_audio/crisper_audio.dart';
-import 'package:just_audio/just_audio.dart' show PlayerState, ProcessingState;
+import 'package:just_audio/just_audio.dart'
+    show LoopMode, PlayerState, ProcessingState;
 
 import 'audio_backend.dart';
 
@@ -95,6 +96,15 @@ class NativeAudioBackend implements AudioBackend {
       _transport(_player.setVolume(volume));
   @override
   Future<void> setSkipSilence(bool enabled) async {}
+  // The desktop transport owns a fixed file queue. Album shuffle/repeat are
+  // provided by the mobile just_audio backend; keep the saved preference valid
+  // on desktop instead of failing playback.
+  @override
+  bool get shuffleModeEnabled => false;
+  @override
+  Future<void> setShuffleMode(bool enabled) async {}
+  @override
+  Future<void> setLoopMode(LoopMode mode) async {}
 
   Future<void> _transport<T>(Future<T> operation) async {
     try {

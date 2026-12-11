@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import 'providers/providers.dart';
 import 'screens/library_screen.dart';
+import 'screens/music_screen.dart';
 import 'screens/player_screen.dart';
 import 'screens/bookmarks_screen.dart';
 import 'screens/history_screen.dart';
@@ -22,6 +23,7 @@ import 'screens/settings_screen.dart';
 import 'screens/sync_settings_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'services/settings_service.dart';
+import 'services/server/credential_store.dart';
 import 'services/server/remote_library_service.dart';
 import 'services/db/app_database.dart';
 import 'services/audio/audio_handler.dart';
@@ -83,7 +85,17 @@ Future<void> main() async {
       );
     }
     final library = LibraryService(database);
-    final remote = RemoteLibraryService(library);
+    // One backend for every stored secret. The macOS default is the
+    // data-protection keychain; a local signed build can select an explicit
+    // keychain file and is never allowed to fall back to the login keychain.
+    final credentialBackend = CredentialStorageConfig.fromSettings(settings);
+    final remote = RemoteLibraryService(
+      library,
+      credentials: KeychainCredentialStore(
+        backend: credentialBackend,
+        key: 'crisperplayer.remote.connections',
+      ),
+    );
     final service = playback = PlaybackService(
       db: database,
       library: library,
@@ -125,6 +137,10 @@ Future<void> main() async {
     final folderSync = FolderProgressService(
       library,
       remote,
+      credentials: KeychainCredentialStore(
+        backend: credentialBackend,
+        key: 'crisperplayer.progress.folder',
+      ),
       isBookOpen: (id) => service.currentBookId == id,
     );
     folderSync.start();
@@ -248,6 +264,7 @@ class _CrisperPlayerAppState extends ConsumerState<CrisperPlayerApp>
       },
       routes: [
         GoRoute(path: '/', builder: (_, _) => const LibraryScreen()),
+        GoRoute(path: '/music', builder: (_, _) => const MusicScreen()),
         GoRoute(
           path: '/onboarding',
           builder: (_, _) => const OnboardingScreen(),

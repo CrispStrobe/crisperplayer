@@ -25,6 +25,8 @@ The application awaits playback initialization before rendering. Android's activ
 
 A physical track and an embedded chapter are distinct concepts. `book_tracks` stores ordered file paths and nullable measured durations. Whole-book seeks and skips use those durations; file bookmarks retain their book, file and local offset. No equal-duration estimates or fabricated 30-minute tracks are used. Unknown durations prevent whole-book seeks past the unknown segment until timing is available.
 
+`books.media_type` separates audiobooks from local albums without a second library table. Album rows also carry album artist, genre and year; track rows carry title, disc and number. Music imports read embedded tags and write no chapters. `PlaybackService` uses track navigation for music, applies the persisted shuffle/repeat settings only to albums, and starts albums at 1.0× unless the album has an explicit override. Chapter, bookmark, Return Trail, listening-map/coverage and long-form automatic-bookmark paths guard on audiobook content. Launch restore filters to audiobooks, so an album cannot replace a partially heard book's resume point.
+
 Chapter-end sleep captures a fixed endpoint when entering chapter mode. Subsequent position and index events compare against that endpoint, including ticks that cross directly into the next chapter. The countdown and production pause path are shared with tests.
 
 Return Trail records demonstrated physical-track ranges through
@@ -64,7 +66,7 @@ See [Listening map](LISTENING_MAP.md).
 
 Library imports validate source availability, naturally sort filenames, stream-copy files into `<application-support>/library/<book-id>/`, probe durations and write books, tracks and chapters in a transaction. Import failure removes the managed copies. Deletion stops the active book, removes related metadata atomically and deletes only that book's managed directory.
 
-Schema version two adds `book_tracks`; schema three adds series/collection fields, validated per-book playback overrides, manual reading-status overrides and `playback_queue`. Schema four adds `remote_links` for imported-book identities and duplicate detection, without credentials. Earlier rows and positions remain intact. The first load adopts legacy files into managed storage, remaps chapter/bookmark/resume paths and probes timing. Missing legacy files produce an actionable error instead of silently replacing their timing.
+Schema version two adds `book_tracks`; schema three adds series/collection fields, validated per-book playback overrides, manual reading-status overrides and `playback_queue`. Schema four adds `remote_links` for imported-book identities and duplicate detection, without credentials. Schema eight adds the audiobook/music discriminator and album metadata on `books`, plus title, track and disc fields on `book_tracks`; earlier rows migrate as audiobooks with no chapter loss. Earlier rows and positions remain intact. The first load adopts legacy files into managed storage, remaps chapter/bookmark/resume paths and probes timing. Missing legacy files produce an actionable error instead of silently replacing their timing.
 
 MP4 metadata extraction seeks past audio payload atoms and reads only the `moov` atom, with a 32 MB limit. Covers live alongside their managed book files. Nero and referenced QuickTime text-track chapters are supported. QuickTime sample tables and text reads are bounded, with stco/co64 offsets, Unicode titles and common edit-list timing. ID3v2.3/v2.4 text, artwork and CHAP reads are capped at 16 MB of tag data. FLAC metadata and Ogg Vorbis/Opus comment packets are bounded at 16 MB, with page/packet/count caps and cross-page reassembly. Vorbis chapter tags get measured final endpoints.
 
@@ -73,6 +75,8 @@ Metadata exports include schema version, tracks, organization, per-book preferen
 ## Settings and shares
 
 `SettingsService` is a ChangeNotifier backed by SharedPreferences. Riverpod observes it for theme and settings UI; playback observes it for player configuration, seek intervals and automatic bookmarks. Startup restoration loads the last played book paused when enabled. Per-book speed, skip silence, seek interval and smart rewind inherit these defaults unless explicitly overridden. Player speed changes update the current book override.
+
+Server and sync credentials resolve one `CredentialStorageBackend` at startup: the OS secure store, an explicitly selected macOS keychain file, or session-only memory. macOS system mode uses `kSecUseDataProtectionKeychain`; the file-based login keychain is never selected and no backend falls back to another on failure. A signed local build can pin a dedicated keychain through `CRISPERPLAYER_MACOS_KEYCHAIN`, and the same path is passed to Xcode signing. See [Credential storage](CREDENTIAL_STORAGE.md).
 
 The coordinator advances the persistent book queue only on playing completion and without a pending sleep timer. Failed loads retain their queue entry; successful loads remove it. The player follows CLI and queue book changes without reloading or pausing the new book.
 

@@ -142,6 +142,38 @@ class SettingsService extends ChangeNotifier {
   set equalizer(String value) => _changed(_p.setString('equalizer', value));
   bool get resumeOnLaunch => _p.getBool('resume_on_launch') ?? true;
   set resumeOnLaunch(bool v) => _changed(_p.setBool('resume_on_launch', v));
+  bool get musicShuffle => _p.getBool('music_shuffle') ?? false;
+  set musicShuffle(bool v) => _changed(_p.setBool('music_shuffle', v));
+  String get musicRepeatMode {
+    final value = _p.getString('music_repeat_mode') ?? 'off';
+    return ['off', 'all', 'one'].contains(value) ? value : 'off';
+  }
+
+  set musicRepeatMode(String value) {
+    if (!['off', 'all', 'one'].contains(value)) {
+      throw const FormatException('musicRepeatMode must be off, all, or one');
+    }
+    _changed(_p.setString('music_repeat_mode', value));
+  }
+
+  String get credentialStorageMode {
+    final value = _p.getString('credential_storage_mode') ?? 'system';
+    return ['system', 'keychain', 'session'].contains(value) ? value : 'system';
+  }
+
+  set credentialStorageMode(String value) {
+    if (!['system', 'keychain', 'session'].contains(value)) {
+      throw const FormatException('Unknown credential storage mode');
+    }
+    _changed(_p.setString('credential_storage_mode', value));
+  }
+
+  String get credentialKeychainPath =>
+      _p.getString('credential_keychain_path') ?? '';
+
+  set credentialKeychainPath(String value) =>
+      _changed(_p.setString('credential_keychain_path', value.trim()));
+
   bool get onboardingDone =>
       _p.getBool('onboarding_done') ??
       _p.getBool('onboarding_completed') ??

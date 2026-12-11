@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:crisperplayer/services/audio/audio_metadata.dart';
 import 'package:crisperplayer/services/library_service.dart';
 import 'package:crisperplayer/services/db/app_database.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+
 import 'support/quicktime_fixture.dart' show atom, word;
 
 List<int> syncSafe(int n) => [
@@ -193,6 +195,62 @@ void main() {
       expect(await library.refreshMetadata(id), isTrue);
       expect((await db.getBook(id))!.title, 'Tagged book');
       expect((await db.getBook(id))!.lastPositionMs, 42000);
+    },
+  );
+  test(
+    'music import uses disc/track tags for order and keeps albums chapter-free',
+    () async {
+      final root = await Directory.systemTemp.createTemp('music-import-');
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(() async {
+        await db.close();
+        await root.delete(recursive: true);
+      });
+      Future<File> track(String name, int number, String title) =>
+          File('${root.path}/$name').writeAsBytes(
+            tag(4, [
+              ...frame(4, 'TALB', [3, ...utf8.encode('The Album')]),
+              ...frame(4, 'TPE1', [3, ...utf8.encode('The Artist')]),
+              ...frame(4, 'TPE2', [3, ...utf8.encode('Album Artist')]),
+              ...frame(4, 'TIT2', [3, ...utf8.encode(title)]),
+              ...frame(4, 'TRCK', [3, ...utf8.encode('$number/2')]),
+              ...frame(4, 'TPOS', [3, ...utf8.encode('1/1')]),
+              ...frame(4, 'TCON', [3, ...utf8.encode('Rock')]),
+              ...frame(4, 'TDRC', [3, ...utf8.encode('2020-05-01')]),
+            ]),
+          );
+      // Deliberately pass the second track first: tags, not selection order,
+      // must define the album sequence.
+      final second = await track('track02.mp3', 2, 'Second');
+      final first = await track('track01.mp3', 1, 'First');
+      final library = LibraryService(
+        db,
+        storageDirectory: () async => root,
+        probeDuration: (_) async => const Duration(minutes: 3),
+      );
+      final id = (await library.importMusic([second.path, first.path]))!;
+      var book = (await db.getBook(id))!;
+      expect(book.mediaType, 'music');
+      expect(book.title, 'The Album');
+      expect(book.albumArtist, 'Album Artist');
+      expect(book.genre, 'Rock');
+      expect(book.year, '2020');
+      final tracks = await db.tracksFor(id);
+      expect(tracks.map((t) => t.trackTitle), ['First', 'Second']);
+      expect(tracks.map((t) => t.trackNumber), [1, 2]);
+      expect(tracks.map((t) => t.discNumber), [1, 1]);
+      expect(tracks.first.filePath, endsWith('track01.mp3'));
+      expect(await db.chaptersFor(id), isEmpty);
+      expect(await library.refreshChapters(id), isFalse);
+      await library.editBook(id, {
+        'albumArtist': 'Guest Artist',
+        'genre': 'Pop',
+        'year': '1999',
+      });
+      book = (await db.getBook(id))!;
+      expect(book.albumArtist, 'Guest Artist');
+      expect(book.genre, 'Pop');
+      expect(book.year, '1999');
     },
   );
 }

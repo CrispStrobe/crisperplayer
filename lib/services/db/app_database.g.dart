@@ -71,6 +71,50 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
         requiredDuringInsert: false,
         defaultValue: const Constant('{}'),
       );
+  static const VerificationMeta _mediaTypeMeta = const VerificationMeta(
+    'mediaType',
+  );
+  @override
+  late final GeneratedColumn<String> mediaType = GeneratedColumn<String>(
+    'media_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('audiobook'),
+  );
+  static const VerificationMeta _albumArtistMeta = const VerificationMeta(
+    'albumArtist',
+  );
+  @override
+  late final GeneratedColumn<String> albumArtist = GeneratedColumn<String>(
+    'album_artist',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _genreMeta = const VerificationMeta('genre');
+  @override
+  late final GeneratedColumn<String> genre = GeneratedColumn<String>(
+    'genre',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _yearMeta = const VerificationMeta('year');
+  @override
+  late final GeneratedColumn<String> year = GeneratedColumn<String>(
+    'year',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _authorMeta = const VerificationMeta('author');
   @override
   late final GeneratedColumn<String> author = GeneratedColumn<String>(
@@ -210,6 +254,10 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
     seriesOrder,
     collection,
     playbackPreferencesJson,
+    mediaType,
+    albumArtist,
+    genre,
+    year,
     author,
     coverPath,
     filePathsJson,
@@ -275,6 +323,33 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
           data['playback_preferences_json']!,
           _playbackPreferencesJsonMeta,
         ),
+      );
+    }
+    if (data.containsKey('media_type')) {
+      context.handle(
+        _mediaTypeMeta,
+        mediaType.isAcceptableOrUnknown(data['media_type']!, _mediaTypeMeta),
+      );
+    }
+    if (data.containsKey('album_artist')) {
+      context.handle(
+        _albumArtistMeta,
+        albumArtist.isAcceptableOrUnknown(
+          data['album_artist']!,
+          _albumArtistMeta,
+        ),
+      );
+    }
+    if (data.containsKey('genre')) {
+      context.handle(
+        _genreMeta,
+        genre.isAcceptableOrUnknown(data['genre']!, _genreMeta),
+      );
+    }
+    if (data.containsKey('year')) {
+      context.handle(
+        _yearMeta,
+        year.isAcceptableOrUnknown(data['year']!, _yearMeta),
       );
     }
     if (data.containsKey('author')) {
@@ -401,6 +476,22 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
         DriftSqlType.string,
         data['${effectivePrefix}playback_preferences_json'],
       )!,
+      mediaType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}media_type'],
+      )!,
+      albumArtist: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}album_artist'],
+      )!,
+      genre: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}genre'],
+      )!,
+      year: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}year'],
+      )!,
       author: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}author'],
@@ -461,6 +552,16 @@ class Book extends DataClass implements Insertable<Book> {
   final double? seriesOrder;
   final String collection;
   final String playbackPreferencesJson;
+
+  /// 'audiobook' or 'music'. Long-form resume, chapters, bookmarks and the
+  /// Return Trail apply to audiobooks; music uses track navigation and an
+  /// optional shuffle/repeat album queue instead.
+  final String mediaType;
+
+  /// Album artist for grouping music. Falls back to [author] when empty.
+  final String albumArtist;
+  final String genre;
+  final String year;
   final String author;
   final String coverPath;
   final String filePathsJson;
@@ -479,6 +580,10 @@ class Book extends DataClass implements Insertable<Book> {
     this.seriesOrder,
     required this.collection,
     required this.playbackPreferencesJson,
+    required this.mediaType,
+    required this.albumArtist,
+    required this.genre,
+    required this.year,
     required this.author,
     required this.coverPath,
     required this.filePathsJson,
@@ -504,6 +609,10 @@ class Book extends DataClass implements Insertable<Book> {
     map['playback_preferences_json'] = Variable<String>(
       playbackPreferencesJson,
     );
+    map['media_type'] = Variable<String>(mediaType);
+    map['album_artist'] = Variable<String>(albumArtist);
+    map['genre'] = Variable<String>(genre);
+    map['year'] = Variable<String>(year);
     map['author'] = Variable<String>(author);
     map['cover_path'] = Variable<String>(coverPath);
     map['file_paths_json'] = Variable<String>(filePathsJson);
@@ -534,6 +643,10 @@ class Book extends DataClass implements Insertable<Book> {
           : Value(seriesOrder),
       collection: Value(collection),
       playbackPreferencesJson: Value(playbackPreferencesJson),
+      mediaType: Value(mediaType),
+      albumArtist: Value(albumArtist),
+      genre: Value(genre),
+      year: Value(year),
       author: Value(author),
       coverPath: Value(coverPath),
       filePathsJson: Value(filePathsJson),
@@ -568,6 +681,10 @@ class Book extends DataClass implements Insertable<Book> {
       playbackPreferencesJson: serializer.fromJson<String>(
         json['playbackPreferencesJson'],
       ),
+      mediaType: serializer.fromJson<String>(json['mediaType']),
+      albumArtist: serializer.fromJson<String>(json['albumArtist']),
+      genre: serializer.fromJson<String>(json['genre']),
+      year: serializer.fromJson<String>(json['year']),
       author: serializer.fromJson<String>(json['author']),
       coverPath: serializer.fromJson<String>(json['coverPath']),
       filePathsJson: serializer.fromJson<String>(json['filePathsJson']),
@@ -595,6 +712,10 @@ class Book extends DataClass implements Insertable<Book> {
       'playbackPreferencesJson': serializer.toJson<String>(
         playbackPreferencesJson,
       ),
+      'mediaType': serializer.toJson<String>(mediaType),
+      'albumArtist': serializer.toJson<String>(albumArtist),
+      'genre': serializer.toJson<String>(genre),
+      'year': serializer.toJson<String>(year),
       'author': serializer.toJson<String>(author),
       'coverPath': serializer.toJson<String>(coverPath),
       'filePathsJson': serializer.toJson<String>(filePathsJson),
@@ -616,6 +737,10 @@ class Book extends DataClass implements Insertable<Book> {
     Value<double?> seriesOrder = const Value.absent(),
     String? collection,
     String? playbackPreferencesJson,
+    String? mediaType,
+    String? albumArtist,
+    String? genre,
+    String? year,
     String? author,
     String? coverPath,
     String? filePathsJson,
@@ -635,6 +760,10 @@ class Book extends DataClass implements Insertable<Book> {
     collection: collection ?? this.collection,
     playbackPreferencesJson:
         playbackPreferencesJson ?? this.playbackPreferencesJson,
+    mediaType: mediaType ?? this.mediaType,
+    albumArtist: albumArtist ?? this.albumArtist,
+    genre: genre ?? this.genre,
+    year: year ?? this.year,
     author: author ?? this.author,
     coverPath: coverPath ?? this.coverPath,
     filePathsJson: filePathsJson ?? this.filePathsJson,
@@ -667,6 +796,12 @@ class Book extends DataClass implements Insertable<Book> {
       playbackPreferencesJson: data.playbackPreferencesJson.present
           ? data.playbackPreferencesJson.value
           : this.playbackPreferencesJson,
+      mediaType: data.mediaType.present ? data.mediaType.value : this.mediaType,
+      albumArtist: data.albumArtist.present
+          ? data.albumArtist.value
+          : this.albumArtist,
+      genre: data.genre.present ? data.genre.value : this.genre,
+      year: data.year.present ? data.year.value : this.year,
       author: data.author.present ? data.author.value : this.author,
       coverPath: data.coverPath.present ? data.coverPath.value : this.coverPath,
       filePathsJson: data.filePathsJson.present
@@ -706,6 +841,10 @@ class Book extends DataClass implements Insertable<Book> {
           ..write('seriesOrder: $seriesOrder, ')
           ..write('collection: $collection, ')
           ..write('playbackPreferencesJson: $playbackPreferencesJson, ')
+          ..write('mediaType: $mediaType, ')
+          ..write('albumArtist: $albumArtist, ')
+          ..write('genre: $genre, ')
+          ..write('year: $year, ')
           ..write('author: $author, ')
           ..write('coverPath: $coverPath, ')
           ..write('filePathsJson: $filePathsJson, ')
@@ -722,13 +861,17 @@ class Book extends DataClass implements Insertable<Book> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     title,
     series,
     seriesOrder,
     collection,
     playbackPreferencesJson,
+    mediaType,
+    albumArtist,
+    genre,
+    year,
     author,
     coverPath,
     filePathsJson,
@@ -740,7 +883,7 @@ class Book extends DataClass implements Insertable<Book> {
     totalProgress,
     finishedOverride,
     isFinished,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -751,6 +894,10 @@ class Book extends DataClass implements Insertable<Book> {
           other.seriesOrder == this.seriesOrder &&
           other.collection == this.collection &&
           other.playbackPreferencesJson == this.playbackPreferencesJson &&
+          other.mediaType == this.mediaType &&
+          other.albumArtist == this.albumArtist &&
+          other.genre == this.genre &&
+          other.year == this.year &&
           other.author == this.author &&
           other.coverPath == this.coverPath &&
           other.filePathsJson == this.filePathsJson &&
@@ -771,6 +918,10 @@ class BooksCompanion extends UpdateCompanion<Book> {
   final Value<double?> seriesOrder;
   final Value<String> collection;
   final Value<String> playbackPreferencesJson;
+  final Value<String> mediaType;
+  final Value<String> albumArtist;
+  final Value<String> genre;
+  final Value<String> year;
   final Value<String> author;
   final Value<String> coverPath;
   final Value<String> filePathsJson;
@@ -790,6 +941,10 @@ class BooksCompanion extends UpdateCompanion<Book> {
     this.seriesOrder = const Value.absent(),
     this.collection = const Value.absent(),
     this.playbackPreferencesJson = const Value.absent(),
+    this.mediaType = const Value.absent(),
+    this.albumArtist = const Value.absent(),
+    this.genre = const Value.absent(),
+    this.year = const Value.absent(),
     this.author = const Value.absent(),
     this.coverPath = const Value.absent(),
     this.filePathsJson = const Value.absent(),
@@ -810,6 +965,10 @@ class BooksCompanion extends UpdateCompanion<Book> {
     this.seriesOrder = const Value.absent(),
     this.collection = const Value.absent(),
     this.playbackPreferencesJson = const Value.absent(),
+    this.mediaType = const Value.absent(),
+    this.albumArtist = const Value.absent(),
+    this.genre = const Value.absent(),
+    this.year = const Value.absent(),
     this.author = const Value.absent(),
     this.coverPath = const Value.absent(),
     required String filePathsJson,
@@ -833,6 +992,10 @@ class BooksCompanion extends UpdateCompanion<Book> {
     Expression<double>? seriesOrder,
     Expression<String>? collection,
     Expression<String>? playbackPreferencesJson,
+    Expression<String>? mediaType,
+    Expression<String>? albumArtist,
+    Expression<String>? genre,
+    Expression<String>? year,
     Expression<String>? author,
     Expression<String>? coverPath,
     Expression<String>? filePathsJson,
@@ -854,6 +1017,10 @@ class BooksCompanion extends UpdateCompanion<Book> {
       if (collection != null) 'collection': collection,
       if (playbackPreferencesJson != null)
         'playback_preferences_json': playbackPreferencesJson,
+      if (mediaType != null) 'media_type': mediaType,
+      if (albumArtist != null) 'album_artist': albumArtist,
+      if (genre != null) 'genre': genre,
+      if (year != null) 'year': year,
       if (author != null) 'author': author,
       if (coverPath != null) 'cover_path': coverPath,
       if (filePathsJson != null) 'file_paths_json': filePathsJson,
@@ -877,6 +1044,10 @@ class BooksCompanion extends UpdateCompanion<Book> {
     Value<double?>? seriesOrder,
     Value<String>? collection,
     Value<String>? playbackPreferencesJson,
+    Value<String>? mediaType,
+    Value<String>? albumArtist,
+    Value<String>? genre,
+    Value<String>? year,
     Value<String>? author,
     Value<String>? coverPath,
     Value<String>? filePathsJson,
@@ -898,6 +1069,10 @@ class BooksCompanion extends UpdateCompanion<Book> {
       collection: collection ?? this.collection,
       playbackPreferencesJson:
           playbackPreferencesJson ?? this.playbackPreferencesJson,
+      mediaType: mediaType ?? this.mediaType,
+      albumArtist: albumArtist ?? this.albumArtist,
+      genre: genre ?? this.genre,
+      year: year ?? this.year,
       author: author ?? this.author,
       coverPath: coverPath ?? this.coverPath,
       filePathsJson: filePathsJson ?? this.filePathsJson,
@@ -935,6 +1110,18 @@ class BooksCompanion extends UpdateCompanion<Book> {
       map['playback_preferences_json'] = Variable<String>(
         playbackPreferencesJson.value,
       );
+    }
+    if (mediaType.present) {
+      map['media_type'] = Variable<String>(mediaType.value);
+    }
+    if (albumArtist.present) {
+      map['album_artist'] = Variable<String>(albumArtist.value);
+    }
+    if (genre.present) {
+      map['genre'] = Variable<String>(genre.value);
+    }
+    if (year.present) {
+      map['year'] = Variable<String>(year.value);
     }
     if (author.present) {
       map['author'] = Variable<String>(author.value);
@@ -986,6 +1173,10 @@ class BooksCompanion extends UpdateCompanion<Book> {
           ..write('seriesOrder: $seriesOrder, ')
           ..write('collection: $collection, ')
           ..write('playbackPreferencesJson: $playbackPreferencesJson, ')
+          ..write('mediaType: $mediaType, ')
+          ..write('albumArtist: $albumArtist, ')
+          ..write('genre: $genre, ')
+          ..write('year: $year, ')
           ..write('author: $author, ')
           ..write('coverPath: $coverPath, ')
           ..write('filePathsJson: $filePathsJson, ')
@@ -1041,6 +1232,39 @@ class $BookTracksTable extends BookTracks
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _trackTitleMeta = const VerificationMeta(
+    'trackTitle',
+  );
+  @override
+  late final GeneratedColumn<String> trackTitle = GeneratedColumn<String>(
+    'track_title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _trackNumberMeta = const VerificationMeta(
+    'trackNumber',
+  );
+  @override
+  late final GeneratedColumn<int> trackNumber = GeneratedColumn<int>(
+    'track_number',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _discNumberMeta = const VerificationMeta(
+    'discNumber',
+  );
+  @override
+  late final GeneratedColumn<int> discNumber = GeneratedColumn<int>(
+    'disc_number',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _durationMsMeta = const VerificationMeta(
     'durationMs',
   );
@@ -1057,6 +1281,9 @@ class $BookTracksTable extends BookTracks
     bookId,
     trackIndex,
     filePath,
+    trackTitle,
+    trackNumber,
+    discNumber,
     durationMs,
   ];
   @override
@@ -1095,6 +1322,27 @@ class $BookTracksTable extends BookTracks
     } else if (isInserting) {
       context.missing(_filePathMeta);
     }
+    if (data.containsKey('track_title')) {
+      context.handle(
+        _trackTitleMeta,
+        trackTitle.isAcceptableOrUnknown(data['track_title']!, _trackTitleMeta),
+      );
+    }
+    if (data.containsKey('track_number')) {
+      context.handle(
+        _trackNumberMeta,
+        trackNumber.isAcceptableOrUnknown(
+          data['track_number']!,
+          _trackNumberMeta,
+        ),
+      );
+    }
+    if (data.containsKey('disc_number')) {
+      context.handle(
+        _discNumberMeta,
+        discNumber.isAcceptableOrUnknown(data['disc_number']!, _discNumberMeta),
+      );
+    }
     if (data.containsKey('duration_ms')) {
       context.handle(
         _durationMsMeta,
@@ -1122,6 +1370,18 @@ class $BookTracksTable extends BookTracks
         DriftSqlType.string,
         data['${effectivePrefix}file_path'],
       )!,
+      trackTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}track_title'],
+      ),
+      trackNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}track_number'],
+      ),
+      discNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}disc_number'],
+      ),
       durationMs: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}duration_ms'],
@@ -1139,11 +1399,19 @@ class BookTrack extends DataClass implements Insertable<BookTrack> {
   final String bookId;
   final int trackIndex;
   final String filePath;
+
+  /// Human-readable song title for music; audiobooks use chapters instead.
+  final String? trackTitle;
+  final int? trackNumber;
+  final int? discNumber;
   final int? durationMs;
   const BookTrack({
     required this.bookId,
     required this.trackIndex,
     required this.filePath,
+    this.trackTitle,
+    this.trackNumber,
+    this.discNumber,
     this.durationMs,
   });
   @override
@@ -1152,6 +1420,15 @@ class BookTrack extends DataClass implements Insertable<BookTrack> {
     map['book_id'] = Variable<String>(bookId);
     map['track_index'] = Variable<int>(trackIndex);
     map['file_path'] = Variable<String>(filePath);
+    if (!nullToAbsent || trackTitle != null) {
+      map['track_title'] = Variable<String>(trackTitle);
+    }
+    if (!nullToAbsent || trackNumber != null) {
+      map['track_number'] = Variable<int>(trackNumber);
+    }
+    if (!nullToAbsent || discNumber != null) {
+      map['disc_number'] = Variable<int>(discNumber);
+    }
     if (!nullToAbsent || durationMs != null) {
       map['duration_ms'] = Variable<int>(durationMs);
     }
@@ -1163,6 +1440,15 @@ class BookTrack extends DataClass implements Insertable<BookTrack> {
       bookId: Value(bookId),
       trackIndex: Value(trackIndex),
       filePath: Value(filePath),
+      trackTitle: trackTitle == null && nullToAbsent
+          ? const Value.absent()
+          : Value(trackTitle),
+      trackNumber: trackNumber == null && nullToAbsent
+          ? const Value.absent()
+          : Value(trackNumber),
+      discNumber: discNumber == null && nullToAbsent
+          ? const Value.absent()
+          : Value(discNumber),
       durationMs: durationMs == null && nullToAbsent
           ? const Value.absent()
           : Value(durationMs),
@@ -1178,6 +1464,9 @@ class BookTrack extends DataClass implements Insertable<BookTrack> {
       bookId: serializer.fromJson<String>(json['bookId']),
       trackIndex: serializer.fromJson<int>(json['trackIndex']),
       filePath: serializer.fromJson<String>(json['filePath']),
+      trackTitle: serializer.fromJson<String?>(json['trackTitle']),
+      trackNumber: serializer.fromJson<int?>(json['trackNumber']),
+      discNumber: serializer.fromJson<int?>(json['discNumber']),
       durationMs: serializer.fromJson<int?>(json['durationMs']),
     );
   }
@@ -1188,6 +1477,9 @@ class BookTrack extends DataClass implements Insertable<BookTrack> {
       'bookId': serializer.toJson<String>(bookId),
       'trackIndex': serializer.toJson<int>(trackIndex),
       'filePath': serializer.toJson<String>(filePath),
+      'trackTitle': serializer.toJson<String?>(trackTitle),
+      'trackNumber': serializer.toJson<int?>(trackNumber),
+      'discNumber': serializer.toJson<int?>(discNumber),
       'durationMs': serializer.toJson<int?>(durationMs),
     };
   }
@@ -1196,11 +1488,17 @@ class BookTrack extends DataClass implements Insertable<BookTrack> {
     String? bookId,
     int? trackIndex,
     String? filePath,
+    Value<String?> trackTitle = const Value.absent(),
+    Value<int?> trackNumber = const Value.absent(),
+    Value<int?> discNumber = const Value.absent(),
     Value<int?> durationMs = const Value.absent(),
   }) => BookTrack(
     bookId: bookId ?? this.bookId,
     trackIndex: trackIndex ?? this.trackIndex,
     filePath: filePath ?? this.filePath,
+    trackTitle: trackTitle.present ? trackTitle.value : this.trackTitle,
+    trackNumber: trackNumber.present ? trackNumber.value : this.trackNumber,
+    discNumber: discNumber.present ? discNumber.value : this.discNumber,
     durationMs: durationMs.present ? durationMs.value : this.durationMs,
   );
   BookTrack copyWithCompanion(BookTracksCompanion data) {
@@ -1210,6 +1508,15 @@ class BookTrack extends DataClass implements Insertable<BookTrack> {
           ? data.trackIndex.value
           : this.trackIndex,
       filePath: data.filePath.present ? data.filePath.value : this.filePath,
+      trackTitle: data.trackTitle.present
+          ? data.trackTitle.value
+          : this.trackTitle,
+      trackNumber: data.trackNumber.present
+          ? data.trackNumber.value
+          : this.trackNumber,
+      discNumber: data.discNumber.present
+          ? data.discNumber.value
+          : this.discNumber,
       durationMs: data.durationMs.present
           ? data.durationMs.value
           : this.durationMs,
@@ -1222,13 +1529,24 @@ class BookTrack extends DataClass implements Insertable<BookTrack> {
           ..write('bookId: $bookId, ')
           ..write('trackIndex: $trackIndex, ')
           ..write('filePath: $filePath, ')
+          ..write('trackTitle: $trackTitle, ')
+          ..write('trackNumber: $trackNumber, ')
+          ..write('discNumber: $discNumber, ')
           ..write('durationMs: $durationMs')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(bookId, trackIndex, filePath, durationMs);
+  int get hashCode => Object.hash(
+    bookId,
+    trackIndex,
+    filePath,
+    trackTitle,
+    trackNumber,
+    discNumber,
+    durationMs,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1236,6 +1554,9 @@ class BookTrack extends DataClass implements Insertable<BookTrack> {
           other.bookId == this.bookId &&
           other.trackIndex == this.trackIndex &&
           other.filePath == this.filePath &&
+          other.trackTitle == this.trackTitle &&
+          other.trackNumber == this.trackNumber &&
+          other.discNumber == this.discNumber &&
           other.durationMs == this.durationMs);
 }
 
@@ -1243,12 +1564,18 @@ class BookTracksCompanion extends UpdateCompanion<BookTrack> {
   final Value<String> bookId;
   final Value<int> trackIndex;
   final Value<String> filePath;
+  final Value<String?> trackTitle;
+  final Value<int?> trackNumber;
+  final Value<int?> discNumber;
   final Value<int?> durationMs;
   final Value<int> rowid;
   const BookTracksCompanion({
     this.bookId = const Value.absent(),
     this.trackIndex = const Value.absent(),
     this.filePath = const Value.absent(),
+    this.trackTitle = const Value.absent(),
+    this.trackNumber = const Value.absent(),
+    this.discNumber = const Value.absent(),
     this.durationMs = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1256,6 +1583,9 @@ class BookTracksCompanion extends UpdateCompanion<BookTrack> {
     required String bookId,
     required int trackIndex,
     required String filePath,
+    this.trackTitle = const Value.absent(),
+    this.trackNumber = const Value.absent(),
+    this.discNumber = const Value.absent(),
     this.durationMs = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : bookId = Value(bookId),
@@ -1265,6 +1595,9 @@ class BookTracksCompanion extends UpdateCompanion<BookTrack> {
     Expression<String>? bookId,
     Expression<int>? trackIndex,
     Expression<String>? filePath,
+    Expression<String>? trackTitle,
+    Expression<int>? trackNumber,
+    Expression<int>? discNumber,
     Expression<int>? durationMs,
     Expression<int>? rowid,
   }) {
@@ -1272,6 +1605,9 @@ class BookTracksCompanion extends UpdateCompanion<BookTrack> {
       if (bookId != null) 'book_id': bookId,
       if (trackIndex != null) 'track_index': trackIndex,
       if (filePath != null) 'file_path': filePath,
+      if (trackTitle != null) 'track_title': trackTitle,
+      if (trackNumber != null) 'track_number': trackNumber,
+      if (discNumber != null) 'disc_number': discNumber,
       if (durationMs != null) 'duration_ms': durationMs,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1281,6 +1617,9 @@ class BookTracksCompanion extends UpdateCompanion<BookTrack> {
     Value<String>? bookId,
     Value<int>? trackIndex,
     Value<String>? filePath,
+    Value<String?>? trackTitle,
+    Value<int?>? trackNumber,
+    Value<int?>? discNumber,
     Value<int?>? durationMs,
     Value<int>? rowid,
   }) {
@@ -1288,6 +1627,9 @@ class BookTracksCompanion extends UpdateCompanion<BookTrack> {
       bookId: bookId ?? this.bookId,
       trackIndex: trackIndex ?? this.trackIndex,
       filePath: filePath ?? this.filePath,
+      trackTitle: trackTitle ?? this.trackTitle,
+      trackNumber: trackNumber ?? this.trackNumber,
+      discNumber: discNumber ?? this.discNumber,
       durationMs: durationMs ?? this.durationMs,
       rowid: rowid ?? this.rowid,
     );
@@ -1305,6 +1647,15 @@ class BookTracksCompanion extends UpdateCompanion<BookTrack> {
     if (filePath.present) {
       map['file_path'] = Variable<String>(filePath.value);
     }
+    if (trackTitle.present) {
+      map['track_title'] = Variable<String>(trackTitle.value);
+    }
+    if (trackNumber.present) {
+      map['track_number'] = Variable<int>(trackNumber.value);
+    }
+    if (discNumber.present) {
+      map['disc_number'] = Variable<int>(discNumber.value);
+    }
     if (durationMs.present) {
       map['duration_ms'] = Variable<int>(durationMs.value);
     }
@@ -1320,6 +1671,9 @@ class BookTracksCompanion extends UpdateCompanion<BookTrack> {
           ..write('bookId: $bookId, ')
           ..write('trackIndex: $trackIndex, ')
           ..write('filePath: $filePath, ')
+          ..write('trackTitle: $trackTitle, ')
+          ..write('trackNumber: $trackNumber, ')
+          ..write('discNumber: $discNumber, ')
           ..write('durationMs: $durationMs, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -5150,6 +5504,10 @@ typedef $$BooksTableCreateCompanionBuilder =
       Value<double?> seriesOrder,
       Value<String> collection,
       Value<String> playbackPreferencesJson,
+      Value<String> mediaType,
+      Value<String> albumArtist,
+      Value<String> genre,
+      Value<String> year,
       Value<String> author,
       Value<String> coverPath,
       required String filePathsJson,
@@ -5171,6 +5529,10 @@ typedef $$BooksTableUpdateCompanionBuilder =
       Value<double?> seriesOrder,
       Value<String> collection,
       Value<String> playbackPreferencesJson,
+      Value<String> mediaType,
+      Value<String> albumArtist,
+      Value<String> genre,
+      Value<String> year,
       Value<String> author,
       Value<String> coverPath,
       Value<String> filePathsJson,
@@ -5394,6 +5756,26 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
 
   ColumnFilters<String> get playbackPreferencesJson => $composableBuilder(
     column: $table.playbackPreferencesJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mediaType => $composableBuilder(
+    column: $table.mediaType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get albumArtist => $composableBuilder(
+    column: $table.albumArtist,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get genre => $composableBuilder(
+    column: $table.genre,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get year => $composableBuilder(
+    column: $table.year,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5717,6 +6099,26 @@ class $$BooksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get mediaType => $composableBuilder(
+    column: $table.mediaType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get albumArtist => $composableBuilder(
+    column: $table.albumArtist,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get genre => $composableBuilder(
+    column: $table.genre,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get year => $composableBuilder(
+    column: $table.year,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get author => $composableBuilder(
     column: $table.author,
     builder: (column) => ColumnOrderings(column),
@@ -5805,6 +6207,20 @@ class $$BooksTableAnnotationComposer
     column: $table.playbackPreferencesJson,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get mediaType =>
+      $composableBuilder(column: $table.mediaType, builder: (column) => column);
+
+  GeneratedColumn<String> get albumArtist => $composableBuilder(
+    column: $table.albumArtist,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get genre =>
+      $composableBuilder(column: $table.genre, builder: (column) => column);
+
+  GeneratedColumn<String> get year =>
+      $composableBuilder(column: $table.year, builder: (column) => column);
 
   GeneratedColumn<String> get author =>
       $composableBuilder(column: $table.author, builder: (column) => column);
@@ -6125,6 +6541,10 @@ class $$BooksTableTableManager
                 Value<double?> seriesOrder = const Value.absent(),
                 Value<String> collection = const Value.absent(),
                 Value<String> playbackPreferencesJson = const Value.absent(),
+                Value<String> mediaType = const Value.absent(),
+                Value<String> albumArtist = const Value.absent(),
+                Value<String> genre = const Value.absent(),
+                Value<String> year = const Value.absent(),
                 Value<String> author = const Value.absent(),
                 Value<String> coverPath = const Value.absent(),
                 Value<String> filePathsJson = const Value.absent(),
@@ -6144,6 +6564,10 @@ class $$BooksTableTableManager
                 seriesOrder: seriesOrder,
                 collection: collection,
                 playbackPreferencesJson: playbackPreferencesJson,
+                mediaType: mediaType,
+                albumArtist: albumArtist,
+                genre: genre,
+                year: year,
                 author: author,
                 coverPath: coverPath,
                 filePathsJson: filePathsJson,
@@ -6165,6 +6589,10 @@ class $$BooksTableTableManager
                 Value<double?> seriesOrder = const Value.absent(),
                 Value<String> collection = const Value.absent(),
                 Value<String> playbackPreferencesJson = const Value.absent(),
+                Value<String> mediaType = const Value.absent(),
+                Value<String> albumArtist = const Value.absent(),
+                Value<String> genre = const Value.absent(),
+                Value<String> year = const Value.absent(),
                 Value<String> author = const Value.absent(),
                 Value<String> coverPath = const Value.absent(),
                 required String filePathsJson,
@@ -6184,6 +6612,10 @@ class $$BooksTableTableManager
                 seriesOrder: seriesOrder,
                 collection: collection,
                 playbackPreferencesJson: playbackPreferencesJson,
+                mediaType: mediaType,
+                albumArtist: albumArtist,
+                genre: genre,
+                year: year,
                 author: author,
                 coverPath: coverPath,
                 filePathsJson: filePathsJson,
@@ -6445,6 +6877,9 @@ typedef $$BookTracksTableCreateCompanionBuilder =
       required String bookId,
       required int trackIndex,
       required String filePath,
+      Value<String?> trackTitle,
+      Value<int?> trackNumber,
+      Value<int?> discNumber,
       Value<int?> durationMs,
       Value<int> rowid,
     });
@@ -6453,6 +6888,9 @@ typedef $$BookTracksTableUpdateCompanionBuilder =
       Value<String> bookId,
       Value<int> trackIndex,
       Value<String> filePath,
+      Value<String?> trackTitle,
+      Value<int?> trackNumber,
+      Value<int?> discNumber,
       Value<int?> durationMs,
       Value<int> rowid,
     });
@@ -6496,6 +6934,21 @@ class $$BookTracksTableFilterComposer
 
   ColumnFilters<String> get filePath => $composableBuilder(
     column: $table.filePath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get trackTitle => $composableBuilder(
+    column: $table.trackTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get trackNumber => $composableBuilder(
+    column: $table.trackNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get discNumber => $composableBuilder(
+    column: $table.discNumber,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6547,6 +7000,21 @@ class $$BookTracksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get trackTitle => $composableBuilder(
+    column: $table.trackTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get trackNumber => $composableBuilder(
+    column: $table.trackNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get discNumber => $composableBuilder(
+    column: $table.discNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get durationMs => $composableBuilder(
     column: $table.durationMs,
     builder: (column) => ColumnOrderings(column),
@@ -6592,6 +7060,21 @@ class $$BookTracksTableAnnotationComposer
 
   GeneratedColumn<String> get filePath =>
       $composableBuilder(column: $table.filePath, builder: (column) => column);
+
+  GeneratedColumn<String> get trackTitle => $composableBuilder(
+    column: $table.trackTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get trackNumber => $composableBuilder(
+    column: $table.trackNumber,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get discNumber => $composableBuilder(
+    column: $table.discNumber,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get durationMs => $composableBuilder(
     column: $table.durationMs,
@@ -6653,12 +7136,18 @@ class $$BookTracksTableTableManager
                 Value<String> bookId = const Value.absent(),
                 Value<int> trackIndex = const Value.absent(),
                 Value<String> filePath = const Value.absent(),
+                Value<String?> trackTitle = const Value.absent(),
+                Value<int?> trackNumber = const Value.absent(),
+                Value<int?> discNumber = const Value.absent(),
                 Value<int?> durationMs = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BookTracksCompanion(
                 bookId: bookId,
                 trackIndex: trackIndex,
                 filePath: filePath,
+                trackTitle: trackTitle,
+                trackNumber: trackNumber,
+                discNumber: discNumber,
                 durationMs: durationMs,
                 rowid: rowid,
               ),
@@ -6667,12 +7156,18 @@ class $$BookTracksTableTableManager
                 required String bookId,
                 required int trackIndex,
                 required String filePath,
+                Value<String?> trackTitle = const Value.absent(),
+                Value<int?> trackNumber = const Value.absent(),
+                Value<int?> discNumber = const Value.absent(),
                 Value<int?> durationMs = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BookTracksCompanion.insert(
                 bookId: bookId,
                 trackIndex: trackIndex,
                 filePath: filePath,
+                trackTitle: trackTitle,
+                trackNumber: trackNumber,
+                discNumber: discNumber,
                 durationMs: durationMs,
                 rowid: rowid,
               ),

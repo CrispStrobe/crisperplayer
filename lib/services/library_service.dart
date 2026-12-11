@@ -1,8 +1,11 @@
 import 'package:crisper_audio/crisper_audio.dart';
+
 import 'dart:io';
 import 'dart:convert';
+
 import '../models/book_preferences.dart';
 import 'audio/audio_metadata.dart';
+
 import 'package:drift/drift.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -10,6 +13,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
+
 import '../utils/format.dart';
 import '../utils/folder_import.dart';
 import 'audio/chapter_parser.dart';
@@ -93,16 +97,71 @@ class LibraryService {
     String? title,
     String? author,
     bool preserveOrder = false,
+  }) => _import(
+    paths,
+    title: title,
+    author: author,
+    preserveOrder: preserveOrder,
+    mediaType: 'audiobook',
+  );
+
+  /// Import selected files as one music album. Track order follows embedded
+  /// disc/track numbers when present and natural filename order otherwise.
+  /// Music has no chapters, so the player navigates and resumes by track.
+  Future<String?> importMusic(
+    List<String> paths, {
+    String? albumTitle,
+    String? artist,
+  }) => _import(
+    paths,
+    title: albumTitle,
+    author: artist,
+    preserveOrder: true,
+    mediaType: 'music',
+  );
+
+  Future<String?> _import(
+    List<String> paths, {
+    String? title,
+    String? author,
+    bool preserveOrder = false,
+    required String mediaType,
   }) async {
     if (paths.isEmpty) return null;
     if (kIsWeb) {
       throw UnsupportedError('Audio import requires the installed app');
     }
     paths = paths.toSet().toList();
+    final music = mediaType == 'music';
     if (!preserveOrder) paths.sort(_naturalCompare);
     for (final path in paths) {
       if (!await File(path).exists()) {
         throw FileSystemException('Audio file is unavailable', path);
+      }
+    }
+    // Music ordering must use the embedded disc/track numbers, so read tags
+    // before copying. Bounded tag reads never load audio payloads.
+    final tagsByPath = <String, AudioMetadata>{};
+    if (music) {
+      for (final path in paths) {
+        try {
+          tagsByPath[path] = await AudioMetadata.read(path);
+        } catch (_) {
+          tagsByPath[path] = const AudioMetadata();
+        }
+      }
+      if (tagsByPath.values.any(
+        (tag) => tag.trackNumber != null || tag.discNumber != null,
+      )) {
+        paths.sort((a, b) {
+          final ta = tagsByPath[a]!;
+          final tb = tagsByPath[b]!;
+          final disc = (ta.discNumber ?? 1).compareTo(tb.discNumber ?? 1);
+          if (disc != 0) return disc;
+          final track = (ta.trackNumber ?? 0).compareTo(tb.trackNumber ?? 0);
+          if (track != 0) return track;
+          return _naturalCompare(a, b);
+        });
       }
     }
     final id = const Uuid().v4();
@@ -119,16 +178,20 @@ class LibraryService {
         await File(paths[i]).copy(dest);
         ownedPaths.add(dest);
       }
-      final metadata = await AudioMetadata.read(ownedPaths.first);
+      final metadata =
+          tagsByPath[paths.first] ?? await AudioMetadata.read(ownedPaths.first);
       if (title == null && metadata.title != null) {
         inferredTitle = metadata.title!;
       }
       final inferredAuthor = author ?? metadata.author ?? 'Unknown';
       final durations = await _probeDurations(ownedPaths);
       final total = _total(durations);
-      var chapters = _chaptersFromTracks(id, ownedPaths, durations);
+      var chapters = music
+          ? <ChaptersCompanion>[]
+          : _chaptersFromTracks(id, ownedPaths, durations);
       String? cover;
-      if (ownedPaths.length == 1 &&
+      if (!music &&
+          ownedPaths.length == 1 &&
           {
             '.m4b',
             '.m4a',
@@ -156,7 +219,7 @@ class LibraryService {
           outputDirectory: dir,
         );
       }
-      if (ownedPaths.length == 1 && metadata.chapters.isNotEmpty) {
+      if (!music && ownedPaths.length == 1 && metadata.chapters.isNotEmpty) {
         final parsed = _chapterEndpoints(metadata.chapters, total);
         chapters = [
           for (final chapter in parsed)
@@ -179,19 +242,42 @@ class LibraryService {
           cover = image.path;
         }
       }
+      final trackTitles = music
+          ? [
+              for (var i = 0; i < paths.length; i++)
+                tagsByPath[paths[i]]?.trackTitle ??
+                    titleFromPath(p.basename(ownedPaths[i])),
+            ]
+          : null;
       await db.transaction(() async {
         await db.upsertBook(
           BooksCompanion.insert(
             id: id,
             title: inferredTitle,
             author: Value(inferredAuthor),
+            mediaType: Value(mediaType),
+            albumArtist: Value(
+              music
+                  ? metadata.albumArtist ?? metadata.artist ?? inferredAuthor
+                  : '',
+            ),
+            genre: Value(music ? metadata.genre ?? '' : ''),
+            year: Value(music ? metadata.year ?? '' : ''),
             coverPath: Value(cover ?? ''),
             filePathsJson: AppDatabase.encodePaths(ownedPaths),
             totalDurationMs: Value(total?.inMilliseconds ?? 0),
             addedAtMs: DateTime.now().millisecondsSinceEpoch,
           ),
         );
-        await _saveTracks(id, ownedPaths, durations);
+        await _saveTracks(
+          id,
+          ownedPaths,
+          durations,
+          trackTags: music
+              ? [for (final path in paths) tagsByPath[path]]
+              : null,
+          trackTitles: trackTitles,
+        );
         await db.replaceChapters(id, chapters);
       });
       return id;
@@ -203,11 +289,28 @@ class LibraryService {
 
   Future<void> editBook(String id, Map<String, dynamic> changes) async {
     if (await getBook(id) == null) throw StateError('Book not found');
-    const keys = {'title', 'author', 'series', 'seriesOrder', 'collection'};
+    const keys = {
+      'title',
+      'author',
+      'albumArtist',
+      'genre',
+      'year',
+      'series',
+      'seriesOrder',
+      'collection',
+    };
     if (changes.keys.any((k) => !keys.contains(k))) {
       throw const FormatException('Unknown book detail');
     }
-    for (final key in ['title', 'author', 'series', 'collection']) {
+    for (final key in [
+      'title',
+      'author',
+      'albumArtist',
+      'genre',
+      'year',
+      'series',
+      'collection',
+    ]) {
       if (!changes.containsKey(key)) continue;
       final value = changes[key];
       if (value is! String ||
@@ -227,6 +330,15 @@ class LibraryService {
             : const Value.absent(),
         author: changes.containsKey('author')
             ? Value((changes['author'] as String).trim())
+            : const Value.absent(),
+        albumArtist: changes.containsKey('albumArtist')
+            ? Value((changes['albumArtist'] as String).trim())
+            : const Value.absent(),
+        genre: changes.containsKey('genre')
+            ? Value((changes['genre'] as String).trim())
+            : const Value.absent(),
+        year: changes.containsKey('year')
+            ? Value((changes['year'] as String).trim())
             : const Value.absent(),
         series: changes.containsKey('series')
             ? Value((changes['series'] as String).trim())
@@ -269,15 +381,31 @@ class LibraryService {
     final paths = AppDatabase.decodePaths(book.filePathsJson);
     if (paths.isEmpty) return false;
     final metadata = await AudioMetadata.read(paths.first);
-    if (metadata.title == null &&
-        metadata.author == null &&
-        metadata.artwork == null) {
-      return false;
+    if (book.mediaType == 'music') {
+      final album = metadata.album;
+      final hasAlbumTags =
+          album != null ||
+          metadata.albumArtist != null ||
+          metadata.genre != null ||
+          metadata.year != null;
+      if (!hasAlbumTags && metadata.artwork == null) return false;
+      await editBook(id, {
+        if (album != null && album.trim().isNotEmpty) 'title': album,
+        if (metadata.albumArtist != null) 'albumArtist': metadata.albumArtist,
+        if (metadata.genre != null) 'genre': metadata.genre,
+        if (metadata.year != null) 'year': metadata.year,
+      });
+    } else {
+      if (metadata.title == null &&
+          metadata.author == null &&
+          metadata.artwork == null) {
+        return false;
+      }
+      await editBook(id, {
+        if (metadata.title != null) 'title': metadata.title,
+        if (metadata.author != null) 'author': metadata.author,
+      });
     }
-    await editBook(id, {
-      if (metadata.title != null) 'title': metadata.title,
-      if (metadata.author != null) 'author': metadata.author,
-    });
     if (metadata.artwork != null &&
         AudioMetadata.imageExtension(metadata.artwork!) != null) {
       await setCover(id, metadata.artwork!);
@@ -329,6 +457,7 @@ class LibraryService {
   Future<bool> refreshChapters(String id) async {
     final book = await getBook(id);
     if (book == null) throw StateError('Book not found');
+    if (book.mediaType == 'music') return false;
     final paths = AppDatabase.decodePaths(book.filePathsJson);
     if (paths.length != 1) return false;
     final duration = book.totalDurationMs > 0
@@ -428,7 +557,7 @@ class LibraryService {
     }
     final durations = await _probeDurations(paths);
     await db.transaction(() async {
-      await _saveTracks(book.id, paths, durations);
+      await _saveTracks(book.id, paths, durations, existingTracks: tracks);
       await _updateTiming(book.id, paths, durations);
     });
     tracks = await db.tracksFor(book.id);
@@ -438,14 +567,35 @@ class LibraryService {
   Future<void> _saveTracks(
     String id,
     List<String> paths,
-    List<Duration?> durations,
-  ) => db.replaceTracks(id, [
+    List<Duration?> durations, {
+    List<AudioMetadata?>? trackTags,
+    List<String>? trackTitles,
+    List<BookTrack>? existingTracks,
+  }) => db.replaceTracks(id, [
     for (var i = 0; i < paths.length; i++)
       BookTracksCompanion.insert(
         bookId: id,
         trackIndex: i,
         filePath: paths[i],
         durationMs: Value(durations[i]?.inMilliseconds),
+        trackTitle: Value(
+          trackTitles?[i] ??
+              (existingTracks != null && i < existingTracks.length
+                  ? existingTracks[i].trackTitle
+                  : null),
+        ),
+        trackNumber: Value(
+          trackTags?[i]?.trackNumber ??
+              (existingTracks != null && i < existingTracks.length
+                  ? existingTracks[i].trackNumber
+                  : null),
+        ),
+        discNumber: Value(
+          trackTags?[i]?.discNumber ??
+              (existingTracks != null && i < existingTracks.length
+                  ? existingTracks[i].discNumber
+                  : null),
+        ),
       ),
   ]);
 
@@ -490,6 +640,12 @@ class LibraryService {
     await (db.update(db.books)..where((t) => t.id.equals(id))).write(
       BooksCompanion(totalDurationMs: Value(total?.inMilliseconds ?? 0)),
     );
+    final book = await getBook(id);
+    if (book?.mediaType == 'music') {
+      // Albums have no chapters; the player resumes and navigates by track.
+      await db.replaceChapters(id, []);
+      return;
+    }
     final chapters = await db.chaptersFor(id);
     if (paths.length > 1 || chapters.length <= 1) {
       await db.replaceChapters(id, _chaptersFromTracks(id, paths, durations));

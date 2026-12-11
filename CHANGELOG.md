@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Replaced the macOS credential fallback with an explicit credential backend.
+  The default system mode uses the data-protection keychain and never the
+  login keychain; **Settings → Credentials** can also select a dedicated
+  keychain file or session-only storage. The choice applies after restart, and
+  no backend silently falls back when it is unavailable. Local signed builds
+  pin the `brickwright-build` keychain through `scripts/macos_local.py`. See
+  [credential storage](docs/CREDENTIAL_STORAGE.md).
+
+- Onboarding now offers **Import music album** as well as audiobook import, and
+  reports imported books and albums separately.
+
+- Added local **music libraries** alongside audiobooks. Import an album or music
+  folder, browse by album or artist, and play a track list with remembered
+  shuffle and repeat settings. Embedded title, artist, genre, year, disc and
+  track tags order albums and populate editable album details. Music uses
+  track navigation and a 1.0× default speed, while chapters, bookmarks, Return
+  Trail, the listening map and long-form automatic bookmarks remain
+  audiobook-only. Launch restore now prefers the most recently played
+  audiobook, so listening to an album preserves a partially heard book's place.
+  The schema-8 migration keeps earlier imports as audiobooks. Gapless playback
+  remains unadvertised pending backend qualification. See
+  [local music behavior](docs/MUSIC.md).
+
 - Added experimental **WSOLA** Android speed processing through a maintained
   portable Chromium BSD-3-Clause fork. The same streaming core supports host
   WAV comparisons. The extraction retains exact upstream sources, Git blob

@@ -9,14 +9,39 @@ import 'chapter_parser.dart';
 class AudioMetadata {
   final String? title;
   final String? author;
+  final String? trackTitle;
+  final String? album;
+  final String? artist;
+  final String? albumArtist;
+  final int? trackNumber;
+  final int? discNumber;
+  final String? genre;
+  final String? year;
   final Uint8List? artwork;
   final List<ParsedChapter> chapters;
   const AudioMetadata({
     this.title,
     this.author,
+    this.trackTitle,
+    this.album,
+    this.artist,
+    this.albumArtist,
+    this.trackNumber,
+    this.discNumber,
+    this.genre,
+    this.year,
     this.artwork,
     this.chapters = const [],
   });
+
+  /// True when the tags describe an album track rather than a long-form file.
+  /// An explicit album tag is the strongest signal; chapters always mean a
+  /// long-form recording even when a stray album tag is present.
+  bool get looksLikeMusic =>
+      chapters.isEmpty &&
+      album != null &&
+      album!.trim().isNotEmpty &&
+      (trackNumber != null || trackTitle != null);
 
   /// Read tag data only. Never read an entire audiobook to discover metadata.
   static Future<AudioMetadata> read(String path) async {
@@ -30,12 +55,18 @@ class AudioMetadata {
           flac: signature == 'fLaC',
         );
         final chapters = metadata.chapters;
+        final tags = metadata.tags;
         return AudioMetadata(
-          title: metadata.tags['ALBUM'] ?? metadata.tags['TITLE'],
-          author:
-              metadata.tags['ARTIST'] ??
-              metadata.tags['ALBUMARTIST'] ??
-              metadata.tags['COMPOSER'],
+          title: tags['ALBUM'] ?? tags['TITLE'],
+          author: tags['ARTIST'] ?? tags['ALBUMARTIST'] ?? tags['COMPOSER'],
+          trackTitle: tags['TITLE'],
+          album: tags['ALBUM'],
+          artist: tags['ARTIST'] ?? tags['COMPOSER'],
+          albumArtist: tags['ALBUMARTIST'] ?? tags['ALBUM ARTIST'],
+          trackNumber: _leadingInt(tags['TRACKNUMBER'] ?? tags['TRACK']),
+          discNumber: _leadingInt(tags['DISCNUMBER'] ?? tags['DISC']),
+          genre: tags['GENRE'],
+          year: _year(tags['DATE'] ?? tags['YEAR']),
           artwork: metadata.artwork,
           chapters: [
             for (var i = 0; i < chapters.length; i++)
@@ -72,6 +103,8 @@ class AudioMetadata {
 
   static AudioMetadata mp4(Uint8List bytes) {
     final tags = <String, String>{};
+    int? trackNumber;
+    int? discNumber;
     void visit(int start, int end, int depth) {
       if (depth > 8) return;
       for (var p = start; p + 8 <= end;) {
@@ -89,7 +122,15 @@ class AudioMetadata {
         final payload = p + header;
         if ({'moov', 'udta', 'meta', 'ilst'}.contains(type)) {
           visit(payload + (type == 'meta' ? 4 : 0), p + size, depth + 1);
-        } else if ({'©nam', '©alb', '©ART', 'aART', '©wrt'}.contains(type)) {
+        } else if ({
+          '©nam',
+          '©alb',
+          '©ART',
+          'aART',
+          '©wrt',
+          '©gen',
+          '©day',
+        }.contains(type)) {
           // Metadata item -> data atom -> type/locale (eight bytes) -> text.
           var q = payload;
           while (q + 16 <= p + size) {
@@ -104,15 +145,47 @@ class AudioMetadata {
             }
             q += n;
           }
+        } else if (type == 'trkn' || type == 'disk') {
+          // Binary data atom: eight-byte type/locale, then reserved(2),
+          // number(2), total(2), [reserved(2)].
+          var q = payload;
+          while (q + 16 <= p + size) {
+            final n = _uint32(bytes, q);
+            if (n < 16 || q + n > p + size) break;
+            if (latin1.decode(bytes.sublist(q + 4, q + 8)) == 'data') {
+              final data = Uint8List.sublistView(bytes, q + 16, q + n);
+              if (data.length >= 4) {
+                final number = (data[2] << 8) | data[3];
+                if (number > 0) {
+                  if (type == 'trkn') {
+                    trackNumber = number;
+                  } else {
+                    discNumber = number;
+                  }
+                }
+              }
+              break;
+            }
+            q += n;
+          }
         }
         p += size;
       }
     }
 
     visit(0, bytes.length, 0);
+    final title = tags['©alb'] ?? tags['©nam'];
     return AudioMetadata(
-      title: tags['©alb'] ?? tags['©nam'],
+      title: title,
       author: tags['©ART'] ?? tags['aART'] ?? tags['©wrt'],
+      trackTitle: tags['©nam'],
+      album: tags['©alb'],
+      artist: tags['©ART'] ?? tags['©wrt'],
+      albumArtist: tags['aART'] ?? tags['©ART'],
+      trackNumber: trackNumber,
+      discNumber: discNumber,
+      genre: tags['©gen'],
+      year: _year(tags['©day']),
       artwork: CoverExtractor.extractBytes(bytes),
     );
   }
@@ -190,7 +263,18 @@ class AudioMetadata {
             ),
           ),
         );
-      } else if ({'TIT2', 'TALB', 'TPE1', 'TPE2', 'TCOM'}.contains(id)) {
+      } else if ({
+        'TIT2',
+        'TALB',
+        'TPE1',
+        'TPE2',
+        'TCOM',
+        'TRCK',
+        'TPOS',
+        'TCON',
+        'TDRC',
+        'TYER',
+      }.contains(id)) {
         final value = _clean(_text(data.sublist(1), data.first));
         if (value != null) tags[id] = value;
       } else if (id == 'APIC' && data.length < 10 * 1024 * 1024) {
@@ -217,8 +301,30 @@ class AudioMetadata {
       chapters: chapters,
       title: tags['TALB'] ?? tags['TIT2'],
       author: tags['TPE1'] ?? tags['TPE2'] ?? tags['TCOM'],
+      trackTitle: tags['TIT2'],
+      album: tags['TALB'],
+      artist: tags['TPE1'] ?? tags['TCOM'],
+      albumArtist: tags['TPE2'] ?? tags['TPE1'],
+      trackNumber: _leadingInt(tags['TRCK']),
+      discNumber: _leadingInt(tags['TPOS']),
+      genre: tags['TCON'],
+      year: _year(tags['TDRC'] ?? tags['TYER']),
       artwork: artwork,
     );
+  }
+
+  /// Read the leading integer from values such as `3/12` or `1`.
+  static int? _leadingInt(String? value) {
+    if (value == null) return null;
+    final match = RegExp(r'^\s*(\d{1,6})').firstMatch(value);
+    final number = int.tryParse(match?.group(1) ?? '');
+    return number != null && number > 0 ? number : null;
+  }
+
+  static String? _year(String? value) {
+    if (value == null) return null;
+    final match = RegExp(r'(\d{4})').firstMatch(value);
+    return match?.group(1);
   }
 
   static String? imageExtension(List<int> data) {

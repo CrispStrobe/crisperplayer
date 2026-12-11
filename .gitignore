@@ -27,6 +27,9 @@ migrate_working_dir/
 .pub/
 build/
 coverage/
+# Tool outputs may be symlinked to an external build volume.
+/.dart_tool
+/build
 
 # Symbolication related
 app.*.symbols

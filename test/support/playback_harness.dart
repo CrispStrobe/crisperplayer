@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:crisperplayer/services/audio/audio_backend.dart';
 import 'package:crisperplayer/services/audio/android_audio_effects.dart';
 import 'package:crisperplayer/services/audio/playback_service.dart';
@@ -23,9 +24,14 @@ class FakeAudioBackend implements AudioBackend, AudioEffectsBackend {
   double boostDb = 0;
   String equalizer = 'off';
   @override
-  Future<void> setAudioEffects({required double boostDb, required String equalizer}) async {
-    this.boostDb = boostDb; this.equalizer = equalizer;
+  Future<void> setAudioEffects({
+    required double boostDb,
+    required String equalizer,
+  }) async {
+    this.boostDb = boostDb;
+    this.equalizer = equalizer;
   }
+
   @override
   bool get supportsSkipSilence => true;
   final _positions = StreamController<Duration>.broadcast(sync: true);
@@ -43,6 +49,9 @@ class FakeAudioBackend implements AudioBackend, AudioEffectsBackend {
   double speed = 1;
   double volume = 1;
   bool skipSilence = false;
+  @override
+  bool shuffleModeEnabled = false;
+  LoopMode loopMode = LoopMode.off;
   bool failLoad = false;
   bool disposed = false;
   Completer<void>? _playback;
@@ -77,8 +86,11 @@ class FakeAudioBackend implements AudioBackend, AudioEffectsBackend {
   }
 
   @override
-  Future<void> load(List<String> paths,
-      {required int index, required Duration position}) async {
+  Future<void> load(
+    List<String> paths, {
+    required int index,
+    required Duration position,
+  }) async {
     if (failLoad) throw StateError('Decoder failed');
     this.paths = paths;
     currentIndex = index;
@@ -132,6 +144,16 @@ class FakeAudioBackend implements AudioBackend, AudioEffectsBackend {
   }
 
   @override
+  Future<void> setShuffleMode(bool enabled) async {
+    shuffleModeEnabled = enabled;
+  }
+
+  @override
+  Future<void> setLoopMode(LoopMode mode) async {
+    loopMode = mode;
+  }
+
+  @override
   Future<void> dispose() async {
     disposed = true;
     _playback?.complete();
@@ -154,47 +176,69 @@ class PlaybackHarness {
   Future<void> init({Map<String, Object> preferences = const {}}) async {
     SharedPreferences.setMockInitialValues(preferences);
     settings = SettingsService(await SharedPreferences.getInstance());
-    library = LibraryService(db,
-        storageDirectory: () async => root, probeDuration: (_) async => null);
+    library = LibraryService(
+      db,
+      storageDirectory: () async => root,
+      probeDuration: (_) async => null,
+    );
     playback = PlaybackService(
-        db: db,
-        library: library,
-        bookmarks: BookmarkService(db),
-        history: HistoryService(db),
-        backend: backend,
-        settings: settings,
-        now: () => clock);
+      db: db,
+      library: library,
+      bookmarks: BookmarkService(db),
+      history: HistoryService(db),
+      backend: backend,
+      settings: settings,
+      now: () => clock,
+    );
     await playback.init();
   }
 
-  Future<void> book(String id, List<int> durationSeconds) async {
+  Future<void> book(
+    String id,
+    List<int> durationSeconds, {
+    String mediaType = 'audiobook',
+    String albumArtist = '',
+    List<String>? trackTitles,
+  }) async {
+    final music = mediaType == 'music';
     final paths = List.generate(durationSeconds.length, (i) => '/$id/$i.mp3');
-    await db.upsertBook(BooksCompanion.insert(
+    await db.upsertBook(
+      BooksCompanion.insert(
         id: id,
         title: id,
+        author: const Value('Author'),
+        mediaType: Value(mediaType),
+        albumArtist: Value(albumArtist),
         filePathsJson: AppDatabase.encodePaths(paths),
         addedAtMs: 0,
-        totalDurationMs:
-            Value(durationSeconds.fold(0, (a, b) => a + b) * 1000)));
+        totalDurationMs: Value(durationSeconds.fold(0, (a, b) => a + b) * 1000),
+      ),
+    );
     await db.replaceTracks(id, [
       for (var i = 0; i < paths.length; i++)
         BookTracksCompanion.insert(
-            bookId: id,
-            trackIndex: i,
-            filePath: paths[i],
-            durationMs: Value(durationSeconds[i] * 1000))
+          bookId: id,
+          trackIndex: i,
+          filePath: paths[i],
+          durationMs: Value(durationSeconds[i] * 1000),
+          trackTitle: Value(trackTitles?[i]),
+          trackNumber: Value(music ? i + 1 : null),
+          discNumber: Value(music ? 1 : null),
+        ),
     ]);
     var start = 0;
     await db.replaceChapters(id, [
-      for (var i = 0; i < paths.length; i++)
-        ChaptersCompanion.insert(
+      if (!music)
+        for (var i = 0; i < paths.length; i++)
+          ChaptersCompanion.insert(
             id: '$id-$i',
             bookId: id,
             title: 'Chapter $i',
             startMs: start,
             endMs: start += durationSeconds[i] * 1000,
             filePath: Value(paths[i]),
-            trackIndex: Value(i))
+            trackIndex: Value(i),
+          ),
     ]);
   }
 

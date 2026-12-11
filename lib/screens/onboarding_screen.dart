@@ -9,7 +9,7 @@ import '../providers/providers.dart';
 import '../utils/platform_utils.dart' as plat;
 
 /// Onboarding — 3 pages:
-/// 0: import books  •  1: background audio permission (POST_NOTIFICATIONS + READ_MEDIA_AUDIO)  •  2: done
+/// 0: import books or music  •  1: background audio permission (POST_NOTIFICATIONS + READ_MEDIA_AUDIO)  •  2: done
 /// Uses permission_handler; follows CrisperWeaver's permission pattern (mobile-only gate, try/catch, openAppSettings).
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -112,6 +112,31 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<void> _importBooks() async {
     try {
       await _importSelectedBooks();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Import failed: $e')));
+    }
+  }
+
+  Future<void> _importMusic() async {
+    try {
+      final svc = ref.read(libraryServiceProvider);
+      final paths = await svc.pickAudioFiles();
+      if (paths.isEmpty || !mounted) return;
+      await svc.importMusic(paths);
+      if (!mounted) return;
+      ref.invalidate(libraryBooksProvider);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            paths.length == 1
+                ? 'Imported 1 track'
+                : 'Imported ${paths.length} tracks as one album',
+          ),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -301,7 +326,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final booksAsync = ref.watch(libraryBooksProvider);
-    final importedCount = booksAsync.asData?.value.length ?? 0;
+    final library = booksAsync.asData?.value ?? const [];
+    final bookCount = library.where((b) => b.mediaType != 'music').length;
+    final albumCount = library.where((b) => b.mediaType == 'music').length;
+    final importedCount = bookCount + albumCount;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
@@ -331,7 +359,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Import your audiobooks — m4b, m4a, mp3, flac, ogg, wav and more. We’ll track progress and bookmarks automatically.',
+            'Import audiobooks and music — m4b, m4a, mp3, flac, ogg, wav and '
+            'more. Books keep progress and bookmarks; albums play with '
+            'shuffle and repeat.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.8),
             ),
@@ -354,11 +384,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     color: cs.onSecondaryContainer,
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    '$importedCount book${importedCount == 1 ? '' : 's'} imported',
-                    style: TextStyle(
-                      color: cs.onSecondaryContainer,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      [
+                        if (bookCount > 0)
+                          '$bookCount book${bookCount == 1 ? '' : 's'}',
+                        if (albumCount > 0)
+                          '$albumCount album${albumCount == 1 ? '' : 's'}',
+                      ].join(' · '),
+                      style: TextStyle(
+                        color: cs.onSecondaryContainer,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -371,13 +408,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             onPressed: _importBooks,
           ),
           const SizedBox(height: 12),
+          OutlinedButton.icon(
+            key: const ValueKey('onboarding-import-music'),
+            icon: const Icon(Icons.album_outlined),
+            label: const Text('Import music album'),
+            onPressed: _importMusic,
+          ),
+          const SizedBox(height: 8),
           TextButton(
             onPressed: _next,
             child: const Text('I’ll do this later →'),
           ),
           const SizedBox(height: 16),
           Text(
-            'You can always import more from the library screen.',
+            'You can always import more from the library or Music screen.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.6),
             ),

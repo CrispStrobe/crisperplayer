@@ -1,8 +1,10 @@
 import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../providers/providers.dart';
 import '../services/db/app_database.dart';
 import '../utils/format.dart';
@@ -80,6 +82,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
             body: const Center(child: Text('Book not found')),
           );
         }
+        final music = book.mediaType == 'music';
         return StreamBuilder(
           stream: svc.stateStream,
           initialData: svc.state,
@@ -98,7 +101,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
               });
             }
             final st = snap.data ?? svc.state;
-            final wholeDuration = svc.bookDuration;
+            // Albums seek and show progress per track; audiobooks show the
+            // whole long-form timeline.
+            final wholeDuration = music ? null : svc.bookDuration;
             final displayDuration = wholeDuration ?? st.duration;
             final displayPosition = wholeDuration == null
                 ? st.position
@@ -141,15 +146,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                 }
                 if (key == LogicalKeyboardKey.arrowLeft) {
                   command = HardwareKeyboard.instance.isShiftPressed
-                      ? svc.previousChapter()
+                      ? (music ? svc.previousTrack() : svc.previousChapter())
                       : svc.skipBack();
                 }
                 if (key == LogicalKeyboardKey.arrowRight) {
                   command = HardwareKeyboard.instance.isShiftPressed
-                      ? svc.nextChapter()
+                      ? (music ? svc.nextTrack() : svc.nextChapter())
                       : svc.skipForward();
                 }
-                if (key == LogicalKeyboardKey.keyB &&
+                if (!music &&
+                    key == LogicalKeyboardKey.keyB &&
                     !HardwareKeyboard.instance.isMetaPressed &&
                     !HardwareKeyboard.instance.isControlPressed) {
                   command = svc.addManualBookmark().then<void>((_) {});
@@ -182,12 +188,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                       tooltip: 'Speed',
                       onPressed: () => showSpeedSheet(context, svc),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.bookmark_border),
-                      tooltip: 'Bookmarks',
-                      onPressed: () =>
-                          context.push('/bookmarks/${widget.bookId}'),
-                    ),
+                    if (!music)
+                      IconButton(
+                        icon: const Icon(Icons.bookmark_border),
+                        tooltip: 'Bookmarks',
+                        onPressed: () =>
+                            context.push('/bookmarks/${widget.bookId}'),
+                      ),
                     PopupMenuButton<String>(
                       onSelected: (v) async {
                         if (v == 'shortcuts') {
@@ -260,34 +267,42 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                           value: 'shortcuts',
                           child: Text('Keyboard shortcuts'),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'edit',
-                          child: Text('Edit book details'),
+                          child: Text(
+                            music ? 'Edit album details' : 'Edit book details',
+                          ),
                         ),
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'preferences',
-                          child: Text('Playback for this book'),
+                          child: Text(
+                            music
+                                ? 'Playback for this album'
+                                : 'Playback for this book',
+                          ),
                         ),
                         const PopupMenuItem(
                           value: 'queue',
                           child: Text('Up next'),
                         ),
-                        const PopupMenuItem(
-                          value: 'refreshChapters',
-                          child: Text('Reload embedded chapters'),
-                        ),
-                        PopupMenuItem(
-                          value: 'chapters',
-                          child: Text(
-                            _showChapters
-                                ? 'Hide chapters'
-                                : 'Show inline chapters',
+                        if (!music) ...[
+                          const PopupMenuItem(
+                            value: 'refreshChapters',
+                            child: Text('Reload embedded chapters'),
                           ),
-                        ),
-                        const PopupMenuItem(
-                          value: 'chaptersSheet',
-                          child: Text('Open chapter list'),
-                        ),
+                          PopupMenuItem(
+                            value: 'chapters',
+                            child: Text(
+                              _showChapters
+                                  ? 'Hide chapters'
+                                  : 'Show inline chapters',
+                            ),
+                          ),
+                          const PopupMenuItem(
+                            value: 'chaptersSheet',
+                            child: Text('Open chapter list'),
+                          ),
+                        ],
                       ],
                     ),
                   ],
@@ -386,6 +401,34 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                               ],
                             ),
                           ),
+                          if (music)
+                            Row(
+                              children: [
+                                IconButton(
+                                  icon: const Icon(Icons.shuffle),
+                                  tooltip: svc.shuffleEnabled
+                                      ? 'Shuffle on'
+                                      : 'Shuffle off',
+                                  color: svc.shuffleEnabled ? cs.primary : null,
+                                  onPressed: () =>
+                                      svc.setShuffle(!svc.shuffleEnabled),
+                                ),
+                                const Spacer(),
+                                TextButton.icon(
+                                  onPressed: svc.cycleRepeatMode,
+                                  icon: Icon(
+                                    svc.repeatMode == 'one'
+                                        ? Icons.repeat_one
+                                        : Icons.repeat,
+                                  ),
+                                  label: Text(switch (svc.repeatMode) {
+                                    'all' => 'Repeat album',
+                                    'one' => 'Repeat track',
+                                    _ => 'Repeat off',
+                                  }),
+                                ),
+                              ],
+                            ),
                           const SizedBox(height: 12),
 
                           // Transport controls
@@ -395,8 +438,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                               IconButton(
                                 icon: const Icon(Icons.skip_previous),
                                 iconSize: 36,
-                                tooltip: 'Previous chapter',
-                                onPressed: () => svc.previousChapter(),
+                                tooltip: music
+                                    ? 'Previous track'
+                                    : 'Previous chapter',
+                                onPressed: () => music
+                                    ? svc.previousTrack()
+                                    : svc.previousChapter(),
                               ),
                               IconButton(
                                 icon: const Icon(Icons.replay),
@@ -430,8 +477,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                               IconButton(
                                 icon: const Icon(Icons.skip_next),
                                 iconSize: 36,
-                                tooltip: 'Next chapter',
-                                onPressed: () => svc.nextChapter(),
+                                tooltip: music ? 'Next track' : 'Next chapter',
+                                onPressed: () =>
+                                    music ? svc.nextTrack() : svc.nextChapter(),
                               ),
                             ],
                           ),
@@ -448,16 +496,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                         padding: const EdgeInsets.all(16),
                         child: Column(
                           children: [
-                            ReturnTrailCard(
-                              playback: svc,
-                              bookId: widget.bookId,
-                            ),
-                            const SizedBox(height: 8),
-                            ListeningCoverageCard(
-                              playback: svc,
-                              bookId: widget.bookId,
-                            ),
-                            const SizedBox(height: 16),
+                            if (!music) ...[
+                              ReturnTrailCard(
+                                playback: svc,
+                                bookId: widget.bookId,
+                              ),
+                              const SizedBox(height: 8),
+                              ListeningCoverageCard(
+                                playback: svc,
+                                bookId: widget.bookId,
+                              ),
+                              const SizedBox(height: 16),
+                            ],
                             // Cover with waveform overlay
                             SizedBox(
                               width: coverSize,
@@ -486,7 +536,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                             fit: BoxFit.cover,
                                             errorBuilder: (_, _, _) => Center(
                                               child: Icon(
-                                                Icons.menu_book,
+                                                music
+                                                    ? Icons.album
+                                                    : Icons.menu_book,
                                                 size: 96,
                                                 color: cs.onPrimaryContainer,
                                               ),
@@ -494,7 +546,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                           )
                                         : Center(
                                             child: Icon(
-                                              Icons.menu_book,
+                                              music
+                                                  ? Icons.album
+                                                  : Icons.menu_book,
                                               size: 96,
                                               color: cs.onPrimaryContainer,
                                             ),
@@ -557,7 +611,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                               ),
                             ),
                             Text(
-                              book.author,
+                              music
+                                  ? (book.albumArtist.isNotEmpty
+                                        ? book.albumArtist
+                                        : book.author)
+                                  : book.author,
                               style: TextStyle(
                                 color: Theme.of(context)
                                     .textTheme
@@ -566,10 +624,22 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                     ?.withValues(alpha: 0.7),
                               ),
                             ),
+                            if (music) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                svc.currentTrackTitle ??
+                                    'Track ${st.currentIndex + 1}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 8),
 
                             // Current chapter
-                            if (chapters.isNotEmpty)
+                            if (!music && chapters.isNotEmpty)
                               Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 12,
@@ -625,8 +695,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                     ),
                                   if (svc.isWaitingForChapterEnd)
                                     Chip(
-                                      label: const Text(
-                                        'Sleep: end of chapter',
+                                      label: Text(
+                                        music
+                                            ? 'Sleep: end of track'
+                                            : 'Sleep: end of chapter',
                                       ),
                                       onDeleted: () => svc.cancelSleepTimer(),
                                       deleteIcon: const Icon(
@@ -639,7 +711,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                       !svc.isWaitingForChapterEnd)
                                     Chip(
                                       label: Text(
-                                        'Sleep: ${formatDuration(svc.sleepRemaining)} → end of chapter',
+                                        'Sleep: ${formatDuration(svc.sleepRemaining)} → ${music ? 'end of track' : 'end of chapter'}',
                                       ),
                                       onDeleted: () => svc.cancelSleepTimer(),
                                       deleteIcon: const Icon(
@@ -665,8 +737,25 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                             ),
                             const SizedBox(height: 8),
 
+                            if (music) ...[
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'Tracks',
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.titleMedium,
+                                ),
+                              ),
+                              _TrackList(
+                                bookId: widget.bookId,
+                                currentIndex: st.currentIndex,
+                                onPlay: (i) => svc.playTrack(i),
+                              ),
+                            ],
+
                             // Quick chapter jump row
-                            if (chapters.isNotEmpty)
+                            if (!music && chapters.isNotEmpty)
                               SizedBox(
                                 height:
                                     MediaQuery.textScalerOf(context).scale(14) +
@@ -701,7 +790,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                                   },
                                 ),
                               ),
-                            if (chapters.isNotEmpty)
+                            if (!music && chapters.isNotEmpty)
                               TextButton.icon(
                                 icon: const Icon(Icons.list, size: 16),
                                 label: const Text('Show all chapters'),
@@ -783,123 +872,132 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                             const SizedBox(height: 8),
 
                             // Bookmarks preview
-                            bookmarksAsync.when(
-                              data: (bms) {
-                                if (bms.isEmpty) return const SizedBox.shrink();
-                                return Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        const Expanded(
-                                          child: Text(
-                                            'Bookmarks',
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
+                            if (!music)
+                              bookmarksAsync.when(
+                                data: (bms) {
+                                  if (bms.isEmpty) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          const Expanded(
+                                            child: Text(
+                                              'Bookmarks',
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                        TextButton(
-                                          onPressed: () => context.push(
-                                            '/bookmarks/${widget.bookId}',
-                                          ),
-                                          child: const Text('View all'),
-                                        ),
-                                      ],
-                                    ),
-                                    ...bms
-                                        .take(3)
-                                        .map(
-                                          (bm) => ListTile(
-                                            dense: true,
-                                            leading: Icon(
-                                              bm.kind == 'return-trail'
-                                                  ? Icons.restore
-                                                  : bm.kind == 'auto'
-                                                  ? Icons.bookmark_border
-                                                  : Icons.bookmark,
-                                              size: 18,
+                                          TextButton(
+                                            onPressed: () => context.push(
+                                              '/bookmarks/${widget.bookId}',
                                             ),
-                                            title: Text(bm.title, maxLines: 1),
-                                            subtitle: Text(
-                                              '${bm.kind == 'return-trail' ? 'Return Trail saved place · ' : ''}${formatDuration(Duration(milliseconds: bm.positionMs))}',
-                                            ),
-                                            onTap: () async =>
-                                                svc.seekBookmark(bm),
+                                            child: const Text('View all'),
                                           ),
-                                        ),
-                                  ],
-                                );
-                              },
-                              loading: () => const SizedBox.shrink(),
-                              error: (_, _) => const SizedBox.shrink(),
-                            ),
+                                        ],
+                                      ),
+                                      ...bms
+                                          .take(3)
+                                          .map(
+                                            (bm) => ListTile(
+                                              dense: true,
+                                              leading: Icon(
+                                                bm.kind == 'return-trail'
+                                                    ? Icons.restore
+                                                    : bm.kind == 'auto'
+                                                    ? Icons.bookmark_border
+                                                    : Icons.bookmark,
+                                                size: 18,
+                                              ),
+                                              title: Text(
+                                                bm.title,
+                                                maxLines: 1,
+                                              ),
+                                              subtitle: Text(
+                                                '${bm.kind == 'return-trail' ? 'Return Trail saved place · ' : ''}${formatDuration(Duration(milliseconds: bm.positionMs))}',
+                                              ),
+                                              onTap: () async =>
+                                                  svc.seekBookmark(bm),
+                                            ),
+                                          ),
+                                    ],
+                                  );
+                                },
+                                loading: () => const SizedBox.shrink(),
+                                error: (_, _) => const SizedBox.shrink(),
+                              ),
                             const SizedBox(height: 12),
 
-                            FilledButton.icon(
-                              icon: const Icon(Icons.bookmark_add),
-                              label: const Text('Add bookmark'),
-                              onPressed: () async {
-                                final titleCtrl = TextEditingController(
-                                  text:
-                                      'Bookmark @ ${formatDuration(displayPosition)}',
-                                );
-                                final noteCtrl = TextEditingController();
-                                final ok = await showDialog<bool>(
-                                  context: context,
-                                  builder: (ctx) => AlertDialog(
-                                    title: const Text('New bookmark'),
-                                    content: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        TextField(
-                                          controller: titleCtrl,
-                                          decoration: const InputDecoration(
-                                            labelText: 'Title',
+                            if (!music)
+                              FilledButton.icon(
+                                icon: const Icon(Icons.bookmark_add),
+                                label: const Text('Add bookmark'),
+                                onPressed: () async {
+                                  final titleCtrl = TextEditingController(
+                                    text:
+                                        'Bookmark @ ${formatDuration(displayPosition)}',
+                                  );
+                                  final noteCtrl = TextEditingController();
+                                  final ok = await showDialog<bool>(
+                                    context: context,
+                                    builder: (ctx) => AlertDialog(
+                                      title: const Text('New bookmark'),
+                                      content: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          TextField(
+                                            controller: titleCtrl,
+                                            decoration: const InputDecoration(
+                                              labelText: 'Title',
+                                            ),
                                           ),
+                                          TextField(
+                                            controller: noteCtrl,
+                                            decoration: const InputDecoration(
+                                              labelText: 'Note (optional)',
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(ctx, false),
+                                          child: const Text('Cancel'),
                                         ),
-                                        TextField(
-                                          controller: noteCtrl,
-                                          decoration: const InputDecoration(
-                                            labelText: 'Note (optional)',
-                                          ),
+                                        FilledButton(
+                                          onPressed: () =>
+                                              Navigator.pop(ctx, true),
+                                          child: const Text('Save'),
                                         ),
                                       ],
                                     ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () =>
-                                            Navigator.pop(ctx, false),
-                                        child: const Text('Cancel'),
-                                      ),
-                                      FilledButton(
-                                        onPressed: () =>
-                                            Navigator.pop(ctx, true),
-                                        child: const Text('Save'),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                                if (ok == true) {
-                                  await svc.addManualBookmark(
-                                    title: titleCtrl.text,
-                                    note: noteCtrl.text.isEmpty
-                                        ? null
-                                        : noteCtrl.text,
                                   );
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      const SnackBar(
-                                        content: Text('Bookmark saved'),
-                                      ),
+                                  if (ok == true) {
+                                    await svc.addManualBookmark(
+                                      title: titleCtrl.text,
+                                      note: noteCtrl.text.isEmpty
+                                          ? null
+                                          : noteCtrl.text,
                                     );
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Bookmark saved'),
+                                        ),
+                                      );
+                                    }
                                   }
-                                }
-                              },
-                            ),
+                                },
+                              ),
 
-                            if (_showChapters) ...[
+                            if (!music && _showChapters) ...[
                               const Divider(height: 24),
                               const Align(
                                 alignment: Alignment.centerLeft,
@@ -946,5 +1044,66 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
       }
     }
     return chapters.isEmpty ? null : chapters.last;
+  }
+}
+
+/// Music-only track list. Kept separate so audiobooks never open the track
+/// query or hold its database stream while the player is on screen.
+class _TrackList extends ConsumerWidget {
+  final String bookId;
+  final int currentIndex;
+  final ValueChanged<int> onPlay;
+
+  const _TrackList({
+    required this.bookId,
+    required this.currentIndex,
+    required this.onPlay,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref
+        .watch(tracksProvider(bookId))
+        .when(
+          data: (tracks) => Column(
+            children: [
+              for (var i = 0; i < tracks.length; i++)
+                ListTile(
+                  key: ValueKey('player-track-$i'),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  selected: currentIndex == i,
+                  leading: Text(
+                    tracks[i].trackNumber == null
+                        ? '${i + 1}'
+                        : '${tracks[i].trackNumber}',
+                  ),
+                  title: Text(
+                    (tracks[i].trackTitle?.trim().isNotEmpty ?? false)
+                        ? tracks[i].trackTitle!
+                        : 'Track ${i + 1}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: tracks[i].discNumber == null
+                      ? null
+                      : Text('Disc ${tracks[i].discNumber}'),
+                  trailing: tracks[i].durationMs == null
+                      ? null
+                      : Text(
+                          formatDuration(
+                            Duration(milliseconds: tracks[i].durationMs!),
+                          ),
+                        ),
+                  onTap: () => onPlay(i),
+                ),
+            ],
+          ),
+          loading: () => const Padding(
+            padding: EdgeInsets.all(12),
+            child: CircularProgressIndicator(),
+          ),
+          error: (error, _) => Text('Could not read tracks: $error'),
+        );
   }
 }

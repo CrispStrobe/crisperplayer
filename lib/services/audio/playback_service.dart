@@ -1,10 +1,12 @@
 import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:uuid/uuid.dart';
+
 import '../../models/playback_state.dart' as m;
 import '../../models/return_trail.dart';
 import '../../models/listening_coverage.dart';
@@ -71,6 +73,20 @@ class PlaybackService with WidgetsBindingObserver {
   List<BookTrack> _tracks = [];
   List<Chapter> _chapters = [];
   Map<String, dynamic> _bookPreferences = {};
+  bool _isMusic = false;
+  bool _shuffle = false;
+  String _repeatMode = 'off';
+
+  /// True while the loaded content is an album rather than a long-form book.
+  bool get isMusic => _isMusic;
+  bool get shuffleEnabled => _isMusic && _shuffle;
+  String get repeatMode => _isMusic ? _repeatMode : 'off';
+  String? get currentTrackTitle {
+    if (_index < 0 || _index >= _tracks.length) return null;
+    final title = _tracks[_index].trackTitle?.trim();
+    return title == null || title.isEmpty ? null : title;
+  }
+
   int get _index => _backend?.currentIndex ?? 0;
   Duration get _position => _backend?.position ?? Duration.zero;
   Timer? _progressTimer;
@@ -334,7 +350,8 @@ class PlaybackService with WidgetsBindingObserver {
     _syncJournalPreference();
     final speed =
         (_bookPreferences['speed'] as num?)?.toDouble() ??
-        settings!.playbackSpeed;
+        // Albums play at their recorded tempo unless an album speed is saved.
+        (isMusic ? 1.0 : settings!.playbackSpeed);
     if (state.speed != speed) {
       _capturePlayedPosition();
       _resetPlayedCapture();
@@ -345,6 +362,7 @@ class PlaybackService with WidgetsBindingObserver {
     await _backend!.setSkipSilence(
       _bookPreferences['skipSilence'] as bool? ?? settings!.skipSilence,
     );
+    await _applyPlaybackMode();
     if (_backend is AudioEffectsBackend) {
       await (_backend as AudioEffectsBackend).setAudioEffects(
         boostDb:
@@ -359,6 +377,23 @@ class PlaybackService with WidgetsBindingObserver {
     _capturePlayedPosition();
     _scheduleReturnTrailEnd();
     _startAutoBookmark();
+  }
+
+  Future<void> _applyPlaybackMode() async {
+    final backend = _backend;
+    if (backend == null) return;
+    // Audiobooks always follow their chapter/file order. Shuffle and repeat
+    // deliberately apply only to albums.
+    await backend.setShuffleMode(isMusic && _shuffle);
+    await backend.setLoopMode(
+      !isMusic
+          ? LoopMode.off
+          : switch (_repeatMode) {
+              'one' => LoopMode.one,
+              'all' => LoopMode.all,
+              _ => LoopMode.off,
+            },
+    );
   }
 
   bool get supportsSkipSilence => _backend?.supportsSkipSilence ?? false;
@@ -391,23 +426,30 @@ class PlaybackService with WidgetsBindingObserver {
     final book = await db.getBook(_currentBookId!);
     if (book == null) return;
     final art = book.coverPath.isNotEmpty ? Uri.file(book.coverPath) : null;
+    final music = book.mediaType == 'music';
+    final artist = music && book.albumArtist.isNotEmpty
+        ? book.albumArtist
+        : book.author;
     await _audioHandler!.setQueueItems(
-      _tracks
-          .map(
-            (t) => MediaItem(
-              id: t.filePath,
-              album: book.title,
-              title: _tracks.length == 1
-                  ? book.title
-                  : '${book.title} — Part ${t.trackIndex + 1}',
-              artist: book.author,
-              artUri: art,
-              duration: t.durationMs == null
-                  ? null
-                  : Duration(milliseconds: t.durationMs!),
-            ),
-          )
-          .toList(),
+      _tracks.map((t) {
+        final trackTitle = t.trackTitle?.trim();
+        return MediaItem(
+          id: t.filePath,
+          album: book.title,
+          title: music
+              ? (trackTitle == null || trackTitle.isEmpty
+                    ? 'Track ${t.trackIndex + 1}'
+                    : trackTitle)
+              : _tracks.length == 1
+              ? book.title
+              : '${book.title} — Part ${t.trackIndex + 1}',
+          artist: artist,
+          artUri: art,
+          duration: t.durationMs == null
+              ? null
+              : Duration(milliseconds: t.durationMs!),
+        );
+      }).toList(),
     );
     await _audioHandler!.setCurrentIndex(_index);
   }
@@ -415,7 +457,11 @@ class PlaybackService with WidgetsBindingObserver {
   Future<void> restoreLastBook() async {
     if (settings?.resumeOnLaunch != true) return;
     final books = await db.allBooks;
-    books.removeWhere((b) => b.lastPlayedAtMs == null);
+    // An album must never replace the long-form place that launch restore is
+    // meant to preserve.
+    books.removeWhere(
+      (b) => b.lastPlayedAtMs == null || b.mediaType != 'audiobook',
+    );
     books.sort((a, b) => b.lastPlayedAtMs!.compareTo(a.lastPlayedAtMs!));
     if (books.isNotEmpty) await loadBook(books.first.id);
   }
@@ -435,6 +481,9 @@ class PlaybackService with WidgetsBindingObserver {
     await _backend!.pause();
     await _persistProgress();
     await _endSession();
+    // Keep the outgoing content's audiobook semantics until its final progress
+    // and evidence have been captured. Only then switch to album behavior.
+    _isMusic = book.mediaType == 'music';
     cancelSleepTimer();
     _pausedAt = null;
     _loading = true;
@@ -475,6 +524,13 @@ class PlaybackService with WidgetsBindingObserver {
       _chapters = await db.chaptersFor(id);
       _currentBookId = id;
       _bookPreferences = await library.preferences(id);
+      if (_isMusic) {
+        _shuffle = settings?.musicShuffle ?? false;
+        _repeatMode = settings?.musicRepeatMode ?? 'off';
+      } else {
+        _shuffle = false;
+        _repeatMode = 'off';
+      }
       await _applySettings();
       await _syncHandler();
       _emit(state.copyWith(status: m.PlaybackStatus.paused));
@@ -483,6 +539,7 @@ class PlaybackService with WidgetsBindingObserver {
       _tracks = [];
       _chapters = [];
       _currentBookId = null;
+      _isMusic = false;
       await _backend!.stop();
       await _audioHandler?.setQueueItems([]);
       _emit(
@@ -511,9 +568,13 @@ class PlaybackService with WidgetsBindingObserver {
     _pausedAt = null;
     if (_currentBookId == null || _backend == null) return;
     if (bookDuration != null && bookPosition >= bookDuration!) {
-      await _seekBook(Duration.zero, journalReason: 'restart');
+      if (isMusic) {
+        await _seekTrack(_index, Duration.zero, journalReason: 'restart');
+      } else {
+        await _seekBook(Duration.zero, journalReason: 'restart');
+      }
     }
-    if (pausedAt != null && shouldSmartRewind(pausedAt)) {
+    if (!isMusic && pausedAt != null && shouldSmartRewind(pausedAt)) {
       await _seekBook(
         applySmartRewind(bookPosition),
         journalReason: 'smart_rewind',
@@ -582,6 +643,10 @@ class PlaybackService with WidgetsBindingObserver {
     _capturedTrackIndex = null;
     _chapters = [];
     _bookPreferences = {};
+    _isMusic = false;
+    _shuffle = false;
+    _repeatMode = 'off';
+    await _applyPlaybackMode();
     cancelSleepTimer();
     _autoBookmarkTimer?.cancel();
     await _audioHandler?.setQueueItems([]);
@@ -947,6 +1012,67 @@ class PlaybackService with WidgetsBindingObserver {
       );
     }
   });
+
+  /// Open an album, optionally at a track, and start its queue. Shuffle is
+  /// applied before playback so the native queue starts in the chosen order.
+  Future<void> playAlbum(
+    String bookId, {
+    int? trackIndex,
+    bool? shuffle,
+    bool autoPlay = true,
+  }) => _command(() async {
+    await _loadBook(bookId);
+    if (!isMusic) throw StateError('This item is not an album.');
+    if (shuffle != null) await _setShuffle(shuffle);
+    if (trackIndex != null) {
+      if (trackIndex < 0 || trackIndex >= _tracks.length) {
+        throw RangeError.index(trackIndex, _tracks);
+      }
+      await _seekTrack(trackIndex, Duration.zero, journalReason: 'track');
+    }
+    if (autoPlay) await _play();
+  });
+
+  /// Choose a track in the already loaded album.
+  Future<void> playTrack(int index, {bool autoPlay = true}) =>
+      _command(() async {
+        if (_currentBookId == null || _tracks.isEmpty) {
+          throw StateError('No album loaded');
+        }
+        if (index < 0 || index >= _tracks.length) {
+          throw RangeError.index(index, _tracks);
+        }
+        if (isReturnTrailActive) await _finishReturnTrail();
+        await _seekTrack(index, Duration.zero, journalReason: 'track');
+        if (autoPlay) await _play();
+      });
+
+  Future<void> setShuffle(bool enabled) => _command(() => _setShuffle(enabled));
+  Future<void> _setShuffle(bool enabled) async {
+    if (!isMusic) return;
+    _shuffle = enabled;
+    settings?.musicShuffle = enabled;
+    await _backend?.setShuffleMode(enabled);
+    _emit(state);
+  }
+
+  Future<void> setRepeatMode(String mode) => _command(() async {
+    if (!const {'off', 'all', 'one'}.contains(mode)) {
+      throw const FormatException('Repeat mode must be off, all, or one');
+    }
+    if (!isMusic) return;
+    _repeatMode = mode;
+    settings?.musicRepeatMode = mode;
+    await _applyPlaybackMode();
+    _emit(state);
+  });
+
+  Future<void> cycleRepeatMode() => setRepeatMode(switch (_repeatMode) {
+    'off' => 'all',
+    'all' => 'one',
+    _ => 'off',
+  });
+
   Future<void> setSpeed(double speed, {String? expectedBookId}) =>
       _command(() async {
         if (expectedBookId != null && expectedBookId != _currentBookId) {
@@ -1455,6 +1581,9 @@ class PlaybackService with WidgetsBindingObserver {
 
   void _capturePlayedPosition({bool completed = false}) {
     _captureJournalPosition(completed: completed);
+    // Coverage and Return Trail are long-form evidence; an album has no
+    // chapters or map to build from physical ranges.
+    if (_isMusic) return;
     if (_loading ||
         _seeking ||
         isReturnTrailActive ||
@@ -1479,7 +1608,8 @@ class PlaybackService with WidgetsBindingObserver {
 
   void _captureNaturalTrackEnd(int nextIndex) {
     final previous = _capturedTrackIndex;
-    if (_loading ||
+    if (_isMusic ||
+        _loading ||
         _seeking ||
         isReturnTrailActive ||
         !_backendReady ||
@@ -1535,8 +1665,12 @@ class PlaybackService with WidgetsBindingObserver {
     late BookListeningCoverage coverage;
     await _command(() async {
       final id = bookId ?? _currentBookId;
-      if (id == null || await db.getBook(id) == null) {
+      final target = id == null ? null : await db.getBook(id);
+      if (id == null || target == null) {
         throw StateError('Choose an available book to view its listening map.');
+      }
+      if (target.mediaType != 'audiobook') {
+        throw StateError('Listening maps are available for audiobooks only.');
       }
       _capturePlayedPosition();
       await _flushPlayedRanges();
@@ -1586,6 +1720,9 @@ class PlaybackService with WidgetsBindingObserver {
   });
 
   TrailAnchor _trailAnchor(String? expectedBookId) {
+    if (isMusic) {
+      throw StateError('Return Trail is available for audiobooks only.');
+    }
     if (_currentBookId == null ||
         _tracks.isEmpty ||
         (expectedBookId != null && expectedBookId != _currentBookId)) {
@@ -1940,7 +2077,9 @@ class PlaybackService with WidgetsBindingObserver {
 
   void _startAutoBookmark() {
     _autoBookmarkTimer?.cancel();
-    if (_currentBookId == null || settings?.autoBookmarkEnabled == false) {
+    if (_isMusic ||
+        _currentBookId == null ||
+        settings?.autoBookmarkEnabled == false) {
       return;
     }
     _autoBookmarkTimer = Timer.periodic(
@@ -1954,7 +2093,8 @@ class PlaybackService with WidgetsBindingObserver {
   }
 
   Future<void> _maybeAutoBookmark() async {
-    if (isReturnTrailActive ||
+    if (_isMusic ||
+        isReturnTrailActive ||
         settings?.autoBookmarkEnabled == false ||
         _currentBookId == null ||
         _tracks.isEmpty ||

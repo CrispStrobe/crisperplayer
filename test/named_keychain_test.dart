@@ -55,4 +55,50 @@ void main() {
       await expectLater(store.delete(), throwsA(isA<PlatformException>()));
     },
   );
+
+  test('session-only storage never reaches a platform store', () async {
+    var channelCalls = 0;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      channelCalls++;
+      return null;
+    });
+    final store = KeychainCredentialStore(
+      key: 'session-test',
+      backend: MemoryCredentialStorage(),
+    );
+    await store.write('only in memory');
+    expect(await store.read(), 'only in memory');
+    await store.delete();
+    expect(await store.read(), isNull);
+    expect(channelCalls, 0);
+  });
+
+  test('explicit keychain choice wins over an inherited environment', () {
+    final backend = CredentialStorageConfig.backendFor(
+      mode: CredentialStorageMode.system,
+      keychainPath: '/selected/file.keychain-db',
+      environmentKeychain: '',
+    );
+    expect(backend, isA<SystemCredentialStorage>());
+
+    final named = CredentialStorageConfig.backendFor(
+      mode: CredentialStorageMode.keychain,
+      keychainPath: '/selected/file.keychain-db',
+      environmentKeychain: '',
+    );
+    expect(named, isA<NamedKeychainStorage>());
+    expect((named as NamedKeychainStorage).path, '/selected/file.keychain-db');
+  });
+
+  test('a configured keychain environment overrides the saved mode', () {
+    final backend = CredentialStorageConfig.backendFor(
+      mode: CredentialStorageMode.system,
+      environmentKeychain: '/build/brickwright-build.keychain-db',
+    );
+    expect(backend, isA<NamedKeychainStorage>());
+    expect(
+      (backend as NamedKeychainStorage).path,
+      '/build/brickwright-build.keychain-db',
+    );
+  });
 }

@@ -1,7 +1,9 @@
 import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../providers/providers.dart';
 import '../utils/format.dart';
 import 'waveform_view.dart';
@@ -20,10 +22,13 @@ class MiniPlayer extends ConsumerWidget {
       initialData: svc.state,
       builder: (ctx, snap) {
         final st = snap.data ?? svc.state;
-        final duration = svc.bookDuration ?? st.duration;
-        final position = svc.bookDuration == null
+        final music = svc.isMusic;
+        final duration = music
+            ? st.duration
+            : (svc.bookDuration ?? st.duration);
+        final position = music
             ? st.position
-            : svc.bookPosition;
+            : (svc.bookDuration == null ? st.position : svc.bookPosition);
         final progress = duration.inMilliseconds > 0
             ? (position.inMilliseconds / duration.inMilliseconds).clamp(
                 0.0,
@@ -68,14 +73,14 @@ class MiniPlayer extends ConsumerWidget {
                                       File(book.coverPath),
                                       fit: BoxFit.cover,
                                       errorBuilder: (_, _, _) => Icon(
-                                        Icons.menu_book,
+                                        music ? Icons.album : Icons.menu_book,
                                         size: 20,
                                         color: cs.onPrimaryContainer,
                                       ),
                                     ),
                                   )
                                 : Icon(
-                                    Icons.menu_book,
+                                    music ? Icons.album : Icons.menu_book,
                                     size: 20,
                                     color: cs.onPrimaryContainer,
                                   ),
@@ -86,7 +91,9 @@ class MiniPlayer extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  book.title,
+                                  music
+                                      ? (svc.currentTrackTitle ?? book.title)
+                                      : book.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -94,6 +101,16 @@ class MiniPlayer extends ConsumerWidget {
                                     fontSize: 13,
                                   ),
                                 ),
+                                if (music)
+                                  Text(
+                                    book.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  ),
                                 const SizedBox(height: 2),
                                 Row(
                                   children: [

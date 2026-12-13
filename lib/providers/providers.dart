@@ -15,6 +15,7 @@ import '../services/share_intake_service.dart';
 import '../services/radio/radio_catalogue.dart';
 import '../services/radio/radio_directory.dart';
 import '../services/catalog/librivox.dart';
+import '../services/podcast/podcast_directory.dart';
 import '../services/podcast/podcast_service.dart';
 import '../services/server/credential_store.dart';
 import '../services/radio/radio_service.dart';
@@ -75,6 +76,19 @@ final podcastServiceProvider = Provider<PodcastService>(
     privateFeeds: KeychainCredentialStore(key: PodcastService.privateFeedsKey),
   ),
 );
+
+/// Where the listener's own Podcast Index key is kept (secure storage).
+final podcastIndexCredentialStoreProvider = Provider<ServerCredentialStore>(
+  (ref) => KeychainCredentialStore(key: PodcastIndexCredentials.storageKey),
+);
+
+/// Podcast search: Apple (no key) and Podcast Index (listener's key).
+final podcastDirectoryProvider = Provider<PodcastDirectory>((ref) {
+  final store = ref.watch(podcastIndexCredentialStoreProvider);
+  return PodcastDirectory(
+    credentials: () => PodcastIndexCredentials.load(store),
+  );
+});
 
 /// Whether station logos may be loaded from the stations' own servers.
 final stationLogosProvider = Provider<bool>(

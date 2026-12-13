@@ -60,12 +60,16 @@ on your device and in your library backups. A private feed's link usually
 contains a personal access token: the app keeps it in the system's secure
 storage, never in backups, and does not show it in the CLI.
 
-## Radio station logos
+**Finding podcasts** sends what you type, and the storefront country, to
+Apple (itunes.apple.com), or, if you added your own Podcast Index key, to
+api.podcastindex.org together with that key. Both receive your IP address.
 
-Off by default. When you turn on **Show radio station logos**, each logo is
-loaded from the station's own server (the address the Radio Browser directory
-lists), which receives your IP address and the usual request headers. Logos
-are kept only in memory.
+## Station logos and podcast artwork
+
+Off by default. When you turn on **Show station logos and podcast artwork**,
+each image is loaded from the station's or publisher's server, or Apple's
+image servers for search results, which receive your IP address and the usual
+request headers. Images are kept only in memory.
 
 ## LibriVox
 

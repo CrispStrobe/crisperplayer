@@ -32,6 +32,12 @@ class FeedChannel {
   final Uri? link;
   final Uri? image;
 
+  /// The content license the publisher declares with Podcasting 2.0
+  /// `<podcast:license>` ("cc-by-4.0", "CC BY 4.0"), or empty. Absent does
+  /// not mean the show cannot be listened to; it means no reuse license.
+  final String license;
+  final Uri? licenseUrl;
+
   /// Episodes in feed order. Malformed items are skipped, never fatal.
   final List<FeedEpisode> episodes;
   final int skippedItems;
@@ -42,6 +48,8 @@ class FeedChannel {
     this.description = '',
     this.link,
     this.image,
+    this.license = '',
+    this.licenseUrl,
     this.episodes = const [],
     this.skippedItems = 0,
   });
@@ -59,6 +67,7 @@ class PodcastFeedException implements Exception {
 /// skipped. Repeated keys within one feed keep the first item.
 abstract final class PodcastFeed {
   static const _itunes = 'http://www.itunes.com/dtds/podcast-1.0.dtd';
+  static const _podcast = 'https://podcastindex.org/namespace/1.0';
 
   static FeedChannel parse(String text, {Uri? base}) {
     final XmlDocument document;
@@ -101,6 +110,14 @@ abstract final class PodcastFeed {
       image: _http(
         channel.getElement('image', namespace: _itunes)?.getAttribute('href') ??
             channel.getElement('image')?.getElement('url')?.innerText ??
+            '',
+        base,
+      ),
+      license: _text(channel, 'license', namespace: _podcast),
+      licenseUrl: _http(
+        channel
+                .getElement('license', namespace: _podcast)
+                ?.getAttribute('url') ??
             '',
         base,
       ),

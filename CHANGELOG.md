@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Find podcasts**: search Apple Podcasts (no account) or Podcast Index
+  (with your own free API key, kept in secure storage; trending shows when
+  nothing is typed), see details and subscribe to the publisher's RSS feed.
+  Feeds' Podcasting 2.0 `podcast:license` is stored and shown (schema 13).
+  Optional podcast artwork shares the station-logo setting.
 - **Radio station gallery**: type to filter instantly by name or genre;
   filter by region (with flags), language and minimum bitrate; sort by
   popularity, name or quality; HTTPS only. Stations show badges for country,

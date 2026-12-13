@@ -30,6 +30,42 @@ background.
   one unreachable feed does not stop the rest. Export writes public
   subscriptions only; private feeds are never included.
 
+## Finding podcasts
+
+**Podcasts → Find podcasts** searches as you type (after a 600 ms pause):
+
+- **Apple Podcasts** (iTunes Search API, no key, by storefront country,
+  default the device region). Apple invites third-party podcast apps to use
+  this catalog; shows without a public `feedUrl` (Apple-exclusive or
+  subscriber-only) are left out, because the app plays only the publisher's
+  own RSS feed.
+- **Podcast Index** with the listener's **own free API key** (key icon;
+  stored in secure storage, sent only to api.podcastindex.org as the signed
+  `X-Auth-Key`/`X-Auth-Date`/`Authorization` headers). With an empty search it
+  shows trending shows in the device language. Its terms require keys to stay
+  confidential and forbid embedding them in open-source apps, so none is built
+  in. Dead feeds are skipped.
+
+Tapping a show shows author, genres, episode count, the feed link and, for
+Apple, its page; **Subscribe** reads the feed directly. Requests are
+serialized at least 500 ms apart and identical searches are cached for ten
+minutes. Artwork follows **Settings → Show station logos and podcast
+artwork** (off by default), because it loads from Apple's or the publisher's
+servers.
+
+**Licenses.** A feed's Podcasting 2.0 `<podcast:license>` (for example
+`cc-by-4.0`) is stored with the show (schema 13) and shown in the list. No
+license tag does not mean a show may not be heard: public RSS feeds are
+published for podcast apps. It means there is no general reuse license.
+
+**Sources considered.** Podcast Index's repository is MIT, but its database
+dump (about 5 GB) states no data license of its own, and its API terms forbid
+building databases or permanent copies of returned content. So no podcast
+catalog is bundled, unlike the public-domain radio snapshot; that would need
+written permission. Listen Notes and Spotify have proprietary terms; Spotify
+content is not integrated. fyyd (German directory) has an API but no stated
+data license.
+
 ## Private feeds
 
 Paid and member feeds put a personal token in the link. With **Private feed**

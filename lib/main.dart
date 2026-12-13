@@ -1,5 +1,6 @@
 import 'screens/browser_upload_screen.dart';
 import 'services/catalog/librivox.dart';
+import 'services/podcast/podcast_directory.dart';
 import 'services/podcast/podcast_service.dart';
 import 'services/sync/folder_progress_service.dart';
 import 'services/audio/companion_service.dart';
@@ -20,6 +21,7 @@ import 'providers/providers.dart';
 import 'screens/library_screen.dart';
 import 'screens/music_screen.dart';
 import 'screens/librivox_screen.dart';
+import 'screens/podcast_search_screen.dart';
 import 'screens/podcasts_screen.dart';
 import 'screens/radio_screen.dart';
 import 'screens/radio_search_screen.dart';
@@ -220,6 +222,12 @@ Future<void> main() async {
           folderProgressProvider.overrideWith((ref) => folderSync),
           shareIntakeProvider.overrideWithValue(shareIntake),
           podcastServiceProvider.overrideWithValue(podcasts),
+          podcastIndexCredentialStoreProvider.overrideWithValue(
+            KeychainCredentialStore(
+              backend: credentialBackend,
+              key: PodcastIndexCredentials.storageKey,
+            ),
+          ),
         ],
         child: CrisperPlayerApp(
           settings: settings,
@@ -294,6 +302,10 @@ class _CrisperPlayerAppState extends ConsumerState<CrisperPlayerApp>
         GoRoute(path: '/radio', builder: (_, _) => const RadioScreen()),
         GoRoute(path: '/podcasts', builder: (_, _) => const PodcastsScreen()),
         GoRoute(path: '/librivox', builder: (_, _) => const LibriVoxScreen()),
+        GoRoute(
+          path: '/podcasts/find',
+          builder: (_, _) => const PodcastSearchScreen(),
+        ),
         GoRoute(
           path: '/podcasts/:podcastId',
           builder: (_, s) =>

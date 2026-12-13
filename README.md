@@ -95,7 +95,9 @@ the AirPlay button, and all audio can go to AirPlay 2 speakers. See
 
 ## Podcasts
 
-Open **Podcasts** from the library and subscribe with a show's RSS feed link.
+Open **Podcasts** from the library and **Find podcasts** in Apple Podcasts
+(no account) or Podcast Index (with your own free key), or subscribe with a
+show's RSS feed link.
 Episodes are listed newest first; **Download** stores one as an offline book
 that plays, resumes and bookmarks like any other. The app checks a feed only
 when you subscribe or tap refresh. Turn on **Private feed** for paid or member

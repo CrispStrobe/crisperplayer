@@ -214,10 +214,10 @@ class SettingsScreen extends ConsumerWidget {
           SwitchListTile(
             key: const ValueKey('show-station-logos'),
             secondary: const Icon(Icons.image_outlined),
-            title: const Text('Show radio station logos'),
+            title: const Text('Show station logos and podcast artwork'),
             subtitle: const Text(
-              'Logos load from each station\'s own website, which then sees '
-              'your IP address. Off: a colored initial is shown instead.',
+              'Images load from each station\'s or publisher\'s server, which '
+              'then sees your IP address. Off: an initial or icon is shown.',
             ),
             value: settings.showStationLogos,
             onChanged: (v) => settings.showStationLogos = v,

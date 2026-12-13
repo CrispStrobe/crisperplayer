@@ -217,6 +217,10 @@ class Podcasts extends Table {
   BoolColumn get isPrivate => boolean().withDefault(const Constant(false))();
   TextColumn get homepage => text().withDefault(const Constant(''))();
   TextColumn get imageUrl => text().withDefault(const Constant(''))();
+
+  /// Podcasting 2.0 `<podcast:license>` (schema 13), or empty.
+  TextColumn get license => text().withDefault(const Constant(''))();
+  TextColumn get licenseUrl => text().withDefault(const Constant(''))();
   TextColumn get etag => text().withDefault(const Constant(''))();
   TextColumn get lastModified => text().withDefault(const Constant(''))();
   IntColumn get lastRefreshedAtMs => integer().nullable()();
@@ -290,7 +294,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'crisperplayer'));
   AppDatabase.forTesting(super.e);
   @override
-  int get schemaVersion => 12;
+  int get schemaVersion => 13;
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
@@ -369,6 +373,10 @@ class AppDatabase extends _$AppDatabase {
         ]) {
           await m.addColumn(radioStations, column);
         }
+      }
+      if (from >= 10 && from < 13) {
+        await m.addColumn(podcasts, podcasts.license);
+        await m.addColumn(podcasts, podcasts.licenseUrl);
       }
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
@@ -964,7 +972,12 @@ class AppDatabase extends _$AppDatabase {
       if (row is! Map) throw const FormatException('Invalid podcast');
       final Podcast podcast;
       try {
-        podcast = Podcast.fromJson(row.cast<String, dynamic>());
+        // Backups from before schema 13 lack the license.
+        podcast = Podcast.fromJson({
+          'license': '',
+          'licenseUrl': '',
+          ...row.cast<String, dynamic>(),
+        });
       } on TypeError {
         throw const FormatException('Invalid podcast');
       }

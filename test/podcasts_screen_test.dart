@@ -30,6 +30,8 @@ void main() {
     description: 'About $title',
     feedUrl: private ? '' : 'https://$id.example/feed',
     isPrivate: private,
+    license: '',
+    licenseUrl: '',
     homepage: '',
     imageUrl: '',
     etag: '',
@@ -74,7 +76,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('RSS feed link'), findsOneWidget);
 
-    await tester.tap(find.text('Subscribe'));
+    expect(find.text('Find podcasts'), findsOneWidget);
+    await tester.tap(find.byTooltip('Subscribe by feed link'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'ftp://feed.example/rss');
     await tester.tap(find.widgetWithText(FilledButton, 'Subscribe'));

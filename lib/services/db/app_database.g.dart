@@ -6341,6 +6341,30 @@ class $PodcastsTable extends Podcasts with TableInfo<$PodcastsTable, Podcast> {
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _licenseMeta = const VerificationMeta(
+    'license',
+  );
+  @override
+  late final GeneratedColumn<String> license = GeneratedColumn<String>(
+    'license',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _licenseUrlMeta = const VerificationMeta(
+    'licenseUrl',
+  );
+  @override
+  late final GeneratedColumn<String> licenseUrl = GeneratedColumn<String>(
+    'license_url',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _etagMeta = const VerificationMeta('etag');
   @override
   late final GeneratedColumn<String> etag = GeneratedColumn<String>(
@@ -6395,6 +6419,8 @@ class $PodcastsTable extends Podcasts with TableInfo<$PodcastsTable, Podcast> {
     isPrivate,
     homepage,
     imageUrl,
+    license,
+    licenseUrl,
     etag,
     lastModified,
     lastRefreshedAtMs,
@@ -6462,6 +6488,18 @@ class $PodcastsTable extends Podcasts with TableInfo<$PodcastsTable, Podcast> {
       context.handle(
         _imageUrlMeta,
         imageUrl.isAcceptableOrUnknown(data['image_url']!, _imageUrlMeta),
+      );
+    }
+    if (data.containsKey('license')) {
+      context.handle(
+        _licenseMeta,
+        license.isAcceptableOrUnknown(data['license']!, _licenseMeta),
+      );
+    }
+    if (data.containsKey('license_url')) {
+      context.handle(
+        _licenseUrlMeta,
+        licenseUrl.isAcceptableOrUnknown(data['license_url']!, _licenseUrlMeta),
       );
     }
     if (data.containsKey('etag')) {
@@ -6537,6 +6575,14 @@ class $PodcastsTable extends Podcasts with TableInfo<$PodcastsTable, Podcast> {
         DriftSqlType.string,
         data['${effectivePrefix}image_url'],
       )!,
+      license: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}license'],
+      )!,
+      licenseUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}license_url'],
+      )!,
       etag: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}etag'],
@@ -6571,6 +6617,10 @@ class Podcast extends DataClass implements Insertable<Podcast> {
   final bool isPrivate;
   final String homepage;
   final String imageUrl;
+
+  /// Podcasting 2.0 `<podcast:license>` (schema 13), or empty.
+  final String license;
+  final String licenseUrl;
   final String etag;
   final String lastModified;
   final int? lastRefreshedAtMs;
@@ -6584,6 +6634,8 @@ class Podcast extends DataClass implements Insertable<Podcast> {
     required this.isPrivate,
     required this.homepage,
     required this.imageUrl,
+    required this.license,
+    required this.licenseUrl,
     required this.etag,
     required this.lastModified,
     this.lastRefreshedAtMs,
@@ -6600,6 +6652,8 @@ class Podcast extends DataClass implements Insertable<Podcast> {
     map['is_private'] = Variable<bool>(isPrivate);
     map['homepage'] = Variable<String>(homepage);
     map['image_url'] = Variable<String>(imageUrl);
+    map['license'] = Variable<String>(license);
+    map['license_url'] = Variable<String>(licenseUrl);
     map['etag'] = Variable<String>(etag);
     map['last_modified'] = Variable<String>(lastModified);
     if (!nullToAbsent || lastRefreshedAtMs != null) {
@@ -6619,6 +6673,8 @@ class Podcast extends DataClass implements Insertable<Podcast> {
       isPrivate: Value(isPrivate),
       homepage: Value(homepage),
       imageUrl: Value(imageUrl),
+      license: Value(license),
+      licenseUrl: Value(licenseUrl),
       etag: Value(etag),
       lastModified: Value(lastModified),
       lastRefreshedAtMs: lastRefreshedAtMs == null && nullToAbsent
@@ -6642,6 +6698,8 @@ class Podcast extends DataClass implements Insertable<Podcast> {
       isPrivate: serializer.fromJson<bool>(json['isPrivate']),
       homepage: serializer.fromJson<String>(json['homepage']),
       imageUrl: serializer.fromJson<String>(json['imageUrl']),
+      license: serializer.fromJson<String>(json['license']),
+      licenseUrl: serializer.fromJson<String>(json['licenseUrl']),
       etag: serializer.fromJson<String>(json['etag']),
       lastModified: serializer.fromJson<String>(json['lastModified']),
       lastRefreshedAtMs: serializer.fromJson<int?>(json['lastRefreshedAtMs']),
@@ -6660,6 +6718,8 @@ class Podcast extends DataClass implements Insertable<Podcast> {
       'isPrivate': serializer.toJson<bool>(isPrivate),
       'homepage': serializer.toJson<String>(homepage),
       'imageUrl': serializer.toJson<String>(imageUrl),
+      'license': serializer.toJson<String>(license),
+      'licenseUrl': serializer.toJson<String>(licenseUrl),
       'etag': serializer.toJson<String>(etag),
       'lastModified': serializer.toJson<String>(lastModified),
       'lastRefreshedAtMs': serializer.toJson<int?>(lastRefreshedAtMs),
@@ -6676,6 +6736,8 @@ class Podcast extends DataClass implements Insertable<Podcast> {
     bool? isPrivate,
     String? homepage,
     String? imageUrl,
+    String? license,
+    String? licenseUrl,
     String? etag,
     String? lastModified,
     Value<int?> lastRefreshedAtMs = const Value.absent(),
@@ -6689,6 +6751,8 @@ class Podcast extends DataClass implements Insertable<Podcast> {
     isPrivate: isPrivate ?? this.isPrivate,
     homepage: homepage ?? this.homepage,
     imageUrl: imageUrl ?? this.imageUrl,
+    license: license ?? this.license,
+    licenseUrl: licenseUrl ?? this.licenseUrl,
     etag: etag ?? this.etag,
     lastModified: lastModified ?? this.lastModified,
     lastRefreshedAtMs: lastRefreshedAtMs.present
@@ -6708,6 +6772,10 @@ class Podcast extends DataClass implements Insertable<Podcast> {
       isPrivate: data.isPrivate.present ? data.isPrivate.value : this.isPrivate,
       homepage: data.homepage.present ? data.homepage.value : this.homepage,
       imageUrl: data.imageUrl.present ? data.imageUrl.value : this.imageUrl,
+      license: data.license.present ? data.license.value : this.license,
+      licenseUrl: data.licenseUrl.present
+          ? data.licenseUrl.value
+          : this.licenseUrl,
       etag: data.etag.present ? data.etag.value : this.etag,
       lastModified: data.lastModified.present
           ? data.lastModified.value
@@ -6730,6 +6798,8 @@ class Podcast extends DataClass implements Insertable<Podcast> {
           ..write('isPrivate: $isPrivate, ')
           ..write('homepage: $homepage, ')
           ..write('imageUrl: $imageUrl, ')
+          ..write('license: $license, ')
+          ..write('licenseUrl: $licenseUrl, ')
           ..write('etag: $etag, ')
           ..write('lastModified: $lastModified, ')
           ..write('lastRefreshedAtMs: $lastRefreshedAtMs, ')
@@ -6748,6 +6818,8 @@ class Podcast extends DataClass implements Insertable<Podcast> {
     isPrivate,
     homepage,
     imageUrl,
+    license,
+    licenseUrl,
     etag,
     lastModified,
     lastRefreshedAtMs,
@@ -6765,6 +6837,8 @@ class Podcast extends DataClass implements Insertable<Podcast> {
           other.isPrivate == this.isPrivate &&
           other.homepage == this.homepage &&
           other.imageUrl == this.imageUrl &&
+          other.license == this.license &&
+          other.licenseUrl == this.licenseUrl &&
           other.etag == this.etag &&
           other.lastModified == this.lastModified &&
           other.lastRefreshedAtMs == this.lastRefreshedAtMs &&
@@ -6780,6 +6854,8 @@ class PodcastsCompanion extends UpdateCompanion<Podcast> {
   final Value<bool> isPrivate;
   final Value<String> homepage;
   final Value<String> imageUrl;
+  final Value<String> license;
+  final Value<String> licenseUrl;
   final Value<String> etag;
   final Value<String> lastModified;
   final Value<int?> lastRefreshedAtMs;
@@ -6794,6 +6870,8 @@ class PodcastsCompanion extends UpdateCompanion<Podcast> {
     this.isPrivate = const Value.absent(),
     this.homepage = const Value.absent(),
     this.imageUrl = const Value.absent(),
+    this.license = const Value.absent(),
+    this.licenseUrl = const Value.absent(),
     this.etag = const Value.absent(),
     this.lastModified = const Value.absent(),
     this.lastRefreshedAtMs = const Value.absent(),
@@ -6809,6 +6887,8 @@ class PodcastsCompanion extends UpdateCompanion<Podcast> {
     this.isPrivate = const Value.absent(),
     this.homepage = const Value.absent(),
     this.imageUrl = const Value.absent(),
+    this.license = const Value.absent(),
+    this.licenseUrl = const Value.absent(),
     this.etag = const Value.absent(),
     this.lastModified = const Value.absent(),
     this.lastRefreshedAtMs = const Value.absent(),
@@ -6826,6 +6906,8 @@ class PodcastsCompanion extends UpdateCompanion<Podcast> {
     Expression<bool>? isPrivate,
     Expression<String>? homepage,
     Expression<String>? imageUrl,
+    Expression<String>? license,
+    Expression<String>? licenseUrl,
     Expression<String>? etag,
     Expression<String>? lastModified,
     Expression<int>? lastRefreshedAtMs,
@@ -6841,6 +6923,8 @@ class PodcastsCompanion extends UpdateCompanion<Podcast> {
       if (isPrivate != null) 'is_private': isPrivate,
       if (homepage != null) 'homepage': homepage,
       if (imageUrl != null) 'image_url': imageUrl,
+      if (license != null) 'license': license,
+      if (licenseUrl != null) 'license_url': licenseUrl,
       if (etag != null) 'etag': etag,
       if (lastModified != null) 'last_modified': lastModified,
       if (lastRefreshedAtMs != null) 'last_refreshed_at_ms': lastRefreshedAtMs,
@@ -6858,6 +6942,8 @@ class PodcastsCompanion extends UpdateCompanion<Podcast> {
     Value<bool>? isPrivate,
     Value<String>? homepage,
     Value<String>? imageUrl,
+    Value<String>? license,
+    Value<String>? licenseUrl,
     Value<String>? etag,
     Value<String>? lastModified,
     Value<int?>? lastRefreshedAtMs,
@@ -6873,6 +6959,8 @@ class PodcastsCompanion extends UpdateCompanion<Podcast> {
       isPrivate: isPrivate ?? this.isPrivate,
       homepage: homepage ?? this.homepage,
       imageUrl: imageUrl ?? this.imageUrl,
+      license: license ?? this.license,
+      licenseUrl: licenseUrl ?? this.licenseUrl,
       etag: etag ?? this.etag,
       lastModified: lastModified ?? this.lastModified,
       lastRefreshedAtMs: lastRefreshedAtMs ?? this.lastRefreshedAtMs,
@@ -6908,6 +6996,12 @@ class PodcastsCompanion extends UpdateCompanion<Podcast> {
     if (imageUrl.present) {
       map['image_url'] = Variable<String>(imageUrl.value);
     }
+    if (license.present) {
+      map['license'] = Variable<String>(license.value);
+    }
+    if (licenseUrl.present) {
+      map['license_url'] = Variable<String>(licenseUrl.value);
+    }
     if (etag.present) {
       map['etag'] = Variable<String>(etag.value);
     }
@@ -6937,6 +7031,8 @@ class PodcastsCompanion extends UpdateCompanion<Podcast> {
           ..write('isPrivate: $isPrivate, ')
           ..write('homepage: $homepage, ')
           ..write('imageUrl: $imageUrl, ')
+          ..write('license: $license, ')
+          ..write('licenseUrl: $licenseUrl, ')
           ..write('etag: $etag, ')
           ..write('lastModified: $lastModified, ')
           ..write('lastRefreshedAtMs: $lastRefreshedAtMs, ')
@@ -13548,6 +13644,8 @@ typedef $$PodcastsTableCreateCompanionBuilder =
       Value<bool> isPrivate,
       Value<String> homepage,
       Value<String> imageUrl,
+      Value<String> license,
+      Value<String> licenseUrl,
       Value<String> etag,
       Value<String> lastModified,
       Value<int?> lastRefreshedAtMs,
@@ -13564,6 +13662,8 @@ typedef $$PodcastsTableUpdateCompanionBuilder =
       Value<bool> isPrivate,
       Value<String> homepage,
       Value<String> imageUrl,
+      Value<String> license,
+      Value<String> licenseUrl,
       Value<String> etag,
       Value<String> lastModified,
       Value<int?> lastRefreshedAtMs,
@@ -13645,6 +13745,16 @@ class $$PodcastsTableFilterComposer
 
   ColumnFilters<String> get imageUrl => $composableBuilder(
     column: $table.imageUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get license => $composableBuilder(
+    column: $table.license,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get licenseUrl => $composableBuilder(
+    column: $table.licenseUrl,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -13743,6 +13853,16 @@ class $$PodcastsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get license => $composableBuilder(
+    column: $table.license,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get licenseUrl => $composableBuilder(
+    column: $table.licenseUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get etag => $composableBuilder(
     column: $table.etag,
     builder: (column) => ColumnOrderings(column),
@@ -13798,6 +13918,14 @@ class $$PodcastsTableAnnotationComposer
 
   GeneratedColumn<String> get imageUrl =>
       $composableBuilder(column: $table.imageUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get license =>
+      $composableBuilder(column: $table.license, builder: (column) => column);
+
+  GeneratedColumn<String> get licenseUrl => $composableBuilder(
+    column: $table.licenseUrl,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get etag =>
       $composableBuilder(column: $table.etag, builder: (column) => column);
@@ -13877,6 +14005,8 @@ class $$PodcastsTableTableManager
                 Value<bool> isPrivate = const Value.absent(),
                 Value<String> homepage = const Value.absent(),
                 Value<String> imageUrl = const Value.absent(),
+                Value<String> license = const Value.absent(),
+                Value<String> licenseUrl = const Value.absent(),
                 Value<String> etag = const Value.absent(),
                 Value<String> lastModified = const Value.absent(),
                 Value<int?> lastRefreshedAtMs = const Value.absent(),
@@ -13891,6 +14021,8 @@ class $$PodcastsTableTableManager
                 isPrivate: isPrivate,
                 homepage: homepage,
                 imageUrl: imageUrl,
+                license: license,
+                licenseUrl: licenseUrl,
                 etag: etag,
                 lastModified: lastModified,
                 lastRefreshedAtMs: lastRefreshedAtMs,
@@ -13907,6 +14039,8 @@ class $$PodcastsTableTableManager
                 Value<bool> isPrivate = const Value.absent(),
                 Value<String> homepage = const Value.absent(),
                 Value<String> imageUrl = const Value.absent(),
+                Value<String> license = const Value.absent(),
+                Value<String> licenseUrl = const Value.absent(),
                 Value<String> etag = const Value.absent(),
                 Value<String> lastModified = const Value.absent(),
                 Value<int?> lastRefreshedAtMs = const Value.absent(),
@@ -13921,6 +14055,8 @@ class $$PodcastsTableTableManager
                 isPrivate: isPrivate,
                 homepage: homepage,
                 imageUrl: imageUrl,
+                license: license,
+                licenseUrl: licenseUrl,
                 etag: etag,
                 lastModified: lastModified,
                 lastRefreshedAtMs: lastRefreshedAtMs,

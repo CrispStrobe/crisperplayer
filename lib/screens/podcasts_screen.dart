@@ -12,6 +12,7 @@ import '../providers/providers.dart';
 import '../services/db/app_database.dart';
 import '../services/podcast/podcast_feed.dart';
 import '../services/podcast/podcast_service.dart';
+import 'podcast_search_screen.dart';
 
 final podcastsProvider = StreamProvider<List<Podcast>>(
   (ref) => ref.watch(podcastServiceProvider).watchPodcasts(),
@@ -145,6 +146,11 @@ class _PodcastsScreenState extends ConsumerState<PodcastsScreen> {
             onPressed: _refreshing ? null : _refreshAll,
           ),
           IconButton(
+            icon: const Icon(Icons.add_link),
+            tooltip: 'Subscribe by feed link',
+            onPressed: () => _subscribeByLink(context),
+          ),
+          IconButton(
             icon: const Icon(Icons.local_library),
             tooltip: 'Free audiobooks from LibriVox',
             onPressed: () => context.push('/librivox'),
@@ -162,20 +168,27 @@ class _PodcastsScreenState extends ConsumerState<PodcastsScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add),
-        label: const Text('Subscribe'),
-        onPressed: () async {
-          final podcast = await showDialog<Podcast>(
-            context: context,
-            builder: (_) =>
-                _SubscribeDialog(service: ref.read(podcastServiceProvider)),
-          );
-          if (podcast != null && context.mounted) {
-            context.push('/podcasts/${podcast.id}');
-          }
-        },
+        icon: const Icon(Icons.travel_explore),
+        label: const Text('Find podcasts'),
+        onPressed: () => context.push('/podcasts/find'),
       ),
-      body: podcasts.when(
+      body: _body(context, podcasts),
+    );
+  }
+
+  Future<void> _subscribeByLink(BuildContext context) async {
+    final podcast = await showDialog<Podcast>(
+      context: context,
+      builder: (_) =>
+          _SubscribeDialog(service: ref.read(podcastServiceProvider)),
+    );
+    if (podcast != null && context.mounted) {
+      context.push('/podcasts/${podcast.id}');
+    }
+  }
+
+  Widget _body(BuildContext context, AsyncValue<List<Podcast>> podcasts) =>
+      podcasts.when(
         data: (list) => list.isEmpty
             ? const _EmptyPodcasts()
             : ListView.builder(
@@ -184,12 +197,18 @@ class _PodcastsScreenState extends ConsumerState<PodcastsScreen> {
                 itemBuilder: (context, i) {
                   final podcast = list[i];
                   return ListTile(
-                    leading: const Icon(Icons.podcasts),
+                    leading: PodcastArtwork(
+                      url: podcast.imageUrl.startsWith('https://')
+                          ? podcast.imageUrl
+                          : '',
+                      title: podcast.title,
+                    ),
                     title: Text(podcast.title),
                     subtitle: Text(
                       [
                         if (podcast.author.isNotEmpty) podcast.author,
                         if (podcast.isPrivate) 'private feed',
+                        if (podcast.license.isNotEmpty) podcast.license,
                       ].join(' · '),
                     ),
                     onTap: () => context.push('/podcasts/${podcast.id}'),
@@ -199,9 +218,7 @@ class _PodcastsScreenState extends ConsumerState<PodcastsScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) =>
             Center(child: Text('Podcasts unavailable: $error')),
-      ),
-    );
-  }
+      );
 }
 
 class _EmptyPodcasts extends StatelessWidget {
@@ -221,8 +238,9 @@ class _EmptyPodcasts extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           const Text(
-            'Subscribe with the RSS feed link a podcast publishes. '
-            'Episodes you download play offline like any book.',
+            'Find podcasts in Apple Podcasts or Podcast Index, or subscribe '
+            'with the RSS feed link a podcast publishes. Episodes you '
+            'download play offline like any book.',
             textAlign: TextAlign.center,
           ),
         ],

@@ -6,7 +6,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  for (final prior in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
+  for (final prior in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
     test(
       'version-$prior library upgrades without losing books or bookmarks',
       () async {
@@ -38,6 +38,13 @@ void main() {
             ),
           );
           // Reconstruct the actual older schema, including pre-coverage v5.
+          if (prior >= 10 && prior < 13) {
+            for (final column in ['license', 'license_url']) {
+              await db.customStatement(
+                'ALTER TABLE podcasts DROP COLUMN $column',
+              );
+            }
+          }
           if (prior >= 9 && prior < 12) {
             for (final column in [
               'codec',
@@ -126,7 +133,7 @@ void main() {
           final version = await db
               .customSelect('PRAGMA user_version')
               .getSingle();
-          expect(version.read<int>('user_version'), 12);
+          expect(version.read<int>('user_version'), 13);
           final stations = await db.select(db.radioStations).get();
           if (prior >= 9) {
             expect(stations.single.name, 'Old FM');

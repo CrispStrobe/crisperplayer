@@ -146,6 +146,8 @@ In an installed app, choose **Import → Download audio link**, paste a direct H
 
 The desktop CLI reads the link from standard input. A second invocation can cancel the active CLI download while playback controls remain available.
 
+`crisperplayer direct KIND URL … browse|info|download` talks to a server without the app running and without saving a connection, for scripts and for checking a server before adding it (for example `echo PASSWORD | crisperplayer direct subsonic https://music.example/ --user me --secret - browse`).
+
 ```sh
 crisperplayer import-url - --title "Evening lecture" < audio-link.txt
 crisperplayer import-url-cancel

@@ -72,15 +72,16 @@ Select one track per PR after the dependencies are available. These use the user
 
 > **CP-08 (offline part).** Subsonic/OpenSubsonic servers browse and
 > download albums as offline music with token or API-key sign-in and the
-> download role respected. Streaming and play reporting wait for CP-02c.
+> download role respected; live-tested against Navidrome 0.65.0. Streaming
+> and play reporting wait for CP-02c.
 > [Subsonic](docs/SUBSONIC.md)
 
 > **CP-03a checkpoint.** Audiobookshelf connects as a normal user
 > (password with session renewal, or API key), pages through book
 > libraries, downloads multi-track books once in server order with server
 > chapters, and refuses listen-only accounts clearly; GUI and CLI share the
-> connection. A live run against a pinned server image and its recorded
-> version remain. [Audiobookshelf](docs/AUDIOBOOKSHELF.md)
+> connection. Live-tested against Audiobookshelf v2.39.0, including session
+> renewal and API-key revocation. [Audiobookshelf](docs/AUDIOBOOKSHELF.md)
 
 > **CP-05 checkpoint.** LibriVox search (title prefix, author, local
 > language filter, paced and cached), details with authors, translators,

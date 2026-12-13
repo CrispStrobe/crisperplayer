@@ -341,6 +341,146 @@ class RemoteLibraryService extends ChangeNotifier {
     }
   }
 
+  /// Adds a book or album that plays straight from the server, without
+  /// downloading. It is the same library item a later download makes
+  /// offline, so adding it twice returns the existing book.
+  Future<String> stream(
+    String connectionId,
+    String path,
+    String title, {
+    String author = '',
+  }) async {
+    await init();
+    final connection = _connection(connectionId);
+    final db = library.db;
+    final existing =
+        await (db.select(db.remoteLinks)..where(
+              (t) =>
+                  t.serverUrl.equals(connection.url.toString()) &
+                  t.userId.equals('${connection.kind}:${connection.username}') &
+                  t.itemId.equals(path),
+            ))
+            .getSingleOrNull();
+    if (existing != null) return existing.bookId;
+    final client = createClient(connection);
+    try {
+      if (!client.canStream) {
+        throw const RemoteException(
+          'Streaming works with Audiobookshelf and Subsonic servers. '
+          'Download from this server instead.',
+        );
+      }
+      final tracks = await client.streamTracks(path);
+      if (tracks.isEmpty) {
+        throw const RemoteException('No playable tracks were found here.');
+      }
+      final info = await client.serverBook(path);
+      final id = await library.addStreamedBook(
+        connectionId: connection.id,
+        tracks: tracks,
+        title: info != null && info.title.isNotEmpty ? info.title : title,
+        author: info != null && info.author.isNotEmpty ? info.author : author,
+        music: info?.music ?? false,
+        chapters: info?.chapters ?? const [],
+      );
+      try {
+        await db
+            .into(db.remoteLinks)
+            .insert(
+              RemoteLinksCompanion.insert(
+                bookId: id,
+                serverUrl: connection.url.toString(),
+                userId: '${connection.kind}:${connection.username}',
+                itemId: path,
+              ),
+            );
+      } catch (_) {
+        await library.deleteBook(id);
+        rethrow;
+      }
+      _changed();
+      return id;
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Queues the download that makes a streamed book available offline. It
+  /// stays the same library item, with its place and bookmarks.
+  Future<RemoteDownload> downloadStreamed(String bookId) async {
+    await init();
+    final db = library.db;
+    final book = await db.getBook(bookId);
+    final link = await (db.select(
+      db.remoteLinks,
+    )..where((t) => t.bookId.equals(bookId))).getSingleOrNull();
+    if (book == null || link == null || !LibraryService.isStreamed(book)) {
+      throw const RemoteException('This book is not streamed from a server.');
+    }
+    final connection = _connections
+        .where(
+          (c) =>
+              c.url.toString() == link.serverUrl &&
+              '${c.kind}:${c.username}' == link.userId,
+        )
+        .firstOrNull;
+    if (connection == null) {
+      throw const RemoteException(
+        'Reconnect the server this book streams from to download it.',
+      );
+    }
+    return startDownload(
+      connection.id,
+      link.itemId,
+      book.title,
+      author: book.author,
+    );
+  }
+
+  /// Short-lived playable URLs for a streamed book's tracks, in track
+  /// order. They may carry a token: hand them to the player only.
+  Future<List<Uri>> resolveStream(String bookId) async {
+    await init();
+    final db = library.db;
+    final tracks = await db.tracksFor(bookId);
+    final locators = [
+      for (final t in tracks)
+        StreamLocator.tryParse(t.filePath) ??
+            (throw StateError('Track ${t.trackIndex} is not streamed')),
+    ];
+    if (locators.isEmpty) throw StateError('Book has no tracks');
+    var connection = _connections
+        .where((c) => c.id == locators.first.connectionId)
+        .firstOrNull;
+    if (connection == null) {
+      // The server was removed and added again: find it by its identity.
+      final link = await (db.select(
+        db.remoteLinks,
+      )..where((t) => t.bookId.equals(bookId))).getSingleOrNull();
+      connection = link == null
+          ? null
+          : _connections
+                .where(
+                  (c) =>
+                      c.url.toString() == link.serverUrl &&
+                      '${c.kind}:${c.username}' == link.userId,
+                )
+                .firstOrNull;
+    }
+    if (connection == null) {
+      throw const RemoteException(
+        'This book streams from a server that is no longer connected. '
+        'Reconnect it, or remove the book.',
+      );
+    }
+    final client = createClient(connection);
+    try {
+      return [for (final l in locators) await client.streamUrl(l.path)];
+    } finally {
+      client.close();
+    }
+  }
+
   Future<String> download(
     String connectionId,
     String path,
@@ -495,7 +635,12 @@ class RemoteLibraryService extends ChangeNotifier {
                     t.itemId.equals(job.path),
               ))
               .getSingleOrNull();
-      if (existing != null) {
+      final existingBook = existing == null
+          ? null
+          : await db.getBook(existing.bookId);
+      final streamed =
+          existingBook != null && LibraryService.isStreamed(existingBook);
+      if (existing != null && !streamed) {
         await _complete(job);
         return existing.bookId;
       }
@@ -544,6 +689,28 @@ class RemoteLibraryService extends ChangeNotifier {
       _checkPaused();
       job.phase = 'importing';
       _changed();
+      if (streamed) {
+        // Same book, now offline: map each streamed track to its file by
+        // server path (the connection may have been re-added since).
+        final fileByPath = {
+          for (var i = 0; i < entries.length; i++) entries[i].path: files[i],
+        };
+        final tracks = await db.tracksFor(existing!.bookId);
+        final downloaded = <String, String>{
+          for (final t in tracks)
+            t.filePath: ?fileByPath[StreamLocator.tryParse(t.filePath)?.path],
+        };
+        if (tracks.length != entries.length ||
+            downloaded.length != tracks.length) {
+          throw const RemoteException(
+            'The book changed on the server since it was added. Remove it '
+            'and add it again.',
+          );
+        }
+        await library.replaceStreamWithFiles(existing.bookId, downloaded);
+        await _complete(job);
+        return existing.bookId;
+      }
       final serverBook = job.file ? null : await client.serverBook(job.path);
       importedId = serverBook?.music == true
           ? await library.importMusic(

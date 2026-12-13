@@ -19,6 +19,7 @@ import '../utils/folder_import.dart';
 import 'audio/chapter_parser.dart';
 import 'audio/cover_extractor.dart';
 import 'db/app_database.dart';
+import 'server/stream_locator.dart';
 
 typedef DurationProbe = Future<Duration?> Function(String path);
 
@@ -494,6 +495,12 @@ class LibraryService {
       return tracks;
     }
     var paths = AppDatabase.decodePaths(book.filePathsJson);
+    // Streamed tracks have no local file to probe; the server supplied their
+    // durations and the player fills in any it lacks.
+    if (paths.any(StreamLocator.isLocator)) {
+      if (tracks.isEmpty) throw StateError('Streamed book has no tracks');
+      return tracks;
+    }
     for (final path in paths) {
       if (!await File(path).exists()) {
         throw FileSystemException(
@@ -526,34 +533,7 @@ class LibraryService {
         cover = dest;
       }
       paths = paths.map((path) => replacements[path]!).toList();
-      await db.transaction(() async {
-        await (db.update(db.books)..where((t) => t.id.equals(book.id))).write(
-          BooksCompanion(
-            filePathsJson: Value(AppDatabase.encodePaths(paths)),
-            coverPath: Value(cover),
-            lastPositionFilePath: Value(
-              replacements[book.lastPositionFilePath] ??
-                  book.lastPositionFilePath,
-            ),
-          ),
-        );
-        for (final entry in replacements.entries) {
-          await (db.update(db.bookmarks)..where(
-                (t) => t.bookId.equals(book.id) & t.filePath.equals(entry.key),
-              ))
-              .write(BookmarksCompanion(filePath: Value(entry.value)));
-          await (db.update(db.chapters)..where(
-                (t) => t.bookId.equals(book.id) & t.filePath.equals(entry.key),
-              ))
-              .write(ChaptersCompanion(filePath: Value(entry.value)));
-          await (db.update(db.playedPassages)..where(
-                (t) => t.bookId.equals(book.id) & t.filePath.equals(entry.key),
-              ))
-              .write(PlayedPassagesCompanion(filePath: Value(entry.value)));
-          await db.remapCoverageFile(book.id, entry.key, entry.value);
-          await db.remapJournalFile(book.id, entry.key, entry.value);
-        }
-      });
+      await rebaseTrackPaths(book.id, replacements, coverPath: cover);
     }
     final durations = await _probeDurations(paths);
     await db.transaction(() async {
@@ -562,6 +542,175 @@ class LibraryService {
     });
     tracks = await db.tracksFor(book.id);
     return tracks;
+  }
+
+  /// True when the book's tracks are streamed from a server, not files.
+  static bool isStreamed(Book book) =>
+      AppDatabase.decodePaths(book.filePathsJson).any(StreamLocator.isLocator);
+
+  /// Points every record that names a track by path at a new path, in one
+  /// transaction: the book's file list and resume point, its tracks,
+  /// bookmarks, chapters, played passages, coverage and journal. Used when
+  /// legacy files are adopted and when a streamed book is downloaded, so its
+  /// place, bookmarks and recorded listening carry over unchanged.
+  Future<void> rebaseTrackPaths(
+    String bookId,
+    Map<String, String> replacements, {
+    String? coverPath,
+  }) async {
+    final book = await db.getBook(bookId);
+    if (book == null) throw StateError('Book not found');
+    final paths = [
+      for (final path in AppDatabase.decodePaths(book.filePathsJson))
+        replacements[path] ?? path,
+    ];
+    await db.transaction(() async {
+      await (db.update(db.books)..where((t) => t.id.equals(bookId))).write(
+        BooksCompanion(
+          filePathsJson: Value(AppDatabase.encodePaths(paths)),
+          coverPath: coverPath == null
+              ? const Value.absent()
+              : Value(coverPath),
+          lastPositionFilePath: Value(
+            replacements[book.lastPositionFilePath] ??
+                book.lastPositionFilePath,
+          ),
+        ),
+      );
+      for (final entry in replacements.entries) {
+        await (db.update(db.bookTracks)..where(
+              (t) => t.bookId.equals(bookId) & t.filePath.equals(entry.key),
+            ))
+            .write(BookTracksCompanion(filePath: Value(entry.value)));
+        await (db.update(db.bookmarks)..where(
+              (t) => t.bookId.equals(bookId) & t.filePath.equals(entry.key),
+            ))
+            .write(BookmarksCompanion(filePath: Value(entry.value)));
+        await (db.update(db.chapters)..where(
+              (t) => t.bookId.equals(bookId) & t.filePath.equals(entry.key),
+            ))
+            .write(ChaptersCompanion(filePath: Value(entry.value)));
+        await (db.update(db.playedPassages)..where(
+              (t) => t.bookId.equals(bookId) & t.filePath.equals(entry.key),
+            ))
+            .write(PlayedPassagesCompanion(filePath: Value(entry.value)));
+        await db.remapCoverageFile(bookId, entry.key, entry.value);
+        await db.remapJournalFile(bookId, entry.key, entry.value);
+      }
+    });
+  }
+
+  /// Makes a streamed book offline: copies each downloaded file (keyed by
+  /// the locator it replaces) into the book's storage and rebases every
+  /// record onto it. The book keeps its id, place, bookmarks and coverage.
+  Future<void> replaceStreamWithFiles(
+    String bookId,
+    Map<String, String> downloaded,
+  ) async {
+    final book = await db.getBook(bookId);
+    if (book == null) throw StateError('Book not found');
+    final paths = AppDatabase.decodePaths(book.filePathsJson);
+    if (!paths.every(downloaded.containsKey)) {
+      throw StateError('Not every streamed track was downloaded');
+    }
+    final dir = await _bookDirectory(bookId);
+    await dir.create(recursive: true);
+    final replacements = <String, String>{};
+    try {
+      for (var i = 0; i < paths.length; i++) {
+        final source = downloaded[paths[i]]!;
+        final dest = p.join(
+          dir.path,
+          '${i.toString().padLeft(5, '0')}_${p.basename(source).replaceFirst(RegExp(r'^\d{5}_'), '')}',
+        );
+        await File(source).copy(dest);
+        replacements[paths[i]] = dest;
+      }
+      await rebaseTrackPaths(bookId, replacements);
+    } catch (_) {
+      for (final file in replacements.values) {
+        await File(file).delete().catchError((_) => File(file));
+      }
+      rethrow;
+    }
+  }
+
+  /// Adds a book whose tracks stream from a saved server connection. Each
+  /// track is identified by its [StreamLocator]; nothing is downloaded.
+  Future<String> addStreamedBook({
+    required String connectionId,
+    required List<StreamTrack> tracks,
+    required String title,
+    String author = '',
+    bool music = false,
+    List<({Duration start, Duration end, String title})> chapters = const [],
+  }) async {
+    if (tracks.isEmpty) throw StateError('Nothing to stream');
+    final id = const Uuid().v4();
+    final locators = [
+      for (final t in tracks) StreamLocator(connectionId, t.path).toString(),
+    ];
+    final durations = [for (final t in tracks) t.duration];
+    final total = _total(durations);
+    final starts = <int>[];
+    var cursor = 0;
+    for (final d in durations) {
+      starts.add(cursor);
+      cursor += d?.inMilliseconds ?? 0;
+    }
+    final known = durations.every((d) => d != null);
+    final chapterRows = music
+        ? <ChaptersCompanion>[]
+        : chapters.isNotEmpty && known
+        ? [
+            for (final c in chapters)
+              () {
+                final ms = c.start.inMilliseconds;
+                var index = 0;
+                for (var i = 0; i < starts.length; i++) {
+                  if (starts[i] <= ms) index = i;
+                }
+                return ChaptersCompanion.insert(
+                  id: const Uuid().v4(),
+                  bookId: id,
+                  title: c.title,
+                  startMs: ms,
+                  endMs: c.end.inMilliseconds,
+                  filePath: Value(locators[index]),
+                  trackIndex: Value(index),
+                );
+              }(),
+          ]
+        : _chaptersFromTracks(
+            id,
+            locators,
+            durations,
+            names: [for (final t in tracks) t.name],
+          );
+    await db.transaction(() async {
+      await db.upsertBook(
+        BooksCompanion.insert(
+          id: id,
+          title: title.trim().isEmpty ? 'Untitled' : title.trim(),
+          author: Value(author.trim().isEmpty ? 'Unknown' : author.trim()),
+          mediaType: Value(music ? 'music' : 'audiobook'),
+          albumArtist: Value(music ? author : ''),
+          filePathsJson: AppDatabase.encodePaths(locators),
+          totalDurationMs: Value(total?.inMilliseconds ?? 0),
+          addedAtMs: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
+      await _saveTracks(
+        id,
+        locators,
+        durations,
+        trackTitles: music
+            ? [for (final t in tracks) titleFromPath(t.name)]
+            : null,
+      );
+      await db.replaceChapters(id, chapterRows);
+    });
+    return id;
   }
 
   Future<void> _saveTracks(
@@ -692,8 +841,9 @@ class LibraryService {
   List<ChaptersCompanion> _chaptersFromTracks(
     String id,
     List<String> paths,
-    List<Duration?> durations,
-  ) {
+    List<Duration?> durations, {
+    List<String>? names,
+  }) {
     var cursor = 0;
     final chapters = <ChaptersCompanion>[];
     for (var i = 0; i < paths.length; i++) {
@@ -706,7 +856,8 @@ class LibraryService {
           title: paths.length == 1
               ? 'Chapter 1'
               : titleFromPath(
-                  p.basename(paths[i]).replaceFirst(RegExp(r'^\d{5}_'), ''),
+                  names?[i] ??
+                      p.basename(paths[i]).replaceFirst(RegExp(r'^\d{5}_'), ''),
                 ),
           startMs: cursor,
           endMs: end,

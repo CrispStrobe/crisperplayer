@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 import 'server_book.dart';
+import 'stream_locator.dart';
 
 /// A Subsonic / OpenSubsonic music server (Navidrome, Gonic, Airsonic…),
 /// browsed as `/` artists, `/<artist>` albums, `/<artist>/<album>` songs in
@@ -248,6 +249,33 @@ class SubsonicClient implements AppServerClient {
   @override
   Future<List<shared.RemoteEntry>> tracks(String path) async =>
       (await browse(path)).where((e) => e.type == 'file').toList();
+
+  @override
+  Future<List<StreamTrack>> streamTracks(String path) async {
+    final parts = _segments(path);
+    if (parts.length < 2) throw const FormatException('Not an album path.');
+    final album = await _album(parts[1]);
+    return [
+      for (final s in _songs(album))
+        if (_id.hasMatch(_text(s['id'])))
+          (
+            path: '/${parts[0]}/${parts[1]}/${_text(s['id'])}',
+            name: _fileName(s),
+            duration: s['duration'] is num
+                ? Duration(seconds: (s['duration'] as num).round())
+                : null,
+          ),
+    ];
+  }
+
+  /// The original file (`format=raw`, no transcoding, so seeking works on
+  /// the real bytes). The URL carries a salted token valid for any request.
+  @override
+  Future<Uri> streamUrl(String trackPath) async {
+    final parts = _segments(trackPath);
+    if (parts.length != 3) throw const FormatException('Not a song path.');
+    return _url('stream', {'id': parts[2], 'format': 'raw'});
+  }
 
   /// Album title and artist for `/<artist>/<album>`.
   @override

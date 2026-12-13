@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:crisp_storage/crisp_storage.dart' show RemoteEntry;
 
+import 'stream_locator.dart';
+
 /// What a media server knows about one book or album, applied after its
 /// tracks are downloaded. Chapters are in book time, in server order.
 class ServerBook {
@@ -33,4 +35,11 @@ abstract interface class AppServerClient {
     int limit,
   });
   void close();
+
+  /// The playable tracks of a book/album in order, with server durations.
+  Future<List<StreamTrack>> streamTracks(String path);
+
+  /// A short-lived, authorized URL for one track from [streamTracks]. It may
+  /// carry a token, so it is handed to the player and never stored or shown.
+  Future<Uri> streamUrl(String trackPath);
 }

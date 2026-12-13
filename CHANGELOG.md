@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Stream from Audiobookshelf and Navidrome/Subsonic** without
+  downloading first (Android, iOS, macOS with the standard speed processor).
+  Download later for offline listening: the book keeps its place, bookmarks
+  and listening record. CLI: `stream`, `download-streamed`; `status` shows
+  `streaming` and `canStream`.
 - **`crisperplayer direct`**: browse, inspect and download from any
   supported server straight from the command line in pure Dart, without the
   app running or a saved connection (secrets via stdin).

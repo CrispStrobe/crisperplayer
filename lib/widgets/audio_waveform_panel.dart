@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import '../services/audio/waveform_service.dart';
+import '../services/server/stream_locator.dart';
 import 'waveform_view.dart';
 
 class AudioWaveformPanel extends StatefulWidget {
@@ -57,7 +58,7 @@ class _AudioWaveformPanelState extends State<AudioWaveformPanel> {
 
   Future<void> reloadCache() async {
     final path = widget.path, token = generation;
-    if (path == null) return;
+    if (path == null || StreamLocator.isLocator(path)) return;
     try {
       final cached = await service.cached(path);
       if (mounted && generation == token && cached != null) {
@@ -74,7 +75,7 @@ class _AudioWaveformPanelState extends State<AudioWaveformPanel> {
     error = null;
     working = false;
     progress = 0;
-    if (path == null) return;
+    if (path == null || StreamLocator.isLocator(path)) return;
     try {
       final cached = await service.cached(path);
       if (mounted && generation == token) setState(() => waveform = cached);
@@ -85,7 +86,7 @@ class _AudioWaveformPanelState extends State<AudioWaveformPanel> {
 
   Future<void> generate() async {
     final path = widget.path;
-    if (path == null || working) return;
+    if (path == null || working || StreamLocator.isLocator(path)) return;
     final token = generation;
     setState(() {
       working = true;
@@ -142,7 +143,13 @@ class _AudioWaveformPanelState extends State<AudioWaveformPanel> {
         ],
       ),
       if (widget.visible) ...[
-        if (waveform != null)
+        if (widget.path != null && StreamLocator.isLocator(widget.path!))
+          const Text(
+            'A waveform is measured from the downloaded file. Download this '
+            'book to see it.',
+            key: Key('waveform-streamed'),
+          )
+        else if (waveform != null)
           ExcludeSemantics(
             child: WaveformView(
               peaks: waveform!.peaks,

@@ -230,7 +230,7 @@ before app-store or binary distribution. Existing license notices are preserved.
 - Plex music-library albums and WebDAV/SFTP/SMB NAS folders download as offline books; files stream to disk and credentials stay in platform secure storage. Mounted shares can be imported as folders on desktop.
 - JSON metadata export/import. Exports do not contain audio files; restoring on another device still requires accessible audio files.
 
-Audiobookshelf ([details](docs/AUDIOBOOKSHELF.md)), Navidrome and other Subsonic servers ([details](docs/SUBSONIC.md)), Plex, Filen, Internxt, Nextcloud, WebDAV, SFTP and SMB support browsing and offline downloads. Optional [progress sync](docs/CLOUD_SYNC.md) supports Plex and encrypted files in your own cloud folder. The Pages browser player supports local files and temporary direct HTTPS playback.
+Audiobookshelf ([details](docs/AUDIOBOOKSHELF.md)), Navidrome and other Subsonic servers ([details](docs/SUBSONIC.md); both can also [stream](docs/STREAMING.md)), Plex, Filen, Internxt, Nextcloud, WebDAV, SFTP and SMB support browsing and offline downloads. Optional [progress sync](docs/CLOUD_SYNC.md) supports Plex and encrypted files in your own cloud folder. The Pages browser player supports local files and temporary direct HTTPS playback.
 
 ## Playback controls
 

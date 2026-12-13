@@ -70,6 +70,13 @@ Select one track per PR after the dependencies are available. These use the user
 > public-domain directory data, searched locally by default, rebuilt with
 > `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)
 
+> **CP-01b / CP-02c checkpoint.** Audiobookshelf and Subsonic books and
+> albums stream through just_audio (Android Media3, Apple AVQueuePlayer)
+> with stable secret-free track locators, play-time authorized URLs, one
+> automatic reconnect and redacted errors; downloading keeps the same book,
+> place, bookmarks and coverage; file-only backends refuse clearly. On-device
+> qualification and Plex/WebDAV streaming remain. [Streaming](docs/STREAMING.md)
+
 > **CP-08 (offline part).** Subsonic/OpenSubsonic servers browse and
 > download albums as offline music with token or API-key sign-in and the
 > download role respected; live-tested against Navidrome 0.65.0. Streaming

@@ -150,6 +150,8 @@ class DesktopControlService {
           'reconnecting': playback.isReconnecting,
         },
       'status': state.status.name,
+      'streaming': playback.isStreaming,
+      'canStream': playback.canStream,
       'positionMs': playback.bookPosition.inMilliseconds,
       'durationMs': playback.bookDuration?.inMilliseconds,
       'trackIndex': state.currentIndex,
@@ -490,6 +492,17 @@ class DesktopControlService {
               ))
                 e.toJson(),
             ];
+          case 'server-stream':
+            final id = await service.stream(
+              _string(args, 'connectionId'),
+              _string(args, 'path'),
+              args['title'] as String? ?? '',
+            );
+            return {'bookId': id};
+          case 'book-download':
+            return (await service.downloadStreamed(
+              _string(args, 'bookId'),
+            )).toJson();
           case 'server-download':
             final path = args['path'];
             if (path is! String) {

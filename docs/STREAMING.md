@@ -1,0 +1,70 @@
+# Streaming from your server (CP-01b, CP-02c)
+
+A book or album on an **Audiobookshelf** or **Subsonic/Navidrome** server can
+be added with **Stream** (server browser, or `crisperplayer stream ID PATH`)
+and played without downloading it first. **Download** (book details, or
+`crisperplayer download-streamed BOOK`) later makes the same item offline.
+
+## Identity and locators
+
+| What | Where | Lifetime |
+| --- | --- | --- |
+| Source identity | `remote_links` (server URL, account, item path) | Stable; shared by streaming and downloading, so an item is added once |
+| Track identity | `crisper-remote://<connection>/<server path>` in the track list | Stable, secret-free, stored and backed up |
+| Managed file | App storage path in the same place, after download | Until the book is deleted |
+| Playback locator | Authorized HTTPS URL resolved at play time | Short-lived; handed to the player only, never stored, shown or logged |
+
+Downloading a streamed book rewrites every record that names a track
+(resume point, tracks, bookmarks, chapters, played passages, coverage,
+journal) from its locator to its file in one transaction, so the place,
+bookmarks and recorded listening carry over. The same routine adopts legacy
+files. No schema change was needed: existing libraries and older backups
+load unchanged, and a restored streamed book plays again once its server is
+connected (also if the connection was removed and added again).
+
+## What streams where
+
+| Target | Player | Streaming |
+| --- | --- | --- |
+| Android | just_audio / Media3 | Yes |
+| iOS, macOS, standard speed processor | just_audio / AVQueuePlayer | Yes |
+| iOS, macOS, portable speed processor | Portable engine (files only) | No: download, or choose a standard processor |
+| Windows, Linux | Native pipeline (files only) | No: download (CP-02d) |
+
+`crisperplayer status` reports `streaming` and `canStream`. The chosen speed
+processor is never switched silently; a backend that cannot stream says so.
+Waveforms are measured from files and appear after download.
+
+## Servers
+
+- **Audiobookshelf:** `GET /api/items/:id/file/:ino?token=…`, the original
+  file with HTTP range support. Password sessions get a freshly renewed
+  access token per resolution (one hour by default); API keys are used as is.
+  Listen-only accounts may stream but not download.
+- **Subsonic:** `stream?id=…&format=raw` (no transcoding, so seeking uses
+  the real bytes), with a salted token.
+
+Both were checked live (Audiobookshelf v2.39.0, Navidrome 0.65.0): durations
+for every track, and `206 Partial Content` for range requests.
+
+## Failures
+
+A lost connection or an expired token during playback triggers one
+reconnect with fresh URLs at the same position (at most once per 30
+seconds); a second failure is reported. Error text is redacted of tokens,
+salts and keys before it reaches the screen, CLI status or logs. A book whose
+tracks changed on the server is refused with a clear message rather than
+mapped wrongly.
+
+## Tests and open items
+
+`test/streaming_playback_test.dart` (resolution, resume point, file-only
+refusal, reconnect, redaction) and the streaming cases in
+`test/audiobookshelf_test.dart` (add once, chapters, no stored secret, range
+fetch, download keeps place/bookmarks/coverage, listen-only, reconnecting a
+removed server). `test/server_live_test.dart` repeats the server side
+against real servers.
+
+Still open: on-device qualification of the native players (start before the
+whole file transfers, seek into a later chapter, buffering, interruption) on
+Android Media3 and Apple AVQueuePlayer, and Plex/WebDAV streaming.

@@ -10,7 +10,10 @@ import 'package:crypto/crypto.dart';
 
 import '../../utils/folder_import.dart';
 import 'audiobookshelf_client.dart';
+import 'stream_locator.dart';
 import 'subsonic_client.dart';
+
+export 'stream_locator.dart';
 import 'internxt_session_client.dart';
 
 export 'package:crisp_storage/crisp_storage.dart'
@@ -330,6 +333,17 @@ class RemoteClient {
   /// Title, author and chapters from an Audiobookshelf or Subsonic server;
   /// null for every other kind of connection.
   Future<ServerBook?> serverBook(String path) async => _abs?.book(path);
+
+  /// Whether tracks of this connection can be streamed instead of downloaded.
+  bool get canStream => _abs != null;
+
+  Future<List<StreamTrack>> streamTracks(String path) =>
+      _abs?.streamTracks(path) ??
+      Future.error(const FormatException('This server kind cannot stream.'));
+
+  Future<Uri> streamUrl(String trackPath) =>
+      _abs?.streamUrl(trackPath) ??
+      Future.error(const FormatException('This server kind cannot stream.'));
 
   Future<List<shared.RemoteEntry>> browse(String path) async {
     if (_abs != null) return _abs!.browse(path);

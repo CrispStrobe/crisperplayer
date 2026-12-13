@@ -157,6 +157,21 @@ class PlaybackService with WidgetsBindingObserver {
   bool _sleepEndOfChapter = false;
   bool _waitingForChapterEnd = false;
   int? _sleepChapterEndMs;
+
+  // A–B replay (CP-12), in book time. A is set first; once B is set, playback
+  // that runs past B jumps back to A until the loop is cleared.
+  int? _loopStartMs;
+  int? _loopEndMs;
+  int? _loopLastMs;
+  bool _looping = false;
+
+  /// The marked A point, if any.
+  Duration? get loopStart =>
+      _loopStartMs == null ? null : Duration(milliseconds: _loopStartMs!);
+
+  /// The marked B point; non-null only while the loop is active.
+  Duration? get loopEnd =>
+      _loopEndMs == null ? null : Duration(milliseconds: _loopEndMs!);
   Duration get sleepRemaining {
     final remaining = _sleepDeadline?.difference(now()) ?? Duration.zero;
     return remaining < Duration.zero ? Duration.zero : remaining;
@@ -228,6 +243,7 @@ class PlaybackService with WidgetsBindingObserver {
         _publishPosition();
         _checkReturnTrailEnd();
         _checkChapterEnd();
+        _checkLoop();
       }),
     );
     _subscriptions.add(
@@ -573,6 +589,7 @@ class PlaybackService with WidgetsBindingObserver {
     }
     StationPlaylist.parseStreamUrl(station.streamUrl);
     if (isReturnTrailActive) await _finishReturnTrail();
+    _clearLoop();
     if (_currentBookId != null) {
       _capturePlayedPosition();
       _recordJournalEvent('close', reason: 'book_changed');
@@ -805,6 +822,7 @@ class PlaybackService with WidgetsBindingObserver {
     final book = (await db.getBook(id))!;
     if (tracks.isEmpty) throw StateError('Book has no files');
     if (isReturnTrailActive) await _finishReturnTrail();
+    if (id != _currentBookId) _clearLoop();
     _capturePlayedPosition();
     _recordJournalEvent('close', reason: 'book_changed');
     await _backend!.pause();
@@ -1617,6 +1635,84 @@ class PlaybackService with WidgetsBindingObserver {
       cancelSleepTimer();
       _background(pause());
     }
+  }
+
+  /// Marks A at the current place. Marking A again moves it and clears B.
+  Future<Duration> setLoopStart() async {
+    await _commands;
+    _requireLoopableBook();
+    _loopStartMs = bookPosition.inMilliseconds;
+    _loopEndMs = null;
+    _loopLastMs = null;
+    _emit(state);
+    return loopStart!;
+  }
+
+  /// Marks B at the current place and starts replaying A–B.
+  Future<Duration> setLoopEnd() async {
+    await _commands;
+    _requireLoopableBook();
+    final start = _loopStartMs;
+    if (start == null) throw StateError('Mark A before B');
+    final end = bookPosition.inMilliseconds;
+    if (end - start < 1000) {
+      throw StateError('B must be at least one second after A');
+    }
+    _loopEndMs = end;
+    _loopLastMs = end;
+    _emit(state);
+    await _command(
+      () =>
+          _seekBook(Duration(milliseconds: start), journalReason: 'ab_replay'),
+    );
+    return loopEnd!;
+  }
+
+  void clearLoop() {
+    _clearLoop();
+    _emit(state);
+  }
+
+  void _clearLoop() {
+    _loopStartMs = null;
+    _loopEndMs = null;
+    _loopLastMs = null;
+  }
+
+  void _requireLoopableBook() {
+    if (_currentBookId == null || _tracks.isEmpty || _station != null) {
+      throw StateError('No book loaded');
+    }
+    if (isReturnTrailActive) {
+      throw StateError('Finish the Return Trail before marking a loop');
+    }
+    if (bookDuration == null && _tracks.length > 1) {
+      throw StateError('A–B replay needs known track durations');
+    }
+  }
+
+  /// Jumps back to A when ordinary playback runs across B. A seek that lands
+  /// past B is the listener's choice and does not trigger a jump.
+  void _checkLoop() {
+    final start = _loopStartMs, end = _loopEndMs;
+    if (start == null || end == null || _looping || _loading) return;
+    if (isReturnTrailActive) return;
+    final now = bookPosition.inMilliseconds;
+    final last = _loopLastMs;
+    _loopLastMs = now;
+    if (last == null || _seeking) return;
+    final crossed = last < end && now >= end && now - last < 3000;
+    if (!crossed || _backend?.playing != true) return;
+    _looping = true;
+    _loopLastMs = start;
+    _background(
+      _command(
+        () => _seekBook(
+          Duration(milliseconds: start),
+          journalReason: 'ab_replay',
+        ),
+      ).whenComplete(() => _looping = false),
+    );
   }
 
   void cancelSleepTimer() {

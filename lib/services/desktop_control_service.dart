@@ -24,6 +24,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'listening_stats.dart';
+import 'notes_export.dart';
 import 'listening_journal_service.dart';
 
 import 'package:path/path.dart' as p;
@@ -168,6 +169,8 @@ class DesktopControlService {
       'error': state.error,
       'sleepRemainingMs': playback.sleepRemaining.inMilliseconds,
       'sleepEndOfChapter': playback.sleepEndOfChapter,
+      'loopStartMs': playback.loopStart?.inMilliseconds,
+      'loopEndMs': playback.loopEnd?.inMilliseconds,
       'waitingForChapterEnd': playback.isWaitingForChapterEnd,
       'audioEffectsSupported': playback.supportsAudioEffects,
       'audioEffectsError': playback.audioEffectsError,
@@ -1146,6 +1149,17 @@ class DesktopControlService {
             note: args['note'] as String?,
           ),
         };
+      case 'loop-a':
+        await playback.setLoopStart();
+      case 'loop-b':
+        await playback.setLoopEnd();
+      case 'loop-clear':
+        playback.clearLoop();
+      case 'notes':
+        final id = bookId ?? playback.currentBookId;
+        if (id is! String) throw StateError('No book loaded');
+        final notes = await bookNotesMarkdown(library.db, id);
+        return {'count': notes.count, 'markdown': notes.markdown};
       case 'bookmarks':
         final id = bookId ?? playback.currentBookId;
         if (id is! String) throw StateError('No book loaded');

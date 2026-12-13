@@ -70,6 +70,12 @@ Select one track per PR after the dependencies are available. These use the user
 > public-domain directory data, searched locally by default, rebuilt with
 > `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)
 
+> **CP-12 partial checkpoint.** A–B replay in book time, across files;
+> it jumps back only when playback itself crosses B, and clears when the
+> book changes. Personal notes export as Markdown by chapter with
+> timestamps, in the app and the CLI. Passage search and transcript recaps
+> remain, after CP-11. [Notes and replay](docs/NOTES_AND_REPLAY.md)
+
 > **CP-14 checkpoint.** The browser player reads DRM-free EPUB and text
 > aloud with on-device Web Speech voices, keeping the place per file
 > without storing the text. No-voice, vanished-voice, denied-storage and

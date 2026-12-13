@@ -129,6 +129,10 @@ ${DirectServerCommand.usage}
                          station catalogue; --online queries the live
                          Radio Browser directory (sends QUERY to it)
   bookmarks [BOOK_ID]    List bookmarks
+  notes [BOOK_ID]        Print your bookmarks and notes as Markdown,
+                         by chapter, with timestamps
+  loop-a / loop-b / loop-clear
+                         A–B replay: mark A, then B to repeat the passage
 
 The desktop app must be running with CLI enabled. Output is JSON.
 ''';
@@ -316,6 +320,9 @@ Future<void> main(List<String> arguments) async {
           'next' ||
           'previous' ||
           'next-chapter' ||
+          'loop-a' ||
+          'loop-b' ||
+          'loop-clear' ||
           'previous-chapter':
         if (args.isNotEmpty) {
           throw FormatException('$command takes no arguments');
@@ -342,6 +349,7 @@ Future<void> main(List<String> arguments) async {
           'coverage' ||
           'journal' ||
           'bookmarks' ||
+          'notes' ||
           'chapters' ||
           'history' ||
           'refresh-chapters' ||
@@ -749,7 +757,11 @@ Future<void> main(List<String> arguments) async {
       default:
         throw FormatException('Unknown command: $command. Use --help.');
     }
-    stdout.writeln(const JsonEncoder.withIndent('  ').convert(result));
+    if (command == 'notes' && result is Map && result['markdown'] is String) {
+      stdout.write(result['markdown']);
+    } else {
+      stdout.writeln(const JsonEncoder.withIndent('  ').convert(result));
+    }
   } catch (error) {
     stderr.writeln('crisperplayer: $error');
     exitCode = 1;

@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **A–B replay**: mark a passage and have it repeat.
+- **Notes as Markdown**: export a book's bookmarks and notes by chapter,
+  with timestamps.
 - **Browser player reads aloud**: open a DRM-free EPUB or text file and
   have it read by a voice on your device; your place is remembered.
 - **Read aloud**: import your own DRM-free EPUB or text files and have

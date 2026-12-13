@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../providers/providers.dart';
+import '../services/audio/playback_service.dart';
 import '../services/db/app_database.dart';
 import '../utils/format.dart';
 import '../widgets/chapter_tile.dart';
@@ -226,6 +227,36 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                           await showQueue(context);
                           return;
                         }
+                        if (v == 'loopA' || v == 'loopB' || v == 'loopClear') {
+                          final messenger = ScaffoldMessenger.of(context);
+                          try {
+                            if (v == 'loopA') {
+                              final a = await svc.setLoopStart();
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'A marked at ${formatDuration(a)}. '
+                                    'Mark B where the passage ends.',
+                                  ),
+                                ),
+                              );
+                            } else if (v == 'loopB') {
+                              await svc.setLoopEnd();
+                            } else {
+                              svc.clearLoop();
+                            }
+                          } catch (e) {
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  e is StateError ? e.message : '$e',
+                                ),
+                              ),
+                            );
+                          }
+                          if (mounted) setState(() {});
+                          return;
+                        }
                         if (v == 'refreshChapters') {
                           try {
                             final refreshed = await svc.refreshChapters(
@@ -291,6 +322,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                           child: Text('Up next'),
                         ),
                         if (!music) ...[
+                          if (svc.loopStart == null || svc.loopEnd != null)
+                            const PopupMenuItem(
+                              value: 'loopA',
+                              child: Text('A–B replay: mark A here'),
+                            )
+                          else
+                            const PopupMenuItem(
+                              value: 'loopB',
+                              child: Text('A–B replay: mark B here'),
+                            ),
+                          if (svc.loopStart != null)
+                            const PopupMenuItem(
+                              value: 'loopClear',
+                              child: Text('Stop A–B replay'),
+                            ),
                           const PopupMenuItem(
                             value: 'refreshChapters',
                             child: Text('Reload embedded chapters'),
@@ -321,6 +367,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (!music && svc.loopStart != null)
+                            _LoopChip(svc: svc),
                           // Chapter progress with markers + slider
                           if (chapters.isNotEmpty &&
                               wholeDuration != null &&
@@ -1110,5 +1158,33 @@ class _TrackList extends ConsumerWidget {
           ),
           error: (error, _) => Text('Could not read tracks: $error'),
         );
+  }
+}
+
+/// Shows a marked A, or the active A–B passage, with a way to stop it.
+class _LoopChip extends StatelessWidget {
+  final PlaybackService svc;
+
+  const _LoopChip({required this.svc});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = svc.loopStart!, b = svc.loopEnd;
+    final label = b == null
+        ? 'A at ${formatDuration(a)} · mark B in the menu'
+        : 'Replaying ${formatDuration(a)}–${formatDuration(b)}';
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Semantics(
+        liveRegion: true,
+        child: InputChip(
+          key: const Key('ab-loop-chip'),
+          avatar: const Icon(Icons.repeat_one, size: 18),
+          label: Text(label, overflow: TextOverflow.ellipsis),
+          deleteButtonTooltipMessage: 'Stop A–B replay',
+          onDeleted: svc.clearLoop,
+        ),
+      ),
+    );
   }
 }

@@ -65,9 +65,9 @@ Select one track per PR after the dependencies are available. These use the user
 > with Radio Browser directory search, AirPlay (long-form session and an iOS
 > route picker), car/watch station access and a separate live player for
 > Apple portable processors. Remaining: live fixtures and AirPlay exercised on
-> device, Windows/Linux playback after CP-02d, a seekable live window, CLI
-> commands and confirming the directory data license before featuring
-> stations. [Radio](docs/RADIO.md)
+> device, Windows/Linux playback after CP-02d, a seekable live window and an
+> optional bundled offline catalogue built from the
+> public-domain directory data. [Radio](docs/RADIO.md)
 
 ## Release and validation work
 

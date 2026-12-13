@@ -77,6 +77,28 @@ first. Voice and text search match station names as well as books. The Watch
 and home-screen widget snapshot shows the station name with its now-playing
 text. Skip and seek controls are not offered for live media.
 
+## Desktop CLI
+
+With the CLI enabled, the running desktop app answers:
+
+```sh
+crisperplayer radio                                 # saved stations, JSON
+crisperplayer radio-add https://example.org/listen.pls --name "My Station"
+crisperplayer radio-import stations.m3u
+crisperplayer radio-export favorites.m3u            # stdout without FILE
+crisperplayer radio-search jazz --field tag --https # queries radio-browser.info
+crisperplayer radio-play STATION_ID                 # macOS; Windows/Linux refuse
+crisperplayer radio-favorite STATION_ID off
+crisperplayer radio-rename STATION_ID New Name
+crisperplayer radio-stop
+crisperplayer radio-delete STATION_ID
+crisperplayer sleep 1800                            # duration timers only
+```
+
+`status` includes a `station` object (id, name, now-playing text,
+reconnecting) while radio plays. The same operations are available as
+`call radio-… JSON`.
+
 ## Platforms
 
 | Platform | Station list | Playback |
@@ -104,10 +126,16 @@ app:
 
 Only what the listener types is sent, together with the request's IP address.
 Nothing from the library is sent. Saved stations never contact the directory.
-The API states that it may be used in free and non-free software. It names no
-license for the station data, so the app attributes the data to
-radio-browser.info, does not bundle or feature any stations, and says plainly
-that stations are not checked or endorsed. CI uses a checked-in response
+The API may be used in free and non-free software, and its data may be
+mirrored. The project states "Data license: public domain, software license:
+GPL": the maintainer dedicates the collected station data (names, tags, stream
+and homepage links, languages, countries) to the public domain. The app talks
+to the REST API only and includes none of the GPL server code. A
+public-domain declaration is less explicit than CC0 in jurisdictions such as
+Germany, so the app still credits radio-browser.info, does not feature stations
+editorially, and says that stations are not checked or endorsed. Station
+logos and the broadcasts themselves carry their own rights and are not
+bundled. CI uses a checked-in response
 fixture and never calls the live service.
 
 ## Licensing
@@ -131,8 +159,8 @@ non-HTTP(S) locators and locators with embedded credentials.
   device target. The reconnect policy is covered by unit tests in
   `test/radio_playback_test.dart`.
 - A seekable live window (time-shift), enabled only when one really exists.
-- Desktop CLI commands.
 - Device evidence for AirPlay 2 routing, the radio card picker and the
   separate live player under each portable processor.
-- Recording the directory data's license with its maintainer before any
-  station is featured or bundled.
+- An optional bundled offline catalogue (a filtered snapshot of the
+  public-domain directory, refreshed from the API) for browsing without the
+  network.

@@ -1,0 +1,165 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crisperplayer/cli/control_client.dart';
+import 'package:crisperplayer/services/desktop_control_service.dart';
+import 'package:crisperplayer/services/radio/radio_directory.dart';
+import 'package:crisperplayer/services/radio/radio_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+
+import 'support/playback_harness.dart';
+
+class _Http extends http.BaseClient {
+  final requests = <Uri>[];
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    requests.add(request.url);
+    final directory = request.url.host.endsWith('radio-browser.info');
+    final body = directory
+        ? jsonEncode([
+            {
+              'stationuuid': '9617a958-0601-11e8-ae97-52543be04c81',
+              'name': 'Directory Jazz',
+              'url_resolved': 'https://jazz.example/live',
+              'tags': 'jazz',
+              'countrycode': 'us',
+              'codec': 'AAC',
+              'bitrate': 96,
+            },
+          ])
+        : '[playlist]\nFile1=https://pls.example/stream\nTitle1=PLS Station\n';
+    return http.StreamedResponse(
+      Stream.value(utf8.encode(body)),
+      200,
+      headers: {
+        'content-type': directory ? 'application/json' : 'audio/x-scpls',
+      },
+    );
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  // Exercise real loopback HTTP rather than Flutter's network stub.
+  HttpOverrides.global = null;
+  late PlaybackHarness h;
+  late DesktopControlService server;
+  late ControlClient client;
+  late _Http web;
+
+  setUp(() async {
+    h = PlaybackHarness();
+    await h.init();
+    web = _Http();
+    final descriptor = File('${h.root.path}/cli.json');
+    server = DesktopControlService(
+      library: h.library,
+      playback: h.playback,
+      descriptor: descriptor,
+      radio: RadioService(h.db, client: web),
+      directory: RadioDirectory(
+        client: web,
+        discoverServers: () async => ['x.api.radio-browser.info'],
+      ),
+    );
+    await server.start();
+    client = ControlClient(descriptor);
+  });
+  tearDown(() async {
+    await server.dispose();
+    await h.dispose();
+  });
+
+  test('stations are managed and played through the CLI', () async {
+    final imported =
+        await client.command('radio-import', {
+              'text':
+                  '#EXTM3U\n#EXTINF:-1,Zeta\nhttps://zeta.example/live\n'
+                  '#EXTINF:-1,Alpha\nhttp://alpha.example:8000/;\n',
+            })
+            as List;
+    expect(imported.map((s) => (s as Map)['name']), ['Zeta', 'Alpha']);
+
+    final added =
+        await client.command('radio-add', {
+              'link': 'https://radio.example/listen.pls',
+              'favorite': false,
+            })
+            as Map;
+    expect(added['name'], 'PLS Station');
+    expect(added['streamUrl'], 'https://pls.example/stream');
+    expect(added['favorite'], isFalse);
+
+    final zeta = (imported.first as Map)['id'] as String;
+    await client.command('radio-rename', {
+      'stationId': zeta,
+      'name': 'Zeta FM',
+    });
+    await client.command('radio-favorite', {
+      'stationId': added['id'],
+      'favorite': true,
+    });
+    final list = await client.command('radio-list', {}) as List;
+    expect(list.map((s) => (s as Map)['name']), [
+      'Alpha',
+      'PLS Station',
+      'Zeta FM',
+    ]);
+
+    final status =
+        await client.command('radio-play', {'stationId': zeta}) as Map;
+    expect(status['status'], 'playing');
+    expect((status['station'] as Map)['name'], 'Zeta FM');
+    expect(status['bookId'], isNull);
+    expect(h.backend.liveUrl, Uri.parse('https://zeta.example/live'));
+
+    h.backend.title('Live Song');
+    final now = await client.command('status', {}) as Map;
+    expect((now['station'] as Map)['nowPlaying'], 'Live Song');
+
+    // Duration sleep timers work for stations; boundary modes do not.
+    final sleeping = await client.command('sleep', {'seconds': 600}) as Map;
+    expect(sleeping['sleepRemainingMs'], greaterThan(0));
+    await expectLater(
+      client.command('sleep', {'seconds': 0, 'endOfChapter': true}),
+      throwsA(anything),
+    );
+    await client.command('sleep', {'cancel': true});
+
+    final m3u = await client.command('radio-export', {}) as Map;
+    expect(m3u['m3u'], startsWith('#EXTM3U\n'));
+    expect(m3u['m3u'], contains('https://pls.example/stream'));
+
+    await client.command('radio-delete', {'stationId': zeta});
+    expect(h.playback.isLive, isFalse, reason: 'deleting stops the station');
+    expect(await client.command('radio-list', {}), hasLength(2));
+    await expectLater(
+      client.command('radio-play', {'stationId': zeta}),
+      throwsA(anything),
+    );
+  });
+
+  test('directory search goes through the injected directory', () async {
+    final results =
+        await client.command('radio-search', {
+              'query': 'jazz',
+              'field': 'tag',
+              'httpsOnly': true,
+            })
+            as List;
+    expect(results.single, containsPair('name', 'Directory Jazz'));
+    expect(results.single, containsPair('format', 'AAC 96 kbps'));
+    final request = web.requests.single;
+    expect(request.queryParameters['tag'], 'jazz');
+    expect(request.queryParameters['is_https'], 'true');
+    await expectLater(
+      client.command('radio-search', {'query': 'x', 'field': 'genre'}),
+      throwsA(anything),
+    );
+    await expectLater(
+      client.command('radio-add', {'link': 'ftp://bad.example/x'}),
+      throwsA(anything),
+    );
+  });
+}

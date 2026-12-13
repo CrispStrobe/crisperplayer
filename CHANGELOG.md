@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Added desktop CLI **radio** commands (`radio`, `radio-add`, `radio-import`,
+  `radio-export`, `radio-search`, `radio-play`, `radio-stop`,
+  `radio-favorite`, `radio-rename`, `radio-delete`); `status` reports the
+  playing station and `sleep` accepts stations.
 - Added **station search** in the community Radio Browser directory (by name,
   genre, country or language, with an https-only filter). Results can be
   tried without saving or added to your stations. Server discovery, failover,

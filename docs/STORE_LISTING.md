@@ -48,7 +48,7 @@ FEATURES
 • Themes — light, dark, and system
 
 PRIVACY
-No network access. No tracking. No analytics. All data stays on your device. Export is local JSON — you control where it goes.
+No tracking. No analytics. No account. Your library, progress and history stay on your device. The app connects only to servers you choose: your own media servers and clouds, radio stations you play, and the public Radio Browser directory when you search it. Export is local JSON — you control where it goes.
 
 Perfect for commuters, runners, and anyone who listens to audiobooks offline.
 ```
@@ -199,7 +199,7 @@ No `NSPhotoLibraryUsageDescription`, `NSMicrophoneUsageDescription`, `NSCameraUs
 | Data used for tracking? | **No** |
 | Third-party SDKs collecting data? | **None** |
 
-Select **“No, we do not collect data from this app”** as the top-level answer. If the wizard requires detail, enumerate: audio files (user-provided, on-device), listening history/bookmarks (on-device Drift DB), no transmission.
+Select **“No, we do not collect data from this app”** as the top-level answer. This stays accurate with internet radio: stream requests go to the station the listener picks, and directory searches go straight to the public Radio Browser API at the listener's request, with no SDK, account or identifier. Neither the developer nor a partner receives the data. If the wizard requires detail, enumerate: audio files (user-provided, on-device), listening history/bookmarks (on-device Drift DB), no transmission.
 
 Provide privacy policy covering: (a) file import is on-device, (b) no analytics/ads, (c) export is local JSON, (d) deletion via app or uninstall.
 

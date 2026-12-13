@@ -76,6 +76,21 @@ Sync applies matching books that are closed. Open books show an explicit
 network requests and survive process restarts. Background scheduling is best
 effort: these timers do not keep a terminated/suspended app alive.
 
+### Bookmarks (CP-13)
+
+Manual bookmarks travel in the same encrypted snapshots as progress
+(automatic and Return Trail bookmarks stay on the device). Each has a
+stable id and its own vector clock, and is matched to the book by audio
+content, like progress. A deleted bookmark leaves a small deletion record so
+devices that were offline delete it too. Removing a whole book from one
+device deletes no bookmark elsewhere.
+
+Concurrent offline changes merge the same way on every device, without a
+prompt and without losing text: an edit beats a delete, and of two edits
+one title is chosen by a fixed rule while both notes are kept. Snapshots
+keep schema 1; bookmarks are an extra field that older versions ignore,
+and progress files written before bookmark sync still load.
+
 ## Desktop CLI
 
 Use `call … -` to read JSON from stdin, particularly for credentials/passphrases.

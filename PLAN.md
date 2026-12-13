@@ -70,6 +70,12 @@ Select one track per PR after the dependencies are available. These use the user
 > public-domain directory data, searched locally by default, rebuilt with
 > `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)
 
+> **CP-13 checkpoint.** Manual bookmarks sync through encrypted folder sync
+> with stable ids, vector clocks and deletion records. Offline edit/delete and
+> edit/edit conflicts converge on both devices without losing a note, and
+> older progress files and clients stay compatible. Queue sync and journal or
+> coverage roaming remain separate items. [Cloud sync](docs/CLOUD_SYNC.md)
+
 > **CP-16 checkpoint.** Settings → Shortcuts to other services keeps
 > provider share links (HTTPS only; links with credentials or sign-in tokens
 > are refused) labeled with their destination and opened by the OS. They

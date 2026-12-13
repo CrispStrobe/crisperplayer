@@ -12,6 +12,7 @@ import '../db/app_database.dart';
 import '../library_service.dart';
 import '../server/credential_store.dart';
 import '../server/remote_library_service.dart';
+import 'bookmark_record.dart';
 import 'progress_record.dart';
 
 Future<List<int>> _deriveProgressKey(Map<String, Object> values) async {
@@ -36,6 +37,11 @@ class FolderProgressService extends ChangeNotifier {
   final ServerCredentialStore credentials;
   final bool Function(String) isBookOpen;
   final Map<String, ProgressRecord> _records = {};
+
+  /// Manual bookmarks by id, with tombstones; [_present] are the ids that
+  /// existed in this library at the last sync, so a missing one was deleted.
+  final Map<String, BookmarkRecord> _bookmarks = {};
+  final Set<String> _present = {};
   final Map<String, dynamic> _fingerprints = {};
   final Map<String, String> _bookKeys = {};
   final Map<String, List<ProgressRecord>> conflicts = {};
@@ -98,6 +104,13 @@ class FolderProgressService extends ChangeNotifier {
           (e.value as Map).cast<String, dynamic>(),
         );
       }
+      // Absent in journals written before bookmark sync.
+      for (final e in ((data['bookmarks'] as Map?) ?? const {}).entries) {
+        _bookmarks[e.key as String] = BookmarkRecord.fromJson(
+          (e.value as Map).cast<String, dynamic>(),
+        );
+      }
+      _present.addAll(((data['present'] as List?) ?? const []).cast<String>());
     }
   }
 
@@ -113,6 +126,10 @@ class FolderProgressService extends ChangeNotifier {
         'published': _published,
         'fingerprints': _fingerprints,
         'records': {for (final e in _records.entries) e.key: e.value.toJson()},
+        'bookmarks': {
+          for (final e in _bookmarks.entries) e.key: e.value.toJson(),
+        },
+        'present': _present.toList(),
       }),
       flush: true,
     );
@@ -326,6 +343,7 @@ class FolderProgressService extends ChangeNotifier {
           _records[key] = old.change(_device, index, position, durations);
         }
       }
+      await _scanBookmarks(locals);
       // Dirty progress and vector clocks survive even if every network call fails.
       await _save();
       final entries = await client.browse(folder);
@@ -362,6 +380,7 @@ class FolderProgressService extends ChangeNotifier {
         if (rows.length > 10000) {
           throw const FormatException('Too many progress records');
         }
+        await _receiveBookmarks(incoming['bookmarks'], locals);
         for (final entry in rows.entries) {
           final key = entry.key as String;
           if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(key)) {
@@ -457,9 +476,20 @@ class FolderProgressService extends ChangeNotifier {
         _records[key] = resolved;
         conflicts.remove(resolveBookId);
       }
+      // Records for books imported since they arrived.
+      for (final e in _bookmarks.entries) {
+        if (!_present.contains(e.key)) {
+          await _applyBookmark(e.key, e.value, locals);
+        }
+      }
       final rows = {for (final e in _records.entries) e.key: e.value.toJson()};
-      final digest = sha256.convert(utf8.encode(jsonEncode(rows))).toString();
-      if (digest != _published && rows.isNotEmpty) {
+      final marks = {
+        for (final e in _bookmarks.entries) e.key: e.value.toJson(),
+      };
+      final digest = sha256
+          .convert(utf8.encode(jsonEncode([rows, marks])))
+          .toString();
+      if (digest != _published && (rows.isNotEmpty || marks.isNotEmpty)) {
         _generation++;
         await _save();
         final name = 'crisper-state-$_device-$_generation.json';
@@ -470,6 +500,8 @@ class FolderProgressService extends ChangeNotifier {
               'device': _device,
               'generation': _generation,
               'books': rows,
+              // Older clients read only `books` and ignore this.
+              'bookmarks': marks,
             }),
           ),
         );
@@ -487,7 +519,8 @@ class FolderProgressService extends ChangeNotifier {
           limit: 5 * 1024 * 1024,
         );
         final verified = await _decrypt(await check.readAsBytes());
-        if (jsonEncode(verified['books']) != jsonEncode(rows)) {
+        if (jsonEncode(verified['books']) != jsonEncode(rows) ||
+            jsonEncode(verified['bookmarks']) != jsonEncode(marks)) {
           throw const FormatException('Progress upload verification failed');
         }
         _published = digest;
@@ -510,6 +543,127 @@ class FolderProgressService extends ChangeNotifier {
     if (!_disposed) notifyListeners();
     return status();
   });
+
+  /// Records local bookmark additions, edits and deletions as changes.
+  Future<void> _scanBookmarks(
+    Map<String, ({Book book, List<BookTrack> tracks})> locals,
+  ) async {
+    final seen = <String>{};
+    for (final MapEntry(key: key, value: local) in locals.entries) {
+      final rows = await library.db.bookmarksFor(local.book.id);
+      for (final row in rows.where((r) => r.kind == 'manual')) {
+        final index = local.tracks.indexWhere(
+          (t) => t.filePath == row.filePath,
+        );
+        if (index < 0 || !BookmarkRecord.idPattern.hasMatch(row.id)) continue;
+        seen.add(row.id);
+        final old = _bookmarks[row.id];
+        final current = BookmarkRecord(
+          clock: old?.clock ?? const {},
+          book: key,
+          title: row.title,
+          note: row.note,
+          index: index,
+          positionMs: row.positionMs,
+          createdAtMs: row.createdAtMs,
+        );
+        if (old == null) {
+          _bookmarks[row.id] = current.withClock({_device: 1});
+        } else if (old.deleted) {
+          // Deleted elsewhere and not yet removed here.
+          await library.db.deleteBookmark(row.id);
+          seen.remove(row.id);
+        } else if (!old.sameContent(current)) {
+          _bookmarks[row.id] = old.change(_device, current);
+        }
+      }
+    }
+    for (final id in _present.difference(seen)) {
+      final old = _bookmarks[id];
+      // Only a deletion inside a book that is still here is shared; removing
+      // a whole book from one device deletes no bookmark elsewhere.
+      if (old != null && !old.deleted && locals.containsKey(old.book)) {
+        _bookmarks[id] = old.change(
+          _device,
+          BookmarkRecord(clock: const {}, book: old.book, deleted: true),
+        );
+      }
+    }
+    _present
+      ..clear()
+      ..addAll(seen);
+  }
+
+  Future<void> _receiveBookmarks(
+    Object? data,
+    Map<String, ({Book book, List<BookTrack> tracks})> locals,
+  ) async {
+    if (data == null) return; // a snapshot from before bookmark sync
+    if (data is! Map || data.length > 100000) {
+      throw const FormatException('Invalid bookmark records');
+    }
+    for (final entry in data.entries) {
+      final id = entry.key;
+      if (id is! String || !BookmarkRecord.idPattern.hasMatch(id)) {
+        throw const FormatException('Invalid bookmark id');
+      }
+      final record = BookmarkRecord.fromJson(
+        (entry.value as Map).cast<String, dynamic>(),
+      );
+      final local = _bookmarks[id];
+      if (local != null &&
+          (local.sameClock(record) || local.dominates(record))) {
+        continue;
+      }
+      final result = local == null || record.dominates(local)
+          ? record
+          : BookmarkRecord.merge(local, record);
+      _bookmarks[id] = result;
+      await _applyBookmark(id, result, locals);
+    }
+  }
+
+  /// Makes this library match [record] if its book is here.
+  Future<void> _applyBookmark(
+    String id,
+    BookmarkRecord record,
+    Map<String, ({Book book, List<BookTrack> tracks})> locals,
+  ) async {
+    final local = locals[record.book];
+    if (local == null) return;
+    if (record.deleted) {
+      await library.db.deleteBookmark(id);
+      _present.remove(id);
+      return;
+    }
+    if (record.index >= local.tracks.length) return;
+    final tracks = local.tracks;
+    final position = record.positionMs.clamp(
+      0,
+      tracks[record.index].durationMs!,
+    );
+    await library.db
+        .into(library.db.bookmarks)
+        .insertOnConflictUpdate(
+          Bookmark(
+            id: id,
+            bookId: local.book.id,
+            title: record.title,
+            note: record.note,
+            kind: 'manual',
+            filePath: tracks[record.index].filePath,
+            positionMs: position,
+            bookPositionMs:
+                tracks
+                    .take(record.index)
+                    .fold<int>(0, (n, t) => n + t.durationMs!) +
+                position,
+            createdAtMs: record.createdAtMs,
+          ),
+        );
+    _present.add(id);
+  }
+
   Future<bool> _apply(
     Book book,
     List<BookTrack> tracks,

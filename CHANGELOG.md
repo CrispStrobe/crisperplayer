@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Bookmarks sync** through your encrypted cloud folder: add, edit and
+  delete on one device, see it on the others. Offline edits are never lost.
 - **Shortcuts to other services**: keep a title's share link from another
   app; it opens there, labeled with where it goes.
 - **Report plays to Navidrome/Subsonic** (opt-in per server): each

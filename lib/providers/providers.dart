@@ -12,6 +12,7 @@ import '../services/history_service.dart';
 import '../services/settings_service.dart';
 import '../services/audio/playback_service.dart';
 import '../services/share_intake_service.dart';
+import '../services/radio/radio_service.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
@@ -54,6 +55,10 @@ final playbackProvider = Provider<PlaybackService>((ref) {
   ref.onDispose(() => svc.dispose());
   return svc;
 });
+
+final radioServiceProvider = Provider<RadioService>(
+  (ref) => RadioService(ref.watch(appDatabaseProvider)),
+);
 
 final shareIntakeProvider = Provider<ShareIntakeService>((ref) {
   final lib = ref.watch(libraryServiceProvider);

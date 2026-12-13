@@ -19,6 +19,7 @@ import '../return_trail_service.dart';
 import '../listening_coverage_service.dart';
 import '../listening_journal_service.dart';
 import '../../models/listening_journal.dart';
+import '../radio/station_playlist.dart';
 import 'audio_backend.dart';
 import 'android_audio_effects.dart';
 import 'audio_handler.dart';
@@ -76,6 +77,42 @@ class PlaybackService with WidgetsBindingObserver {
   bool _isMusic = false;
   bool _shuffle = false;
   String _repeatMode = 'off';
+  RadioStation? _station;
+  String? _liveTitle;
+  bool _liveWanted = false;
+  bool _reconnecting = false;
+  int _liveAttempts = 0;
+  DateTime? _liveConnectedAt;
+  Timer? _liveRetry;
+
+  /// Delays between automatic reconnects after a live stream drops. A stream
+  /// that played for [liveStableAfter] earns a fresh set of attempts.
+  List<Duration> liveRetryDelays = const [
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 4),
+    Duration(seconds: 8),
+    Duration(seconds: 16),
+  ];
+  Duration liveStableAfter = const Duration(seconds: 30);
+  Duration liveConnectTimeout = const Duration(seconds: 30);
+
+  /// The internet radio station that is loaded instead of a book, if any.
+  RadioStation? get currentStation => _station;
+  bool get isLive => _station != null;
+
+  /// Now-playing text published by the station, when it sends any.
+  String? get liveTitle => _station == null ? null : _liveTitle;
+
+  /// True while a dropped station is being reconnected automatically.
+  bool get isReconnecting => _station != null && _reconnecting;
+
+  /// Whether the active audio backend can open a live network stream.
+  bool get supportsLiveStreams {
+    final backend = _backend;
+    return backend is LiveStreamBackend &&
+        (backend as LiveStreamBackend).supportsLiveStreams;
+  }
 
   /// True while the loaded content is an album rather than a long-form book.
   bool get isMusic => _isMusic;
@@ -208,6 +245,7 @@ class PlaybackService with WidgetsBindingObserver {
       _backend!.states.listen(
         (ps) {
           if (_loading) return;
+          if (_station != null) return _onLiveState(ps);
           if (ps.processingState == ProcessingState.completed) {
             _capturePlayedPosition(completed: true);
             if (state.status != m.PlaybackStatus.completed &&
@@ -270,6 +308,11 @@ class PlaybackService with WidgetsBindingObserver {
           );
         },
         onError: (Object e) {
+          if (_station != null) {
+            // A failed connect is handled by the command that started it.
+            if (!_loading) _onLiveFailure(e);
+            return;
+          }
           _recordJournalEvent('interruption', reason: 'decoder_error');
           _backendReady = false;
           _resetPlayedCapture();
@@ -327,6 +370,17 @@ class PlaybackService with WidgetsBindingObserver {
         }),
       );
     }
+    final backend = _backend;
+    if (backend is LiveStreamBackend) {
+      _subscriptions.add(
+        (backend as LiveStreamBackend).liveTitles.listen((title) {
+          if (_station == null || _loading || title == _liveTitle) return;
+          _liveTitle = title;
+          _background(_syncLiveHandler());
+          _emit(state);
+        }),
+      );
+    }
     await _applySettings();
     settings?.addListener(_settingsChanged);
     library.beforeDelete = (id) async {
@@ -348,10 +402,12 @@ class PlaybackService with WidgetsBindingObserver {
   Future<void> _applySettings() async {
     if (settings == null || _backend == null) return;
     _syncJournalPreference();
-    final speed =
-        (_bookPreferences['speed'] as num?)?.toDouble() ??
-        // Albums play at their recorded tempo unless an album speed is saved.
-        (isMusic ? 1.0 : settings!.playbackSpeed);
+    final speed = _station != null
+        // A live station is heard at broadcast tempo.
+        ? 1.0
+        : (_bookPreferences['speed'] as num?)?.toDouble() ??
+              // Albums play at their recorded tempo unless an album speed is saved.
+              (isMusic ? 1.0 : settings!.playbackSpeed);
     if (state.speed != speed) {
       _capturePlayedPosition();
       _resetPlayedCapture();
@@ -360,7 +416,8 @@ class PlaybackService with WidgetsBindingObserver {
     await _backend!.setSpeed(speed);
     await _backend!.setVolume(settings!.volume);
     await _backend!.setSkipSilence(
-      _bookPreferences['skipSilence'] as bool? ?? settings!.skipSilence,
+      _station == null &&
+          (_bookPreferences['skipSilence'] as bool? ?? settings!.skipSilence),
     );
     await _applyPlaybackMode();
     if (_backend is AudioEffectsBackend) {
@@ -422,6 +479,7 @@ class PlaybackService with WidgetsBindingObserver {
   }
 
   Future<void> _syncHandler() async {
+    if (_station != null) return _syncLiveHandler();
     if (_audioHandler == null || _currentBookId == null) return;
     final book = await db.getBook(_currentBookId!);
     if (book == null) return;
@@ -454,6 +512,201 @@ class PlaybackService with WidgetsBindingObserver {
     await _audioHandler!.setCurrentIndex(_index);
   }
 
+  /// Opens an internet radio station in place of the current book and starts
+  /// it. The book's place is saved first; a station records no progress,
+  /// bookmarks, history, coverage or journal entries.
+  Future<void> playStation(RadioStation station) => _command(() async {
+    await init();
+    if (!supportsLiveStreams) {
+      throw UnsupportedError(
+        'Internet radio is not available on this platform yet.',
+      );
+    }
+    StationPlaylist.parseStreamUrl(station.streamUrl);
+    if (isReturnTrailActive) await _finishReturnTrail();
+    if (_currentBookId != null) {
+      _capturePlayedPosition();
+      _recordJournalEvent('close', reason: 'book_changed');
+      await _backend!.pause();
+      await _persistProgress();
+      await _endSession();
+      await _flushListeningJournal();
+    }
+    // A duration timer carries over between stations; a boundary mode cannot.
+    if (_sleepEndOfChapter || _waitingForChapterEnd) cancelSleepTimer();
+    _stopLiveRetry();
+    _autoBookmarkTimer?.cancel();
+    _pausedAt = null;
+    _capturedTrackIndex = null;
+    _resetPlayedCapture();
+    _currentBookId = null;
+    _tracks = [];
+    _chapters = [];
+    _bookPreferences = {};
+    _isMusic = false;
+    _shuffle = false;
+    _repeatMode = 'off';
+    _station = station;
+    _liveTitle = null;
+    _reconnecting = false;
+    _liveWanted = true;
+    _liveAttempts = 0;
+    await (db.update(
+      db.radioStations,
+    )..where((s) => s.id.equals(station.id))).write(
+      RadioStationsCompanion(
+        lastPlayedAtMs: Value(now().millisecondsSinceEpoch),
+      ),
+    );
+    await _applySettings();
+    await _syncLiveHandler();
+    await _connectLive();
+  });
+
+  /// Ends live radio and clears the station; a book can then be loaded.
+  Future<void> stopStation() => _command(() async {
+    if (_station == null) return;
+    await _pause();
+    _leaveStation();
+    await _audioHandler?.setQueueItems([]);
+    await _audioSession?.setActive(false);
+    _emit(m.PlaybackState(speed: state.speed, volume: state.volume));
+  });
+
+  void _leaveStation() {
+    _stopLiveRetry();
+    _station = null;
+    _liveTitle = null;
+    _liveWanted = false;
+    _reconnecting = false;
+    _liveAttempts = 0;
+    _liveConnectedAt = null;
+  }
+
+  void _stopLiveRetry() {
+    _liveRetry?.cancel();
+    _liveRetry = null;
+    _reconnecting = false;
+  }
+
+  Future<void> _connectLive() async {
+    final station = _station;
+    final backend = _backend;
+    if (station == null || backend is! LiveStreamBackend) return;
+    _liveRetry?.cancel();
+    _liveRetry = null;
+    _loading = true;
+    _backendReady = false;
+    _liveConnectedAt = null;
+    _emit(
+      state.copyWith(
+        status: m.PlaybackStatus.loading,
+        position: Duration.zero,
+        duration: Duration.zero,
+      ),
+    );
+    try {
+      await (backend as LiveStreamBackend)
+          .loadLive(Uri.parse(station.streamUrl))
+          .timeout(liveConnectTimeout);
+    } catch (error) {
+      _loading = false;
+      if (_station == station) _onLiveFailure(error);
+      return;
+    }
+    _loading = false;
+    if (_station != station || !_liveWanted) return;
+    if (_audioSession != null && !await _audioSession!.setActive(true)) {
+      _liveWanted = false;
+      _reconnecting = false;
+      _emit(
+        state.copyWith(
+          status: m.PlaybackStatus.error,
+          error: 'Audio session unavailable',
+        ),
+      );
+      return;
+    }
+    _background(
+      _backend!.play().catchError((Object error) {
+        if (_station == station) _onLiveFailure(error);
+      }),
+    );
+  }
+
+  void _onLiveState(PlayerState ps) {
+    if (ps.processingState == ProcessingState.completed) {
+      _onLiveFailure(StateError('The station ended the stream'));
+      return;
+    }
+    _backendReady = ps.processingState == ProcessingState.ready;
+    if (ps.playing && _backendReady) {
+      _liveConnectedAt ??= now();
+      _reconnecting = false;
+    }
+    if (ps.processingState == ProcessingState.idle && _liveWanted) {
+      // A deliberate reconnect or stop passes through idle; keep the status.
+      return;
+    }
+    _emit(
+      state.copyWith(
+        status: _reconnecting ? m.PlaybackStatus.loading : ps.toStatus(),
+      ),
+    );
+  }
+
+  void _onLiveFailure(Object error) {
+    if (_station == null) return;
+    _backendReady = false;
+    if (!_liveWanted) return;
+    if (_liveRetry != null) return;
+    final connectedAt = _liveConnectedAt;
+    _liveConnectedAt = null;
+    if (connectedAt != null &&
+        now().difference(connectedAt) >= liveStableAfter) {
+      _liveAttempts = 0;
+    }
+    if (_liveAttempts >= liveRetryDelays.length) {
+      _liveWanted = false;
+      _reconnecting = false;
+      _emit(
+        state.copyWith(
+          status: m.PlaybackStatus.error,
+          error: 'The station could not be reached: $error',
+        ),
+      );
+      return;
+    }
+    final delay = liveRetryDelays[_liveAttempts++];
+    _reconnecting = true;
+    _emit(state.copyWith(status: m.PlaybackStatus.loading));
+    final station = _station;
+    _liveRetry = Timer(delay, () {
+      _liveRetry = null;
+      if (_station != station || !_liveWanted) return;
+      _background(
+        _command(() async {
+          if (_station == station && _liveWanted) await _connectLive();
+        }),
+      );
+    });
+  }
+
+  Future<void> _syncLiveHandler() async {
+    final station = _station;
+    final handler = _audioHandler;
+    if (station == null || handler == null) return;
+    await handler.setQueueItems([
+      MediaItem(
+        id: station.streamUrl,
+        title: _liveTitle ?? station.name,
+        artist: _liveTitle == null ? 'Live radio' : station.name,
+        album: station.name,
+        extras: const {'live': true},
+      ),
+    ]);
+  }
+
   Future<void> restoreLastBook() async {
     if (settings?.resumeOnLaunch != true) return;
     final books = await db.allBooks;
@@ -481,6 +734,7 @@ class PlaybackService with WidgetsBindingObserver {
     await _backend!.pause();
     await _persistProgress();
     await _endSession();
+    _leaveStation();
     // Keep the outgoing content's audiobook semantics until its final progress
     // and evidence have been captured. Only then switch to album behavior.
     _isMusic = book.mediaType == 'music';
@@ -564,6 +818,14 @@ class PlaybackService with WidgetsBindingObserver {
       await _playReturnTrailAudio();
       return;
     }
+    if (_station != null) {
+      // Resuming a station rejoins the broadcast instead of replaying a buffer.
+      if (_backend!.playing && _backendReady && _liveWanted) return;
+      _liveWanted = true;
+      _liveAttempts = 0;
+      await _connectLive();
+      return;
+    }
     final pausedAt = _pausedAt;
     _pausedAt = null;
     if (_currentBookId == null || _backend == null) return;
@@ -611,6 +873,15 @@ class PlaybackService with WidgetsBindingObserver {
     String? reason,
     bool recordWhilePaused = false,
   }) async {
+    if (_station != null) {
+      _stopLiveRetry();
+      _liveWanted = false;
+      _pausedAt = now();
+      // Holding a paused connection only delays the broadcast; release it.
+      await _backend?.stop();
+      _emit(state.copyWith(status: m.PlaybackStatus.paused));
+      return;
+    }
     _trailResumeRequested = false;
     _returnTrailTimer?.cancel();
     _capturePlayedPosition();
@@ -638,6 +909,7 @@ class PlaybackService with WidgetsBindingObserver {
     if (isReturnTrailActive) await _finishReturnTrail();
     await _pause(journalKind: 'close', recordWhilePaused: true);
     await _backend?.stop();
+    _leaveStation();
     _currentBookId = null;
     _tracks = [];
     _capturedTrackIndex = null;
@@ -1081,6 +1353,8 @@ class PlaybackService with WidgetsBindingObserver {
           );
         }
         if (!speed.isFinite) throw ArgumentError.value(speed, 'speed');
+        // Live radio has no buffer to play faster from; keep the book default.
+        if (_station != null) return;
         _capturePlayedPosition();
         _resetPlayedCapture();
         speed = speed.clamp(0.5, 3.0);
@@ -1105,6 +1379,9 @@ class PlaybackService with WidgetsBindingObserver {
   });
 
   void setSleepTimer(Duration duration, {bool endOfChapter = false}) {
+    if (endOfChapter && _station != null) {
+      throw StateError('A live station has no chapter or track end.');
+    }
     cancelSleepTimer();
     duration = duration < Duration.zero ? Duration.zero : duration;
     _sleepEndOfChapter = endOfChapter;
@@ -2174,6 +2451,8 @@ class PlaybackService with WidgetsBindingObserver {
     _autoBookmarkTimer?.cancel();
     _sleepTimer?.cancel();
     _returnTrailTimer?.cancel();
+    _stopLiveRetry();
+    _liveWanted = false;
     _trailResumeRequested = false;
     for (final subscription in _subscriptions) {
       await subscription.cancel();

@@ -16,6 +16,7 @@ import 'package:path_provider/path_provider.dart';
 import 'providers/providers.dart';
 import 'screens/library_screen.dart';
 import 'screens/music_screen.dart';
+import 'screens/radio_screen.dart';
 import 'screens/player_screen.dart';
 import 'screens/bookmarks_screen.dart';
 import 'screens/history_screen.dart';
@@ -265,6 +266,7 @@ class _CrisperPlayerAppState extends ConsumerState<CrisperPlayerApp>
       routes: [
         GoRoute(path: '/', builder: (_, _) => const LibraryScreen()),
         GoRoute(path: '/music', builder: (_, _) => const MusicScreen()),
+        GoRoute(path: '/radio', builder: (_, _) => const RadioScreen()),
         GoRoute(
           path: '/onboarding',
           builder: (_, _) => const OnboardingScreen(),

@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Added **internet radio** (CP-06, first step). Save stations from a stream link
+  or a broadcaster's M3U/PLS playlist link, import M3U/PLS files, star
+  favorites and export them as M3U. A station plays as live media: the player
+  shows **LIVE** and any ICY now-playing title, pausing releases the stream,
+  Play rejoins the broadcast, and a dropped stream reconnects with bounded
+  backoff before reporting an error. Stations record no progress, history,
+  bookmarks, coverage or journal entries, and the previous book's place is
+  saved first. Speed stays at 1.0× and the sleep timer offers duration modes
+  only. Stations are included in metadata backups; links with embedded
+  credentials are refused. Schema 9 adds the station table. Apple builds allow
+  plain-HTTP **media** loads only (`NSAllowsArbitraryLoadsForMedia`). Playback
+  is available on Android, iOS and macOS; Windows/Linux await the bounded
+  network reader (CP-02d). No new dependency was added. See
+  [internet radio](docs/RADIO.md).
+
 - Replaced the macOS credential fallback with an explicit credential backend.
   The default system mode uses the data-protection keychain and never the
   login keychain; **Settings → Credentials** can also select a dedicated

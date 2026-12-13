@@ -36,7 +36,20 @@ abstract interface class AudioBackend {
   Future<void> dispose();
 }
 
-class JustAudioBackend implements AudioBackend, AudioEffectsBackend {
+/// A backend that can open an unbounded network stream (internet radio).
+/// Desktop transports that read only local files do not implement it.
+abstract interface class LiveStreamBackend {
+  bool get supportsLiveStreams;
+
+  /// Replaces the queue with one live stream, ready to play.
+  Future<void> loadLive(Uri url);
+
+  /// Now-playing text published by the stream (ICY `StreamTitle`), or null.
+  Stream<String?> get liveTitles;
+}
+
+class JustAudioBackend
+    implements AudioBackend, AudioEffectsBackend, LiveStreamBackend {
   final AudioPlayer player;
   final _effects = AndroidAudioEffects();
   StreamSubscription<int?>? _sessionSubscription;
@@ -71,6 +84,19 @@ class JustAudioBackend implements AudioBackend, AudioEffectsBackend {
       );
     }
   }
+
+  @override
+  bool get supportsLiveStreams => !kIsWeb;
+  @override
+  Future<void> loadLive(Uri url) async {
+    await player.setAudioSource(AudioSource.uri(url));
+  }
+
+  @override
+  Stream<String?> get liveTitles => player.icyMetadataStream.map((metadata) {
+    final title = metadata?.info?.title?.trim();
+    return title == null || title.isEmpty ? null : title;
+  });
 
   @override
   bool get supportsSkipSilence => _supportsSkipSilence;

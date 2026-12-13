@@ -51,7 +51,8 @@ Future<String> _firstBook(RemoteClient client) async {
   for (var depth = 0; depth < 3; depth++) {
     final rows = await client.browse(path);
     if (rows.any((r) => r.type == 'file')) return path;
-    path = rows.firstWhere((r) => r.type == 'folder').path;
+    // Albums, not the (possibly empty) Subsonic playlists folder.
+    path = rows.firstWhere((r) => r.type == 'folder' && r.path != '/_pl').path;
   }
   return path;
 }
@@ -166,6 +167,22 @@ void main() {
           206,
           reason: 'seeking needs range support',
         );
+        // A playlist in its own order, streamed like an album.
+        final subsonic = client.subsonic!;
+        final songIds = [for (final t in streams) t.path.split('/').last];
+        final listId = await subsonic.createPlaylistForTest(
+          'Live check',
+          songIds.reversed.toList(),
+        );
+        try {
+          final listed = await client.streamTracks('/_pl/$listId');
+          expect([
+            for (final t in listed) t.path.split('/').last,
+          ], songIds.reversed.toList());
+          expect(listed.first.name, startsWith('01 '));
+        } finally {
+          await subsonic.deletePlaylistForTest(listId);
+        }
         // One finished play, reported through scrobble.
         await client.subsonic!.scrobble(
           streams.first.path.split('/').last,

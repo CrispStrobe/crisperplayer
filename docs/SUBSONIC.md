@@ -47,7 +47,14 @@ changes, loops or another book starts. Plays wait in a durable outbox
 (`play-reports.json`) while the server is unreachable and are removed as
 soon as the server accepts them. Turning reporting off drops unsent plays
 for that server. Verified live: Navidrome 0.65.0 raised the song's play count
-by one. Playlists remain open.
+by one.
+
+## Playlists
+
+The **Playlists** folder at the top lists your playlists. A playlist is
+streamed or downloaded like an album, in the playlist's own order, with
+files numbered by position. A song listed twice is kept once, so every
+track keeps a unique place. Verified live on Navidrome 0.65.0.
 
 ## Tested
 

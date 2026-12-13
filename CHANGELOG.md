@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file.
 
 - **Report plays to Navidrome/Subsonic** (opt-in per server): each
   finished track is reported once, also when it was played offline.
+- **Navidrome/Subsonic playlists**: stream or download a playlist in its
+  own order.
 - **Audiobookshelf progress sync**: share your place and listening time
   with the server; another device resumes in the right track. Concurrent
   changes ask which to keep; an open book is never moved; replayed uploads

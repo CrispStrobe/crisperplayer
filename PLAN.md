@@ -73,7 +73,7 @@ Select one track per PR after the dependencies are available. These use the user
 > **CP-08 checkpoint.** Subsonic albums browse, stream and download, the
 > download role is respected, and finished plays are reported once through
 > `scrobble` via a durable outbox (live-checked on Navidrome 0.65.0).
-> Ordered playlists remain. [Subsonic](docs/SUBSONIC.md)
+> Ordered playlists stream and download in their own order. [Subsonic](docs/SUBSONIC.md)
 
 > **CP-03b checkpoint.** Audiobookshelf progress sync in book time with
 > track mapping, the Plex three-way merge and conflict choice, no seeks of

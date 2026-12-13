@@ -141,6 +141,45 @@ void main() {
     );
   });
 
+  group('WebDAV', () {
+    final configured = _env('CRISPER_LIVE_WEBDAV_URL') != null;
+    test(
+      'streams through the loopback relay with ranges',
+      () async {
+        final client = _client('webdav', 'CRISPER_LIVE_WEBDAV');
+        addTearDown(client.close);
+        final book = await _firstBook(client);
+        final streams = await client.streamTracks(book);
+        expect(streams, isNotEmpty);
+        final url = await client.streamUrl(streams.first.path);
+        expect(url.host, '127.0.0.1');
+        expect(
+          url.toString(),
+          isNot(contains(_env('CRISPER_LIVE_WEBDAV_PASSWORD')!)),
+        );
+        final out = File(
+          '${(await Directory.systemTemp.createTemp('dav_live_')).path}/a',
+        );
+        addTearDown(() => out.parent.delete(recursive: true));
+        final entry = (await client.tracks(book)).first;
+        await client.download(entry.path, out);
+        final whole = await out.readAsBytes();
+        final http = HttpClient();
+        addTearDown(http.close);
+        final request = await http.getUrl(url);
+        request.headers.set('range', 'bytes=100-299');
+        final response = await request.close();
+        final bytes = await response.fold<List<int>>(
+          [],
+          (a, b) => a..addAll(b),
+        );
+        expect(response.statusCode, 206);
+        expect(bytes, whole.sublist(100, 300));
+      },
+      skip: configured ? false : 'Set CRISPER_LIVE_WEBDAV_* to run',
+    );
+  });
+
   group('Jellyfin', () {
     final configured = _env('CRISPER_LIVE_JELLYFIN_URL') != null;
     test(

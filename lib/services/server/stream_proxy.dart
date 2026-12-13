@@ -1,0 +1,154 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
+
+/// A loopback-only HTTP relay for streaming from servers that authenticate
+/// with a header (WebDAV, Nextcloud), so no credential ever goes into a
+/// player URL.
+///
+/// [register] returns `http://127.0.0.1:<port>/<random>/<name>`; only that
+/// exact unguessable path is served, only with GET or HEAD, and only for a
+/// limited time. Each request is relayed to the registered target with its
+/// headers plus the player's Range/If-Range, and the status, length, range
+/// and type headers come back. Redirects are followed only within the
+/// target's origin: credentials are never sent to another server.
+class StreamProxy {
+  StreamProxy._();
+  static final instance = StreamProxy._();
+
+  static const lifetime = Duration(hours: 12);
+  static const maxEntries = 256;
+
+  HttpServer? _server;
+  Future<HttpServer>? _starting;
+  final _client = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 15)
+    ..autoUncompress = false;
+  final _entries =
+      <String, ({Uri target, Map<String, String> headers, DateTime until})>{};
+  final _random = Random.secure();
+
+  Future<HttpServer> _start() => _starting ??= () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((r) => _handle(r).catchError((Object _) {}));
+    return _server = server;
+  }();
+
+  String _secret() => List.generate(
+    16,
+    (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
+
+  /// A local URL that relays to [target] with [headers].
+  Future<Uri> register(
+    Uri target,
+    Map<String, String> headers, {
+    String name = 'audio',
+  }) async {
+    if (target.scheme != 'https' && target.scheme != 'http') {
+      throw const FormatException('Only HTTP(S) sources can be streamed.');
+    }
+    final server = await _start();
+    final now = DateTime.now();
+    _entries.removeWhere((_, e) => e.until.isBefore(now));
+    while (_entries.length >= maxEntries) {
+      _entries.remove(_entries.keys.first);
+    }
+    final key = _secret();
+    _entries[key] = (
+      target: target,
+      headers: headers,
+      until: now.add(lifetime),
+    );
+    final safe = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    return Uri(
+      scheme: 'http',
+      host: '127.0.0.1',
+      port: server.port,
+      pathSegments: [key, safe.isEmpty ? 'audio' : safe],
+    );
+  }
+
+  Future<void> _handle(HttpRequest request) async {
+    final response = request.response;
+    final segments = request.uri.pathSegments;
+    final entry = segments.isEmpty ? null : _entries[segments.first];
+    if (entry == null ||
+        entry.until.isBefore(DateTime.now()) ||
+        !{'GET', 'HEAD'}.contains(request.method)) {
+      response.statusCode = HttpStatus.notFound;
+      await response.close();
+      return;
+    }
+    var target = entry.target;
+    HttpClientResponse? upstream;
+    try {
+      for (var hops = 0; ; hops++) {
+        final outgoing = await _client.openUrl(request.method, target);
+        outgoing.followRedirects = false;
+        outgoing.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
+        entry.headers.forEach(outgoing.headers.set);
+        for (final name in [
+          HttpHeaders.rangeHeader,
+          HttpHeaders.ifRangeHeader,
+        ]) {
+          final value = request.headers.value(name);
+          if (value != null) outgoing.headers.set(name, value);
+        }
+        final answer = await outgoing.close();
+        if (!answer.isRedirect) {
+          upstream = answer;
+          break;
+        }
+        final location = answer.headers.value(HttpHeaders.locationHeader);
+        await answer.drain<void>();
+        final next = location == null ? null : target.resolve(location);
+        if (next == null ||
+            hops >= 4 ||
+            next.scheme != entry.target.scheme ||
+            next.host != entry.target.host ||
+            next.port != entry.target.port) {
+          // Never carry the credentials to another origin.
+          response.statusCode = HttpStatus.badGateway;
+          await response.close();
+          return;
+        }
+        target = next;
+      }
+    } catch (_) {
+      response.statusCode = HttpStatus.badGateway;
+      await response.close();
+      return;
+    }
+    response.statusCode = upstream.statusCode;
+    for (final name in [
+      HttpHeaders.contentTypeHeader,
+      HttpHeaders.contentLengthHeader,
+      HttpHeaders.contentRangeHeader,
+      HttpHeaders.acceptRangesHeader,
+      HttpHeaders.etagHeader,
+      HttpHeaders.lastModifiedHeader,
+    ]) {
+      final value = upstream.headers.value(name);
+      if (value != null) response.headers.set(name, value);
+    }
+    if (upstream.statusCode == HttpStatus.unauthorized ||
+        upstream.statusCode == HttpStatus.forbidden) {
+      // The player only learns that access failed, never a server page.
+      await upstream.drain<void>();
+      response.headers.contentLength = 0;
+      await response.close();
+      return;
+    }
+    await response.addStream(upstream);
+    await response.close();
+  }
+
+  /// Stops serving; registered URLs stop working.
+  Future<void> close() async {
+    _entries.clear();
+    await _server?.close(force: true);
+    _server = null;
+    _starting = null;
+  }
+}

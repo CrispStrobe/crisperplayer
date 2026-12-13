@@ -11,10 +11,12 @@ import 'package:crypto/crypto.dart';
 import '../../utils/folder_import.dart';
 import 'audiobookshelf_client.dart';
 import 'jellyfin_client.dart';
+import 'stream_proxy.dart';
 import 'stream_locator.dart';
 import 'subsonic_client.dart';
 
 export 'stream_locator.dart';
+export 'stream_proxy.dart';
 import 'internxt_session_client.dart';
 
 export 'package:crisp_storage/crisp_storage.dart'
@@ -56,6 +58,12 @@ class RemoteConnection implements shared.RemoteConnection {
 
   /// Kinds this app speaks itself over HTTPS (validated like WebDAV).
   static const appKinds = {'audiobookshelf', 'subsonic', 'jellyfin'};
+
+  /// File servers that stream through the loopback relay.
+  static const proxiedKinds = {'webdav', 'nextcloud'};
+
+  /// Every kind that offers Stream next to Download.
+  static const streamKinds = {...appKinds, ...proxiedKinds};
   RemoteConnection({
     required String id,
     required String name,
@@ -354,15 +362,45 @@ class RemoteClient {
       _abs is AudiobookshelfClient ? _abs as AudiobookshelfClient : null;
 
   /// Whether tracks of this connection can be streamed instead of downloaded.
-  bool get canStream => _abs != null;
+  bool get canStream =>
+      _abs != null || RemoteConnection.proxiedKinds.contains(connection.kind);
 
-  Future<List<StreamTrack>> streamTracks(String path) =>
-      _abs?.streamTracks(path) ??
-      Future.error(const FormatException('This server kind cannot stream.'));
+  /// The tracks of a folder or book, in order. Durations are unknown for
+  /// plain file servers until the player opens them.
+  Future<List<StreamTrack>> streamTracks(String path) async {
+    if (_abs != null) return _abs!.streamTracks(path);
+    if (!canStream) {
+      throw const FormatException('This server kind cannot stream.');
+    }
+    return [
+      for (final t in await tracks(path))
+        (path: streamPath(t.path), name: t.name, duration: null),
+    ];
+  }
 
-  Future<Uri> streamUrl(String trackPath) =>
-      _abs?.streamUrl(trackPath) ??
-      Future.error(const FormatException('This server kind cannot stream.'));
+  /// The path a streamed track is stored under. WebDAV listings name
+  /// entries by absolute URL; the server-relative part keeps the locator a
+  /// plain path on this connection. Other paths are unchanged.
+  String streamPath(String entry) {
+    if (_abs != null) return entry;
+    final url = Uri.tryParse(entry);
+    return url != null && url.hasScheme ? uri(entry).path : entry;
+  }
+
+  /// A player URL for one track. File servers that authenticate with a
+  /// header are relayed through the loopback [StreamProxy], so the password
+  /// never appears in a URL and never goes to another origin.
+  Future<Uri> streamUrl(String trackPath) async {
+    if (_abs != null) return _abs!.streamUrl(trackPath);
+    if (!canStream) {
+      throw const FormatException('This server kind cannot stream.');
+    }
+    final target = uri(trackPath);
+    return StreamProxy.instance.register(target, {
+      HttpHeaders.authorizationHeader:
+          'Basic ${base64Encode(utf8.encode('${connection.username}:${connection.secret}'))}',
+    }, name: target.pathSegments.isEmpty ? 'audio' : target.pathSegments.last);
+  }
 
   Future<List<shared.RemoteEntry>> browse(String path) async {
     if (_abs != null) return _abs!.browse(path);

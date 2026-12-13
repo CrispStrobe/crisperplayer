@@ -70,6 +70,11 @@ Select one track per PR after the dependencies are available. These use the user
 > public-domain directory data, searched locally by default, rebuilt with
 > `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)
 
+> **WebDAV/Nextcloud streaming.** Folders stream through a loopback relay
+> that adds the credentials, keeps redirects on the server's origin and
+> passes ranges; checked live against an rclone WebDAV server. Plex
+> streaming remains. [Streaming](docs/STREAMING.md)
+
 > **CP-07 checkpoint.** Jellyfin book and music libraries browse, stream
 > (original file, range-seekable) and download per the account's download
 > permission; revoked sessions sign in again once. Live-checked on Jellyfin

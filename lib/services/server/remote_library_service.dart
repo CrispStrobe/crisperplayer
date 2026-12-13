@@ -693,7 +693,8 @@ class RemoteLibraryService extends ChangeNotifier {
         // Same book, now offline: map each streamed track to its file by
         // server path (the connection may have been re-added since).
         final fileByPath = {
-          for (var i = 0; i < entries.length; i++) entries[i].path: files[i],
+          for (var i = 0; i < entries.length; i++)
+            client.streamPath(entries[i].path): files[i],
         };
         final tracks = await db.tracksFor(existing!.bookId);
         final downloaded = <String, String>{

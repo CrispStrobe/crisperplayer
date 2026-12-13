@@ -292,7 +292,9 @@ class _RemoteLibraryState extends ConsumerState<SyncSettingsScreen> {
                   ? Wrap(
                       spacing: 4,
                       children: [
-                        if (RemoteConnection.appKinds.contains(selected.kind) &&
+                        if (RemoteConnection.streamKinds.contains(
+                              selected.kind,
+                            ) &&
                             _entries.any((e) => e.type == 'file'))
                           TextButton.icon(
                             key: const Key('stream-folder'),

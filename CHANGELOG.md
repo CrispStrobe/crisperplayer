@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Stream from WebDAV and Nextcloud** without downloading first; your
+  password never appears in a player URL.
 - **Jellyfin**: stream or download audiobooks and albums from your Jellyfin
   server, respecting its download permission, and resume on another
   device through Jellyfin progress sync.

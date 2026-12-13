@@ -65,9 +65,10 @@ Select one track per PR after the dependencies are available. These use the user
 > with Radio Browser directory search, AirPlay (long-form session and an iOS
 > route picker), car/watch station access and a separate live player for
 > Apple portable processors. Remaining: live fixtures and AirPlay exercised on
-> device, Windows/Linux playback after CP-02d, a seekable live window and an
-> optional bundled offline catalogue built from the
-> public-domain directory data. [Radio](docs/RADIO.md)
+> device, Windows/Linux playback after CP-02d and a seekable live window. The
+> bundled offline catalogue (30,000 most played stations from the
+> public-domain directory data, searched locally by default, rebuilt with
+> `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)
 
 > **CP-04a checkpoint.** RSS subscriptions with iTunes fields, per-feed GUID
 > scope with enclosure fallback, conditional refresh that keeps episodes a

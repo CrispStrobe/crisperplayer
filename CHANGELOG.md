@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Added a bundled **offline station catalogue**: the 30,000 most played
+  stations from the public-domain Radio Browser data, searched locally by
+  default (no network, no play reports); **Online directory** and
+  `radio-search --online` reach the live directory. Rebuilt with
+  `tool/build_radio_catalogue.dart`. About and the license page credit Radio
+  Browser.
 - Added **podcast subscriptions** by publisher RSS link (CP-04a): episodes
   newest first, conditional refresh (ETag/Last-Modified), GUIDs scoped per
   feed with enclosure fallback, and on-demand offline download into the

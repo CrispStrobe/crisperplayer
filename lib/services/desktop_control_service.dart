@@ -3,6 +3,7 @@ import 'package:crisp_storage/crisp_storage.dart'
 
 import '../cli/control_protocol.dart';
 import 'podcast/podcast_service.dart';
+import 'radio/radio_catalogue.dart';
 import 'radio/radio_directory.dart';
 import 'radio/radio_service.dart';
 import 'radio/station_playlist.dart';
@@ -43,6 +44,7 @@ class DesktopControlService {
   final SmbCheck smbCheck;
   final RadioService radio;
   final RadioDirectory directory;
+  final RadioCatalogue catalogue;
   final PodcastService? podcasts;
   final String _token = base64Url.encode(
     List<int>.generate(32, (_) => Random.secure().nextInt(256)),
@@ -65,11 +67,13 @@ class DesktopControlService {
     SmbCheck? smbCheck,
     RadioService? radio,
     RadioDirectory? directory,
+    RadioCatalogue? catalogue,
     this.podcasts,
   }) : waveforms = waveforms ?? WaveformService.shared,
        smbCheck = smbCheck ?? SmbCheck(),
        radio = radio ?? RadioService(library.db),
-       directory = directory ?? RadioDirectory();
+       directory = directory ?? RadioDirectory(),
+       catalogue = catalogue ?? RadioCatalogue();
 
   Future<void> start() async {
     if (_server != null) throw StateError('Desktop control is already running');
@@ -911,12 +915,16 @@ class DesktopControlService {
         if (offset is! int || offset < 0) {
           throw const FormatException('offset must be a whole number');
         }
-        final results = await directory.search(
-          _string(args, 'query'),
-          field: field,
-          offset: offset,
-          httpsOnly: args['httpsOnly'] == true,
-        );
+        // Offline by default: the bundled snapshot sends nothing anywhere.
+        final results =
+            await (args['online'] == true
+                ? directory.search
+                : catalogue.search)(
+              _string(args, 'query'),
+              field: field,
+              offset: offset,
+              httpsOnly: args['httpsOnly'] == true,
+            );
         return [
           for (final s in results)
             {

@@ -79,7 +79,8 @@ smart rewind and automatic bookmarks remain audiobook-only. See
 ## Internet radio
 
 Open **Radio** from the library to keep a list of live stations. **Find
-stations** searches the community Radio Browser directory. **Add station**
+stations** searches a bundled offline catalogue of popular stations, or the
+live community Radio Browser directory. **Add station**
 accepts a stream link or a broadcaster's M3U/PLS playlist link; the toolbar
 imports a playlist file and exports starred stations as M3U. Playing a station
 saves the current book's place first and records no progress, history or

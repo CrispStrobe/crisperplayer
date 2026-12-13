@@ -12,6 +12,7 @@ import '../services/history_service.dart';
 import '../services/settings_service.dart';
 import '../services/audio/playback_service.dart';
 import '../services/share_intake_service.dart';
+import '../services/radio/radio_catalogue.dart';
 import '../services/radio/radio_directory.dart';
 import '../services/podcast/podcast_service.dart';
 import '../services/server/credential_store.dart';
@@ -72,6 +73,11 @@ final podcastServiceProvider = Provider<PodcastService>(
     ref.watch(libraryServiceProvider),
     privateFeeds: KeychainCredentialStore(key: PodcastService.privateFeedsKey),
   ),
+);
+
+/// The bundled offline station snapshot; searching it sends nothing.
+final radioCatalogueProvider = Provider<RadioCatalogue>(
+  (ref) => RadioCatalogue(),
 );
 
 /// The community station directory. The User-Agent names the app and its

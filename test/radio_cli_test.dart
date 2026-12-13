@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crisperplayer/cli/control_client.dart';
 import 'package:crisperplayer/services/desktop_control_service.dart';
 import 'package:crisperplayer/services/podcast/podcast_service.dart';
+import 'package:crisperplayer/services/radio/radio_catalogue.dart';
 import 'package:crisperplayer/services/radio/radio_directory.dart';
 import 'package:crisperplayer/services/radio/radio_service.dart';
 import 'package:crisperplayer/services/server/credential_store.dart';
@@ -77,6 +78,9 @@ void main() {
       directory: RadioDirectory(
         client: web,
         discoverServers: () async => ['x.api.radio-browser.info'],
+      ),
+      catalogue: RadioCatalogue(
+        load: () => File(RadioCatalogue.asset).readAsBytes(),
       ),
       podcasts: PodcastService(
         h.db,
@@ -164,12 +168,21 @@ void main() {
     );
   });
 
+  test('search uses the offline catalogue unless --online', () async {
+    final results =
+        await client.command('radio-search', {'query': 'jazz', 'field': 'tag'})
+            as List;
+    expect(results, hasLength(50));
+    expect(web.requests, isEmpty, reason: 'offline search sends nothing');
+  });
+
   test('directory search goes through the injected directory', () async {
     final results =
         await client.command('radio-search', {
               'query': 'jazz',
               'field': 'tag',
               'httpsOnly': true,
+              'online': true,
             })
             as List;
     expect(results.single, containsPair('name', 'Directory Jazz'));

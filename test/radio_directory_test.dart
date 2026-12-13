@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:crisperplayer/providers/providers.dart';
 import 'package:crisperplayer/screens/radio_screen.dart';
 import 'package:crisperplayer/screens/radio_search_screen.dart';
 import 'package:crisperplayer/services/db/app_database.dart';
+import 'package:crisperplayer/services/radio/radio_catalogue.dart';
 import 'package:crisperplayer/services/radio/radio_directory.dart';
 import 'package:crisperplayer/services/radio/radio_service.dart';
 import 'package:flutter/material.dart';
@@ -240,11 +242,15 @@ void main() {
           playbackProvider.overrideWithValue(h.playback),
           radioServiceProvider.overrideWithValue(radio),
           radioDirectoryProvider.overrideWithValue(directory),
+          radioCatalogueProvider.overrideWithValue(_catalogue()),
           radioStationsProvider.overrideWith((ref) => stationList.stream),
         ],
         child: const MaterialApp(home: RadioSearchScreen()),
       ),
     );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Searching sends nothing'), findsOneWidget);
+    await tester.tap(find.text('Online directory'));
     await tester.pumpAndSettle();
     expect(find.textContaining('IP address are sent'), findsOneWidget);
 
@@ -291,4 +297,117 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.runAsync(h.dispose);
   });
+
+  test('the offline catalogue parses, searches and pages locally', () async {
+    final catalogue = _catalogue();
+    final data = await catalogue.data;
+    expect(data.snapshot, '2026-12-13');
+    expect(data.stations, hasLength(3), reason: 'the ftp row is dropped');
+    expect(
+      (await catalogue.search(
+        'jazz',
+        field: DirectoryField.tag,
+      )).map((s) => s.name),
+      ['Offline Jazz', 'Plain Jazz'],
+    );
+    expect(
+      await catalogue.search(
+        'jazz',
+        field: DirectoryField.tag,
+        httpsOnly: true,
+      ),
+      hasLength(1),
+    );
+    expect(
+      (await catalogue.search(
+        'de',
+        field: DirectoryField.countryCode,
+      )).single.name,
+      'Deutsche Welle',
+    );
+    expect(
+      (await catalogue.search('JAZZ offline')).single.format,
+      'AAC 96 kbps',
+    );
+    expect(await catalogue.search('jazz', offset: 50), isEmpty);
+    expect(
+      () => RadioCatalogue.parse(gzip.encode(utf8.encode('#columns\tx\n'))),
+      throwsA(isA<RadioDirectoryException>()),
+    );
+  });
+
+  test('the bundled catalogue asset is valid', () async {
+    final data = RadioCatalogue.parse(
+      await File(RadioCatalogue.asset).readAsBytes(),
+    );
+    expect(data.stations.length, greaterThan(10000));
+    expect(data.source, contains('Radio Browser'));
+    expect(
+      data.stations.map((s) => s.uuid).toSet(),
+      hasLength(data.stations.length),
+    );
+  });
+
+  testWidgets('offline results play without contacting the directory', (
+    tester,
+  ) async {
+    final h = PlaybackHarness();
+    await tester.runAsync(h.init);
+    final server = _Server((request) => _json('[]'));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          playbackProvider.overrideWithValue(h.playback),
+          radioServiceProvider.overrideWithValue(RadioService(h.db)),
+          radioDirectoryProvider.overrideWithValue(
+            RadioDirectory(
+              client: server,
+              discoverServers: () async => ['x.api.radio-browser.info'],
+            ),
+          ),
+          radioCatalogueProvider.overrideWithValue(_catalogue()),
+          radioStationsProvider.overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: const MaterialApp(home: RadioSearchScreen()),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('snapshot 2026-12-13'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('directory-query')),
+      'welle',
+    );
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Search'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Deutsche Welle'));
+      await h.flush();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    });
+    expect(h.playback.currentStation?.name, 'Deutsche Welle');
+    expect(server.requests, isEmpty);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(h.dispose);
+  });
+}
+
+RadioCatalogue _catalogue() {
+  const rows = [
+    '#source\tRadio Browser (radio-browser.info)',
+    '#snapshot\t2026-12-13',
+    '#columns\tuuid\tname\turl\thomepage\ttags\tcountrycode\tlanguage\tcodec\tbitrate\thls',
+    'u1\tOffline Jazz\thttps://jazz.example/live\thttps://jazz.example/\tjazz,smooth jazz\tUS\tenglish\tAAC\t96\t',
+    'u2\tDeutsche Welle\thttps://dw.example/live\t\tnews\tDE\tgerman\tMP3\t128\t',
+    'u3\tPlain Jazz\thttp://plain.example:8000/;\tjavascript:x\tjazz\tFR\tfrench\tMP3\t64\t',
+    'u4\tBroken\tftp://x.example/\t\t\t\t\t\t0\t',
+  ];
+  final bytes = gzip.encode(utf8.encode(rows.join('\n')));
+  return RadioCatalogue(load: () async => bytes);
 }

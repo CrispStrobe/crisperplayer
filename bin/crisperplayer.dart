@@ -107,8 +107,9 @@ Usage: crisperplayer [--control-file PATH] COMMAND [ARG]
   radio-play ID / radio-stop / radio-delete ID
   radio-favorite ID on|off / radio-rename ID NAME
   radio-search QUERY [--field name|tag|countryCode|language] [--offset N]
-                         [--https]  Search the community Radio Browser
-                         directory (sends QUERY to radio-browser.info)
+                         [--https] [--online]  Search the bundled offline
+                         station catalogue; --online queries the live
+                         Radio Browser directory (sends QUERY to it)
   bookmarks [BOOK_ID]    List bookmarks
 
 The desktop app must be running with CLI enabled. Output is JSON.
@@ -660,6 +661,7 @@ Future<void> main(List<String> arguments) async {
         final field = options.value('--field');
         final offset = options.value('--offset');
         final https = options.flag('--https');
+        final online = options.flag('--online');
         options.done();
         result = await client.command(command, {
           'query': query,
@@ -669,6 +671,7 @@ Future<void> main(List<String> arguments) async {
                 int.tryParse(offset) ??
                 (throw const FormatException('--offset must be a number')),
           'httpsOnly': https,
+          'online': online,
         });
       case 'bookmark':
         result = await client.command(command, {

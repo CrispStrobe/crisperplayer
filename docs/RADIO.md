@@ -111,6 +111,35 @@ Apple builds set `NSAllowsArbitraryLoadsForMedia` so that plain-HTTP stations
 can play. This exception covers AVFoundation media loads only, not other app
 traffic. Android already permits cleartext traffic for local servers.
 
+## Offline catalogue
+
+**Find stations** searches a bundled snapshot by default: the 30,000 most
+played stations that passed the directory's last check (about 2.3 MB,
+`assets/radio/stations.tsv.gz`, a gzip TSV with a `#snapshot` date). Searching
+it sends nothing; only a station you play is contacted, and the directory is
+not told about the play. Switch to **Online directory** (CLI: `--online`) for
+newer and rarer stations. The snapshot is decoded once, off the UI thread, on
+first search.
+
+Regenerate it before a release:
+
+```sh
+dart run tool/build_radio_catalogue.dart            # fetches from all.api
+dart run tool/build_radio_catalogue.dart --input saved.json --limit 30000
+```
+
+The tool keeps only http(s) streams without credentials, de-duplicates
+station ids and orders by popularity. Snapshot stream links can go stale;
+playback errors and automatic reconnects behave as for any station, and online
+search always reflects the live directory. About and the license page credit
+Radio Browser and state the public-domain data license.
+
+Other open station lists were considered: Radio Playlists and Verified Radio
+Streams (CC0) are derived from Radio Browser and add little; IPRD (MIT)
+publishes M3U lists that **Import M3U/PLS** already reads; OpenStations
+(CC BY 4.0) would need per-set attribution; Wikidata (CC0) is a candidate for
+later metadata enrichment, not streams.
+
 ## Community directory
 
 Search uses the public Radio Browser API. Following its client guidance, the
@@ -161,6 +190,3 @@ non-HTTP(S) locators and locators with embedded credentials.
 - A seekable live window (time-shift), enabled only when one really exists.
 - Device evidence for AirPlay 2 routing, the radio card picker and the
   separate live player under each portable processor.
-- An optional bundled offline catalogue (a filtered snapshot of the
-  public-domain directory, refreshed from the API) for browsing without the
-  network.

@@ -43,10 +43,11 @@ your IP address and the usual request headers and may log them. The app
 records no listening history for stations; saved stations, their names and
 links stay on your device and in your library backups.
 
-**Find stations** sends what you type to the community Radio Browser directory
-(radio-browser.info), together with your IP address. Playing a search result
-also tells the directory which station was played, which it uses to rank
-popular stations. Nothing from your library is sent. Saved stations do not
+**Find stations** searches a catalogue bundled with the app by default, which
+sends nothing. When you switch to **Online directory**, what you type is sent
+to the community Radio Browser directory (radio-browser.info), together with
+your IP address, and playing an online result also tells the directory which
+station was played, which it uses to rank popular stations. Nothing from your library is sent. Saved stations do not
 contact the directory.
 
 ## Podcasts

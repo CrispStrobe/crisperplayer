@@ -16,12 +16,26 @@ class RadioSearchScreen extends ConsumerStatefulWidget {
 class _RadioSearchScreenState extends ConsumerState<RadioSearchScreen> {
   final _query = TextEditingController();
   DirectoryField _field = DirectoryField.name;
+
+  /// Offline is the default: the bundled snapshot answers without any
+  /// network request. Online reaches the live directory for the long tail.
+  bool _online = false;
+  String _snapshot = '';
+
   bool _httpsOnly = false;
   List<DirectoryStation>? _results;
   bool _busy = false;
   bool _more = false;
   String? _error;
   int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(radioCatalogueProvider).data.then((data) {
+      if (mounted) setState(() => _snapshot = data.snapshot);
+    }, onError: (_) {});
+  }
 
   @override
   void dispose() {
@@ -40,9 +54,23 @@ class _RadioSearchScreenState extends ConsumerState<RadioSearchScreen> {
       if (!append) _results = null;
     });
     try {
-      final page = await ref
-          .read(radioDirectoryProvider)
-          .search(text, field: _field, offset: offset, httpsOnly: _httpsOnly);
+      final page = _online
+          ? await ref
+                .read(radioDirectoryProvider)
+                .search(
+                  text,
+                  field: _field,
+                  offset: offset,
+                  httpsOnly: _httpsOnly,
+                )
+          : await ref
+                .read(radioCatalogueProvider)
+                .search(
+                  text,
+                  field: _field,
+                  offset: offset,
+                  httpsOnly: _httpsOnly,
+                );
       if (!mounted || generation != _generation) return;
       setState(() {
         _results = [...(append ? _results ?? [] : []), ...page];
@@ -79,9 +107,10 @@ class _RadioSearchScreenState extends ConsumerState<RadioSearchScreen> {
   Future<void> _play(DirectoryStation station) async {
     final svc = ref.read(playbackProvider);
     final messenger = ScaffoldMessenger.of(context);
-    // Try a station without saving it. The directory counts the play, as its
-    // client guidance asks; that request never delays playback.
-    ref.read(radioDirectoryProvider).countClick(station.uuid);
+    // Try a station without saving it. In online mode the directory counts
+    // the play, as its client guidance asks; that request never delays
+    // playback. Offline results contact nobody but the station.
+    if (_online) ref.read(radioDirectoryProvider).countClick(station.uuid);
     try {
       await svc.playStation(
         RadioStation(
@@ -113,6 +142,32 @@ class _RadioSearchScreenState extends ConsumerState<RadioSearchScreen> {
       appBar: AppBar(title: const Text('Find stations')),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: SegmentedButton<bool>(
+              key: const ValueKey('directory-source'),
+              segments: const [
+                ButtonSegment(
+                  value: false,
+                  icon: Icon(Icons.offline_pin_outlined),
+                  label: Text('Offline catalogue'),
+                ),
+                ButtonSegment(
+                  value: true,
+                  icon: Icon(Icons.public),
+                  label: Text('Online directory'),
+                ),
+              ],
+              selected: {_online},
+              onSelectionChanged: (value) => setState(() {
+                _online = value.single;
+                _results = null;
+                _error = null;
+                _generation++;
+                _busy = false;
+              }),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: Row(
@@ -169,7 +224,7 @@ class _RadioSearchScreenState extends ConsumerState<RadioSearchScreen> {
           if (_busy && results == null) const LinearProgressIndicator(),
           Expanded(
             child: results == null
-                ? _Notice(error: _error)
+                ? _Notice(error: _error, online: _online, snapshot: _snapshot)
                 : results.isEmpty
                 ? const Center(child: Text('No stations found'))
                 : ListView.builder(
@@ -195,7 +250,7 @@ class _RadioSearchScreenState extends ConsumerState<RadioSearchScreen> {
                                   child: const Text('More results'),
                                 ),
                               const SizedBox(height: 8),
-                              const _Attribution(),
+                              _Attribution(snapshot: _online ? '' : _snapshot),
                             ],
                           ),
                         );
@@ -249,7 +304,9 @@ class _RadioSearchScreenState extends ConsumerState<RadioSearchScreen> {
 
 class _Notice extends StatelessWidget {
   final String? error;
-  const _Notice({this.error});
+  final bool online;
+  final String snapshot;
+  const _Notice({this.error, required this.online, required this.snapshot});
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -263,25 +320,32 @@ class _Notice extends StatelessWidget {
         Icon(Icons.travel_explore, size: 48, color: cs.primary),
         const SizedBox(height: 12),
         Text(
-          'Search the community Radio Browser directory. Your search text '
-          'and IP address are sent to its servers; playing a result also '
-          'tells the directory that the station was played. Nothing from '
-          'your library is sent.',
+          online
+              ? 'Search the live community Radio Browser directory. Your '
+                    'search text and IP address are sent to its servers; '
+                    'playing a result also tells the directory that the '
+                    'station was played. Nothing from your library is sent.'
+              : 'Search the most played stations of the community Radio '
+                    'Browser directory, bundled with the app. Searching sends '
+                    'nothing; only a station you play is contacted. Switch to '
+                    'the online directory for the newest and rarer stations.',
           textAlign: TextAlign.center,
           style: TextStyle(color: cs.onSurfaceVariant),
         ),
         const SizedBox(height: 12),
-        const _Attribution(),
+        _Attribution(snapshot: online ? '' : snapshot),
       ],
     );
   }
 }
 
 class _Attribution extends StatelessWidget {
-  const _Attribution();
+  final String snapshot;
+  const _Attribution({this.snapshot = ''});
   @override
   Widget build(BuildContext context) => Text(
-    'Station data: radio-browser.info, maintained by its community. '
+    'Station data: radio-browser.info, maintained by its community'
+    '${snapshot.isEmpty ? '' : ' (snapshot $snapshot, public domain)'}. '
     'Stations are not checked or endorsed by CrisperPlayer.',
     textAlign: TextAlign.center,
     style: Theme.of(context).textTheme.bodySmall,

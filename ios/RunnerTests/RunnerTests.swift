@@ -272,6 +272,24 @@ final class RunnerTests: XCTestCase {
     return try XCTUnwrap(output)
   }
 
+  /// Renders in small steps until `state` is reported, letting the refill
+  /// worker run between steps. Back-to-back renders starve the graph on a
+  /// slow simulator because the worker never gets a turn; a real stall still
+  /// fails when the deadline passes.
+  @discardableResult
+  private func portableRenderUntil(
+    _ player: CrisperPortableAudioPlayer, events: () -> [[AnyHashable: Any]], state: Int,
+    timeout: TimeInterval = 10
+  ) throws -> Bool {
+    let deadline = Date().addingTimeInterval(timeout)
+    while events().last?["processingState"] as? Int != state {
+      if Date() > deadline { return false }
+      _ = try portableRender(player, frames: 4096)
+      RunLoop.current.run(until: Date().addingTimeInterval(0.005))
+    }
+    return true
+  }
+
   func testPortableNodeClockExcludesStarvationSilence() throws {
     let url = try makePortableFixture(frames: 144_000)
     defer { try? FileManager.default.removeItem(at: url) }
@@ -296,14 +314,10 @@ final class RunnerTests: XCTestCase {
     _ = try portableCommand(player, "setVolume", ["volume": 1.0])
     XCTAssertEqual(events.last?["processingState"] as? Int, 2)
     XCTAssertEqual(events.last?["updatePosition"] as? Int, position)
-    _ = try portableRender(player, frames: 4096)
-    XCTAssertEqual(events.last?["processingState"] as? Int, 3,
-                   "Readiness returns only after scheduled PCM is rendered")
+    XCTAssertTrue(try portableRenderUntil(player, events: { events }, state: 3),
+                  "Readiness returns only after scheduled PCM is rendered")
     XCTAssertGreaterThan(try XCTUnwrap(events.last?["updatePosition"] as? Int), position)
-    for _ in 0..<128 {
-      if events.last?["processingState"] as? Int == 4 { break }
-      _ = try portableRender(player, frames: 4096)
-    }
+    try portableRenderUntil(player, events: { events }, state: 4)
     XCTAssertEqual(events.last?["processingState"] as? Int, 4)
     XCTAssertEqual(events.last?["updatePosition"] as? Int, 3_000_000)
   }
@@ -336,10 +350,7 @@ final class RunnerTests: XCTestCase {
       if !clearAll {
         XCTAssertEqual(events.last?["currentIndex"] as? Int, 1,
                        "Removing the active track skips the empty successor")
-        for _ in 0..<16 {
-          if events.last?["processingState"] as? Int == 4 { break }
-          _ = try portableRender(player, frames: 4096)
-        }
+        try portableRenderUntil(player, events: { events }, state: 4)
       }
       wait(for: [ended], timeout: 3)
       XCTAssertEqual(events.last?["processingState"] as? Int, 4)

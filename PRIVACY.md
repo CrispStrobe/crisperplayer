@@ -49,6 +49,16 @@ also tells the directory which station was played, which it uses to rank
 popular stations. Nothing from your library is sent. Saved stations do not
 contact the directory.
 
+## Podcasts
+
+Subscribing or refreshing contacts the publisher's feed server, and downloading
+an episode contacts the publisher's audio host and any measurement or CDN
+servers its links redirect through. They receive your IP address and the
+usual request headers and may log them. Subscriptions and episode lists stay
+on your device and in your library backups. A private feed's link usually
+contains a personal access token: the app keeps it in the system's secure
+storage, never in backups, and does not show it in the CLI.
+
 ## Direct audio links
 
 Opening or downloading a link contacts the audio host, which receives the media request, the URL including any signature, and ordinary network information such as your IP address. Host and browser caching or request logging depend on their policies. The native app retains the imported audio as a managed file. The Pages player holds an opened link for the current session. CrisperPlayer does not include these locators in library backups, listening history or analytics.

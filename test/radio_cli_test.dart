@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:crisperplayer/cli/control_client.dart';
 import 'package:crisperplayer/services/desktop_control_service.dart';
+import 'package:crisperplayer/services/podcast/podcast_service.dart';
 import 'package:crisperplayer/services/radio/radio_directory.dart';
 import 'package:crisperplayer/services/radio/radio_service.dart';
+import 'package:crisperplayer/services/server/credential_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
@@ -16,6 +18,20 @@ class _Http extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     requests.add(request.url);
     final directory = request.url.host.endsWith('radio-browser.info');
+    if (request.url.path.endsWith('.xml')) {
+      return http.StreamedResponse(
+        Stream.value(
+          utf8.encode(
+            '<rss version="2.0"><channel><title>Feed ${request.url.host}</title>'
+            '<item><title>Ep 1</title><guid>1</guid>'
+            '<enclosure url="https://cdn.example/1.mp3" type="audio/mpeg"/>'
+            '</item></channel></rss>',
+          ),
+        ),
+        200,
+        headers: {'content-type': 'application/rss+xml'},
+      );
+    }
     final body = directory
         ? jsonEncode([
             {
@@ -61,6 +77,14 @@ void main() {
       directory: RadioDirectory(
         client: web,
         discoverServers: () async => ['x.api.radio-browser.info'],
+      ),
+      podcasts: PodcastService(
+        h.db,
+        h.library,
+        privateFeeds: KeychainCredentialStore(
+          backend: MemoryCredentialStorage(),
+        ),
+        clientFactory: () => web,
       ),
     );
     await server.start();
@@ -159,6 +183,39 @@ void main() {
     );
     await expectLater(
       client.command('radio-add', {'link': 'ftp://bad.example/x'}),
+      throwsA(anything),
+    );
+  });
+
+  test('podcast commands never print a private feed link', () async {
+    final public =
+        await client.command('podcast-subscribe', {
+              'link': 'https://show.example/feed.xml',
+            })
+            as Map;
+    expect(public['title'], 'Feed show.example');
+    await client.command('podcast-subscribe', {
+      'link': 'https://members.example/token-SECRET.xml',
+      'private': true,
+    });
+    final list = await client.command('podcasts', {}) as List;
+    expect(list, hasLength(2));
+    expect(jsonEncode(list), isNot(contains('SECRET')));
+    expect(jsonEncode(list), contains('https://show.example/feed.xml'));
+
+    final refreshed = await client.command('podcast-refresh', {}) as List;
+    expect(refreshed, hasLength(2));
+    expect(jsonEncode(refreshed), isNot(contains('SECRET')));
+
+    final episodes =
+        await client.command('podcast-episodes', {'podcastId': public['id']})
+            as List;
+    expect(episodes.single, containsPair('title', 'Ep 1'));
+
+    await client.command('podcast-unsubscribe', {'podcastId': public['id']});
+    expect(await client.command('podcasts', {}), hasLength(1));
+    await expectLater(
+      client.command('podcast-episodes', {'podcastId': public['id']}),
       throwsA(anything),
     );
   });

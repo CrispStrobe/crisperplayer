@@ -88,6 +88,14 @@ Usage: crisperplayer [--control-file PATH] COMMAND [ARG]
   trail-return           Return to your saved place, paused
   trail-continue         Keep the reviewed position and continue playing
   bookmark [TITLE]       Bookmark the current position
+  podcasts               List podcast subscriptions
+  podcast-subscribe LINK  Subscribe to an RSS feed
+  podcast-subscribe - --private  Read a private feed link from stdin; it is
+                         kept in secure storage and never printed
+  podcast-refresh [ID]   Check one or all feeds for new episodes
+  podcast-episodes ID    List a podcast's episodes, newest first
+  podcast-download EPISODE_ID  Download an episode as an offline book
+  podcast-unsubscribe ID Remove a subscription (downloads stay)
   radio                  List saved radio stations (favorites first)
   radio-add LINK [--name NAME] [--not-favorite]
                          Save a stream or M3U/PLS playlist link
@@ -527,6 +535,43 @@ Future<void> main(List<String> arguments) async {
             }
             result = report;
         }
+      case 'podcasts':
+        if (args.isNotEmpty) {
+          throw const FormatException('podcasts takes no arguments');
+        }
+        result = await client.command(command, {});
+      case 'podcast-subscribe':
+        final private = args.remove('--private');
+        if (args.length != 1 || (private && args.single != '-')) {
+          throw const FormatException(
+            'Use podcast-subscribe LINK, or podcast-subscribe - --private '
+            'with the link on stdin',
+          );
+        }
+        final link = args.single == '-'
+            ? stdin.readLineSync(encoding: utf8)?.trim() ?? ''
+            : args.single;
+        result = await client.command(command, {
+          'link': link,
+          'private': private,
+        });
+      case 'podcast-refresh':
+        if (args.length > 1) {
+          throw const FormatException('podcast-refresh takes an optional ID');
+        }
+        result = await client.command(command, {
+          if (args.isNotEmpty) 'podcastId': args.single,
+        });
+      case 'podcast-episodes' || 'podcast-unsubscribe':
+        if (args.length != 1) {
+          throw FormatException('$command requires one podcast ID');
+        }
+        result = await client.command(command, {'podcastId': args.single});
+      case 'podcast-download':
+        if (args.length != 1) {
+          throw const FormatException('podcast-download requires EPISODE_ID');
+        }
+        result = await client.command(command, {'episodeId': args.single});
       case 'radio':
         if (args.isNotEmpty) {
           throw const FormatException('radio takes no arguments');

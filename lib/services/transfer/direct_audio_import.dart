@@ -23,6 +23,10 @@ class DirectAudioImport {
   final int maxBytes;
   final Duration timeout;
   final Duration maxDuration;
+
+  /// Podcast enclosures usually pass through measurement prefixes to a CDN
+  /// on another host. Each hop must still be HTTPS without credentials.
+  final bool allowCrossOriginRedirects;
   final _abort = Completer<void>();
   http.Client? _client;
   bool _started = false;
@@ -36,6 +40,7 @@ class DirectAudioImport {
     this.maxBytes = 2 * 1024 * 1024 * 1024,
     this.timeout = const Duration(seconds: 30),
     this.maxDuration = const Duration(hours: 2),
+    this.allowCrossOriginRedirects = false,
   }) : _newClient = clientFactory ?? http.Client.new;
 
   bool get canCancel => _transferring && !_abort.isCompleted;
@@ -158,7 +163,7 @@ class DirectAudioImport {
           );
         }
         final next = _validate(uri.resolve(location));
-        if (uri.origin != next.origin) {
+        if (!allowCrossOriginRedirects && uri.origin != next.origin) {
           throw const DirectAudioImportException(
             'The link redirects to a different server. Enter the final HTTPS audio link.',
           );

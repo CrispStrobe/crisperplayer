@@ -2,6 +2,7 @@ import 'package:crisp_storage/crisp_storage.dart'
     show SmbBackend, parseSmbBackend;
 
 import '../cli/control_protocol.dart';
+import 'podcast/podcast_service.dart';
 import 'radio/radio_directory.dart';
 import 'radio/radio_service.dart';
 import 'radio/station_playlist.dart';
@@ -42,6 +43,7 @@ class DesktopControlService {
   final SmbCheck smbCheck;
   final RadioService radio;
   final RadioDirectory directory;
+  final PodcastService? podcasts;
   final String _token = base64Url.encode(
     List<int>.generate(32, (_) => Random.secure().nextInt(256)),
   );
@@ -63,6 +65,7 @@ class DesktopControlService {
     SmbCheck? smbCheck,
     RadioService? radio,
     RadioDirectory? directory,
+    this.podcasts,
   }) : waveforms = waveforms ?? WaveformService.shared,
        smbCheck = smbCheck ?? SmbCheck(),
        radio = radio ?? RadioService(library.db),
@@ -789,6 +792,55 @@ class DesktopControlService {
         };
       case 'status':
         return _status();
+      case 'podcasts':
+        return [
+          for (final p in await _podcasts.podcasts())
+            {
+              'id': p.id,
+              'title': p.title,
+              'author': p.author,
+              'private': p.isPrivate,
+              // A private feed's link is a credential and is never shown.
+              if (!p.isPrivate) 'feedUrl': p.feedUrl,
+              'lastRefreshedAtMs': p.lastRefreshedAtMs,
+            },
+        ];
+      case 'podcast-subscribe':
+        final podcast = await _podcasts.subscribe(
+          _string(args, 'link'),
+          private: args['private'] == true,
+        );
+        return {'id': podcast.id, 'title': podcast.title};
+      case 'podcast-refresh':
+        final id = args['podcastId'];
+        if (id == null) {
+          return [for (final r in await _podcasts.refreshAll()) r.toJson()];
+        }
+        return (await _podcasts.refresh(_string(args, 'podcastId'))).toJson();
+      case 'podcast-episodes':
+        final id = _string(args, 'podcastId');
+        if (await _podcasts.podcast(id) == null) {
+          throw StateError('Podcast not found');
+        }
+        return [
+          for (final e in await _podcasts.episodes(id))
+            {
+              'id': e.id,
+              'title': e.title,
+              'publishedAtMs': e.publishedAtMs,
+              'durationMs': e.durationMs,
+              'bookId': e.bookId,
+            },
+        ];
+      case 'podcast-download':
+        return {'bookId': await _podcasts.download(_string(args, 'episodeId'))};
+      case 'podcast-unsubscribe':
+        final id = _string(args, 'podcastId');
+        if (await _podcasts.podcast(id) == null) {
+          throw StateError('Podcast not found');
+        }
+        await _podcasts.unsubscribe(id);
+        return {'unsubscribed': id};
       case 'radio-list':
         return [for (final s in await radio.stations()) _stationJson(s)];
       case 'radio-add':
@@ -979,6 +1031,9 @@ class DesktopControlService {
     }
     return _status();
   }
+
+  PodcastService get _podcasts =>
+      podcasts ?? (throw StateError('Podcasts are not available'));
 
   Map<String, Object?> _stationJson(RadioStation station) => {
     'id': station.id,

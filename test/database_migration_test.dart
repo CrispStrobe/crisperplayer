@@ -6,7 +6,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  for (final prior in [1, 2, 3, 4, 5, 6, 7, 8]) {
+  for (final prior in [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
     test(
       'version-$prior library upgrades without losing books or bookmarks',
       () async {
@@ -38,6 +38,10 @@ void main() {
             ),
           );
           // Reconstruct the actual older schema, including pre-coverage v5.
+          if (prior < 10) {
+            await db.customStatement('DROP TABLE podcast_episodes');
+            await db.customStatement('DROP TABLE podcasts');
+          }
           if (prior < 9) await db.customStatement('DROP TABLE radio_stations');
           if (prior < 7) {
             await db.customStatement('DROP TABLE listening_journal');
@@ -96,7 +100,7 @@ void main() {
           final version = await db
               .customSelect('PRAGMA user_version')
               .getSingle();
-          expect(version.read<int>('user_version'), 9);
+          expect(version.read<int>('user_version'), 10);
           expect(await db.select(db.radioStations).get(), isEmpty);
           expect(migrated.mediaType, 'audiobook');
           expect(migrated.albumArtist, '');
@@ -165,6 +169,8 @@ void main() {
                 ),
               );
         }
+        await db.customStatement('DROP TABLE podcast_episodes');
+        await db.customStatement('DROP TABLE podcasts');
         await db.customStatement('DROP TABLE radio_stations');
         await db.customStatement('DROP TABLE listening_journal');
         await db.customStatement('DROP TABLE playback_coverage');

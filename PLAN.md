@@ -69,6 +69,16 @@ Select one track per PR after the dependencies are available. These use the user
 > optional bundled offline catalogue built from the
 > public-domain directory data. [Radio](docs/RADIO.md)
 
+> **CP-04a checkpoint.** RSS subscriptions with iTunes fields, per-feed GUID
+> scope with enclosure fallback, conditional refresh that keeps episodes a
+> publisher removed, de-duplicated on-demand downloads into the library and
+> private feeds held only in secure storage (absent from the database,
+> backups and CLI output; enclosures re-read at download time) are implemented
+> in the native GUI and CLI. Enclosure downloads may follow HTTPS redirects to
+> other hosts (measurement prefixes, CDNs); http:// enclosures are fetched
+> over https. Remaining: a live smoke check against a real feed, and CP-04b.
+> [Podcasts](docs/PODCASTS.md)
+
 ## Release and validation work
 
 - **Desktop AAC.** The project's license audit records unresolved patent coverage for its bundled Windows/Linux Glint AAC-LC path. Qualify the proposed Windows OS decoder and select a distributable Linux configuration before promoting affected binaries. Independent MP3/WAV work can use existing supported paths. Record source and actual artifact evidence separately. [Codec assessment](docs/AUDIO_PATENTS.md) · [Dependency policy](docs/LICENSE_POLICY.md)

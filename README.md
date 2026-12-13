@@ -92,6 +92,15 @@ yet. Stations also appear in Android Auto and CarPlay. On iOS the player shows
 the AirPlay button, and all audio can go to AirPlay 2 speakers. See
 [internet radio behavior and limits](docs/RADIO.md).
 
+## Podcasts
+
+Open **Podcasts** from the library and subscribe with a show's RSS feed link.
+Episodes are listed newest first; **Download** stores one as an offline book
+that plays, resumes and bookmarks like any other. The app checks a feed only
+when you subscribe or tap refresh. Turn on **Private feed** for paid or member
+links: the link stays in secure storage and is left out of backups. See
+[podcast behavior](docs/PODCASTS.md).
+
 ## Precise speed controls
 
 Choose exact playback rates from **0.50× to 3.00×**, adjust in **0.05×** steps,

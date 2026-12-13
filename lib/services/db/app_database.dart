@@ -190,6 +190,53 @@ class RadioStations extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Podcast subscriptions. A private feed's locator lives only in secure
+/// storage: [feedUrl] is empty and [isPrivate] is set.
+class Podcasts extends Table {
+  TextColumn get id => text()();
+  TextColumn get title => text()();
+  TextColumn get author => text().withDefault(const Constant(''))();
+  TextColumn get description => text().withDefault(const Constant(''))();
+  TextColumn get feedUrl => text().withDefault(const Constant(''))();
+  BoolColumn get isPrivate => boolean().withDefault(const Constant(false))();
+  TextColumn get homepage => text().withDefault(const Constant(''))();
+  TextColumn get imageUrl => text().withDefault(const Constant(''))();
+  TextColumn get etag => text().withDefault(const Constant(''))();
+  TextColumn get lastModified => text().withDefault(const Constant(''))();
+  IntColumn get lastRefreshedAtMs => integer().nullable()();
+  IntColumn get addedAtMs => integer()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Episodes are keyed by their GUID (or enclosure) scoped to one podcast.
+/// Private-feed enclosures are not stored; they are re-read from the feed.
+class PodcastEpisodes extends Table {
+  TextColumn get id => text()();
+  TextColumn get podcastId => text().customConstraint(
+    'NOT NULL REFERENCES podcasts(id) ON DELETE CASCADE',
+  )();
+  TextColumn get episodeKey => text()();
+  TextColumn get title => text()();
+  TextColumn get enclosureUrl => text().withDefault(const Constant(''))();
+  TextColumn get mimeType => text().withDefault(const Constant(''))();
+  IntColumn get lengthBytes => integer().nullable()();
+  IntColumn get publishedAtMs => integer().nullable()();
+  IntColumn get durationMs => integer().nullable()();
+  TextColumn get description => text().withDefault(const Constant(''))();
+  IntColumn get feedOrder => integer()();
+  TextColumn get bookId => text().nullable().customConstraint(
+    'NULL REFERENCES books(id) ON DELETE SET NULL',
+  )();
+  IntColumn get firstSeenAtMs => integer()();
+  @override
+  Set<Column> get primaryKey => {id};
+  @override
+  List<Set<Column>> get uniqueKeys => [
+    {podcastId, episodeKey},
+  ];
+}
+
 @DriftDatabase(
   tables: [
     Books,
@@ -203,13 +250,15 @@ class RadioStations extends Table {
     PlaybackQueue,
     RemoteLinks,
     RadioStations,
+    Podcasts,
+    PodcastEpisodes,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'crisperplayer'));
   AppDatabase.forTesting(super.e);
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
@@ -270,6 +319,10 @@ class AppDatabase extends _$AppDatabase {
         // Every earlier import was long-form; mediaType defaults to audiobook.
       }
       if (from < 9) await m.createTable(radioStations);
+      if (from < 10) {
+        await m.createTable(podcasts);
+        await m.createTable(podcastEpisodes);
+      }
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
@@ -636,6 +689,14 @@ class AppDatabase extends _$AppDatabase {
     final coverage = await select(playbackCoverage).get();
     final journal = await select(listeningJournal).get();
     final stations = await select(radioStations).get();
+    // Private feeds and their episodes never leave the device in a backup.
+    final publicPodcasts = await (select(
+      podcasts,
+    )..where((p) => p.isPrivate.equals(false))).get();
+    final publicIds = publicPodcasts.map((p) => p.id).toSet();
+    final episodes = (await select(
+      podcastEpisodes,
+    ).get()).where((e) => publicIds.contains(e.podcastId)).toList();
     return {
       'version': schemaVersion,
       'queue': (await queue()).map((e) => e.toJson()).toList(),
@@ -647,6 +708,8 @@ class AppDatabase extends _$AppDatabase {
       'playbackCoverage': coverage.map((range) => range.toJson()).toList(),
       'listeningJournal': journal.map((entry) => entry.toJson()).toList(),
       'radioStations': stations.map((station) => station.toJson()).toList(),
+      'podcasts': publicPodcasts.map((podcast) => podcast.toJson()).toList(),
+      'podcastEpisodes': episodes.map((episode) => episode.toJson()).toList(),
       'exportedAt': DateTime.now().toIso8601String(),
       'books': bks
           .map(
@@ -739,6 +802,8 @@ class AppDatabase extends _$AppDatabase {
       'playbackCoverage',
       'listeningJournal',
       'radioStations',
+      'podcasts',
+      'podcastEpisodes',
     ]) {
       if (data[key] != null && data[key] is! List) {
         throw FormatException('Invalid $key');
@@ -824,7 +889,52 @@ class AppDatabase extends _$AppDatabase {
       }
       stations.add(station);
     }
+    bool httpUrl(String value) {
+      final uri = Uri.tryParse(value);
+      return uri != null &&
+          {'http', 'https'}.contains(uri.scheme) &&
+          uri.host.isNotEmpty &&
+          uri.userInfo.isEmpty;
+    }
+
+    final podcastRows = <Podcast>[];
+    for (final row in data['podcasts'] as List? ?? []) {
+      if (row is! Map) throw const FormatException('Invalid podcast');
+      final Podcast podcast;
+      try {
+        podcast = Podcast.fromJson(row.cast<String, dynamic>());
+      } on TypeError {
+        throw const FormatException('Invalid podcast');
+      }
+      if (podcast.id.isEmpty ||
+          podcast.isPrivate ||
+          !httpUrl(podcast.feedUrl)) {
+        throw const FormatException('Invalid podcast');
+      }
+      // Validators describe the server's copy at export time; refetch fully.
+      podcastRows.add(podcast.copyWith(etag: '', lastModified: ''));
+    }
+    final episodeRows = <PodcastEpisode>[];
+    for (final row in data['podcastEpisodes'] as List? ?? []) {
+      if (row is! Map) throw const FormatException('Invalid podcast episode');
+      final PodcastEpisode episode;
+      try {
+        episode = PodcastEpisode.fromJson(row.cast<String, dynamic>());
+      } on TypeError {
+        throw const FormatException('Invalid podcast episode');
+      }
+      if (episode.id.isEmpty ||
+          episode.episodeKey.isEmpty ||
+          !podcastRows.any((p) => p.id == episode.podcastId) ||
+          !httpUrl(episode.enclosureUrl)) {
+        throw const FormatException('Invalid podcast episode');
+      }
+      episodeRows.add(episode);
+    }
     await transaction(() async {
+      for (final podcast in podcastRows) {
+        await into(podcasts).insertOnConflictUpdate(podcast);
+      }
       for (final station in stations) {
         await into(radioStations).insertOnConflictUpdate(station);
       }
@@ -999,6 +1109,14 @@ class AppDatabase extends _$AppDatabase {
       }
       for (final entry in journal) {
         await saveJournalEntry(entry, restoring: true);
+      }
+      // Episodes follow books so a downloaded episode keeps its book link.
+      for (final episode in episodeRows) {
+        final linked =
+            episode.bookId != null && await getBook(episode.bookId!) != null;
+        await into(podcastEpisodes).insertOnConflictUpdate(
+          linked ? episode : episode.copyWith(bookId: const Value(null)),
+        );
       }
     });
   }

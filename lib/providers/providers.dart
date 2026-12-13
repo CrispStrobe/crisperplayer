@@ -13,6 +13,8 @@ import '../services/settings_service.dart';
 import '../services/audio/playback_service.dart';
 import '../services/share_intake_service.dart';
 import '../services/radio/radio_directory.dart';
+import '../services/podcast/podcast_service.dart';
+import '../services/server/credential_store.dart';
 import '../services/radio/radio_service.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -60,6 +62,16 @@ final playbackProvider = Provider<PlaybackService>((ref) {
 
 final radioServiceProvider = Provider<RadioService>(
   (ref) => RadioService(ref.watch(appDatabaseProvider)),
+);
+
+/// Podcast subscriptions. main() overrides it with the app's credential
+/// backend so private feed links share the configured secure store.
+final podcastServiceProvider = Provider<PodcastService>(
+  (ref) => PodcastService(
+    ref.watch(appDatabaseProvider),
+    ref.watch(libraryServiceProvider),
+    privateFeeds: KeychainCredentialStore(key: PodcastService.privateFeedsKey),
+  ),
 );
 
 /// The community station directory. The User-Agent names the app and its

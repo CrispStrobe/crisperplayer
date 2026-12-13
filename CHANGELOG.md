@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Added **podcast subscriptions** by publisher RSS link (CP-04a): episodes
+  newest first, conditional refresh (ETag/Last-Modified), GUIDs scoped per
+  feed with enclosure fallback, and on-demand offline download into the
+  library (author set to the show). Repeated or concurrent downloads reuse one
+  book. **Private feeds** keep their link in secure storage only; neither the
+  link nor its episodes enter backups, the database or CLI output. Desktop CLI:
+  `podcasts`, `podcast-subscribe`, `podcast-refresh`, `podcast-episodes`,
+  `podcast-download`, `podcast-unsubscribe`. Database schema 10.
 - Added desktop CLI **radio** commands (`radio`, `radio-add`, `radio-import`,
   `radio-export`, `radio-search`, `radio-play`, `radio-stop`,
   `radio-favorite`, `radio-rename`, `radio-delete`); `status` reports the

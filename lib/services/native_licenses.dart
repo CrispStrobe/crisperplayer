@@ -38,6 +38,14 @@ void registerNativeLicenses() {
       'GNU GPL 3.0 (supplement to LGPL 3.0)',
     ], await rootBundle.loadString('assets/licenses/GPL-3.0.txt'));
     yield const LicenseEntryWithLineBreaks(
+      ['Radio Browser station data'],
+      'The bundled offline station catalogue (assets/radio/stations.tsv.gz) '
+      'is a snapshot of station data from the Radio Browser community '
+      'directory, https://www.radio-browser.info/, which states: '
+      '"Data license: public domain". Built with '
+      'tool/build_radio_catalogue.dart. No logos or broadcasts included.',
+    );
+    yield const LicenseEntryWithLineBreaks(
       ['SQLite'],
       'SQLite is in the public domain. Source and dedication: https://www.sqlite.org/copyright.html',
     );

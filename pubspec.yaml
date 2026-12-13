@@ -100,3 +100,4 @@ flutter:
   assets:
     - assets/branding/app-icon-source.png
     - assets/licenses/
+    - assets/radio/

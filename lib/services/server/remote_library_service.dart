@@ -18,6 +18,7 @@ import 'package:uuid/uuid.dart';
 
 import '../library_service.dart';
 import 'credential_store.dart';
+import 'audiobookshelf_client.dart';
 import 'remote_client.dart';
 import 'progress_notifications.dart';
 import '../db/app_database.dart';
@@ -543,13 +544,29 @@ class RemoteLibraryService extends ChangeNotifier {
       _checkPaused();
       job.phase = 'importing';
       _changed();
-      importedId = await library.importFiles(
-        files,
-        title: job.file ? p.basenameWithoutExtension(job.title) : job.title,
-        author: job.author.isEmpty ? null : job.author,
-      );
+      final serverBook = job.file ? null : await client.serverBook(job.path);
+      importedId = serverBook?.music == true
+          ? await library.importMusic(
+              files,
+              albumTitle: serverBook!.title.isEmpty
+                  ? job.title
+                  : serverBook.title,
+              artist: serverBook.author.isEmpty
+                  ? (job.author.isEmpty ? null : job.author)
+                  : serverBook.author,
+            )
+          : await library.importFiles(
+              files,
+              title: job.file
+                  ? p.basenameWithoutExtension(job.title)
+                  : job.title,
+              author: job.author.isEmpty ? null : job.author,
+            );
       if (importedId == null) {
         throw const RemoteException('No book was imported.');
+      }
+      if (serverBook != null && !serverBook.music) {
+        await _applyServerBook(importedId, serverBook);
       }
       await db
           .into(db.remoteLinks)
@@ -575,6 +592,58 @@ class RemoteLibraryService extends ChangeNotifier {
       _active = null;
       _changed();
     }
+  }
+
+  /// Uses the server's title, author and chapters (in book time, mapped to
+  /// the downloaded track each one starts in) for an Audiobookshelf book.
+  Future<void> _applyServerBook(String bookId, ServerBook info) async {
+    final db = library.db;
+    await library.editBook(bookId, {
+      if (info.title.isNotEmpty) 'title': info.title,
+      if (info.author.isNotEmpty) 'author': info.author,
+    });
+    if (info.chapters.isEmpty) return;
+    final starts = <({int start, String path, int index})>[];
+    final tracks = await db.tracksFor(bookId);
+    if (tracks.isNotEmpty && tracks.every((t) => t.durationMs != null)) {
+      var cursor = 0;
+      for (final t in tracks) {
+        starts.add((start: cursor, path: t.filePath, index: t.trackIndex));
+        cursor += t.durationMs!;
+      }
+    } else {
+      final seen = <int>{};
+      for (final c in await db.chaptersFor(bookId)) {
+        if (c.filePath != null && seen.add(c.trackIndex)) {
+          starts.add((
+            start: c.startMs,
+            path: c.filePath!,
+            index: c.trackIndex,
+          ));
+        }
+      }
+      starts.sort((a, b) => a.start.compareTo(b.start));
+    }
+    if (starts.isEmpty) return;
+    await db.replaceChapters(bookId, [
+      for (final c in info.chapters)
+        () {
+          final ms = c.start.inMilliseconds;
+          final track = starts.lastWhere(
+            (t) => t.start <= ms,
+            orElse: () => starts.first,
+          );
+          return ChaptersCompanion.insert(
+            id: const Uuid().v4(),
+            bookId: bookId,
+            title: c.title,
+            startMs: ms,
+            endMs: c.end.inMilliseconds,
+            filePath: Value(track.path),
+            trackIndex: Value(track.index),
+          );
+        }(),
+    ]);
   }
 
   Future<void> _complete(RemoteDownload job) async {

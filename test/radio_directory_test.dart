@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:crisperplayer/providers/providers.dart';
 import 'package:crisperplayer/screens/radio_screen.dart';
 import 'package:crisperplayer/screens/radio_search_screen.dart';
 import 'package:crisperplayer/services/db/app_database.dart';
+import 'package:crisperplayer/services/radio/radio_catalogue.dart';
 import 'package:crisperplayer/services/radio/radio_directory.dart';
 import 'package:crisperplayer/services/radio/radio_service.dart';
 import 'package:flutter/material.dart';
@@ -238,27 +240,56 @@ void main() {
       ProviderScope(
         overrides: [
           playbackProvider.overrideWithValue(h.playback),
+          stationLogosProvider.overrideWithValue(false),
           radioServiceProvider.overrideWithValue(radio),
           radioDirectoryProvider.overrideWithValue(directory),
+          radioCatalogueProvider.overrideWithValue(_catalogue()),
           radioStationsProvider.overrideWith((ref) => stationList.stream),
         ],
         child: const MaterialApp(home: RadioSearchScreen()),
       ),
     );
+    // The screen opens by browsing the catalogue, decoded in real time.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Online directory'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('IP address are sent'), findsOneWidget);
+    await tester.tap(find.text('Offline catalogue'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Offline Jazz'), findsOneWidget, reason: 'browse view');
+    await tester.tap(find.text('Online directory'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pumpAndSettle();
     expect(find.textContaining('IP address are sent'), findsOneWidget);
 
+    // Typing filters after a short pause; no search button.
     await tester.enterText(
       find.byKey(const ValueKey('directory-query')),
       'jazz',
     );
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Search'));
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    });
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Jazz Classics'), findsOneWidget);
-    expect(find.textContaining('not encrypted'), findsOneWidget);
+    expect(find.byTooltip('Not encrypted (HTTP)'), findsOneWidget);
+    expect(
+      server.requests.last.url.queryParameters['name'],
+      'jazz',
+      reason: 'the typed text reaches the directory',
+    );
     expect(find.textContaining('radio-browser.info'), findsOneWidget);
 
     await tester.runAsync(() async {
@@ -275,7 +306,7 @@ void main() {
     expect(find.byTooltip('In your stations'), findsOneWidget);
 
     await tester.runAsync(() async {
-      await tester.tap(find.text('Plain HTTP Talk'));
+      await tester.tap(find.byTooltip('Play Plain HTTP Talk'));
       await h.flush();
       await Future<void>.delayed(const Duration(milliseconds: 20));
     });
@@ -291,4 +322,306 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.runAsync(h.dispose);
   });
+
+  test('the offline catalogue parses, searches and pages locally', () async {
+    final catalogue = _catalogue();
+    final data = await catalogue.data;
+    expect(data.snapshot, '2026-12-13');
+    expect(data.stations, hasLength(3), reason: 'the ftp row is dropped');
+    expect(
+      (await catalogue.search(
+        'jazz',
+        field: DirectoryField.tag,
+      )).map((s) => s.name),
+      ['Offline Jazz', 'Plain Jazz'],
+    );
+    expect(
+      await catalogue.search(
+        'jazz',
+        field: DirectoryField.tag,
+        httpsOnly: true,
+      ),
+      hasLength(1),
+    );
+    expect(
+      (await catalogue.search(
+        'de',
+        field: DirectoryField.countryCode,
+      )).single.name,
+      'Deutsche Welle',
+    );
+    expect(
+      (await catalogue.search('JAZZ offline')).single.format,
+      'AAC 96 kbps',
+    );
+    expect(await catalogue.search('jazz', offset: 50), isEmpty);
+    expect(
+      () => RadioCatalogue.parse(gzip.encode(utf8.encode('#columns\tx\n'))),
+      throwsA(isA<RadioDirectoryException>()),
+    );
+  });
+
+  testWidgets('browsing shows popular stations without typing; chips filter', (
+    tester,
+  ) async {
+    final h = PlaybackHarness();
+    await tester.runAsync(h.init);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          playbackProvider.overrideWithValue(h.playback),
+          stationLogosProvider.overrideWithValue(false),
+          radioServiceProvider.overrideWithValue(RadioService(h.db)),
+          radioCatalogueProvider.overrideWithValue(_catalogue()),
+          radioStationsProvider.overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: const MaterialApp(home: RadioSearchScreen()),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    // Most played first, no query typed.
+    expect(find.text('Offline Jazz'), findsOneWidget);
+    expect(find.text('Deutsche Welle'), findsOneWidget);
+    expect(find.text('Plain Jazz'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'news'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Deutsche Welle'), findsOneWidget);
+    expect(find.text('Offline Jazz'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(h.dispose);
+  });
+
+  test(
+    'browse filters by exact tag and country; top tags are counted',
+    () async {
+      final catalogue = _catalogue();
+      expect((await catalogue.data).topTags.first, 'jazz');
+      expect((await catalogue.browse(tag: 'JAZZ')).map((s) => s.name), [
+        'Offline Jazz',
+        'Plain Jazz',
+      ]);
+      expect(
+        (await catalogue.browse(tag: 'smooth')).map((s) => s.name),
+        isEmpty,
+        reason: 'browse matches whole tags',
+      );
+      expect(
+        (await catalogue.browse(countryCode: 'fr')).single.name,
+        'Plain Jazz',
+      );
+      expect((await catalogue.data).countries, containsAll(['US', 'DE', 'FR']));
+    },
+  );
+
+  test('filters combine text, region, language, quality and sort', () async {
+    final c = _catalogue();
+    Future<List<String>> names(StationFilter f) async =>
+        (await c.query(f)).map((s) => s.name).toList();
+    expect(await names(const StationFilter()), [
+      'Offline Jazz',
+      'Deutsche Welle',
+      'Plain Jazz',
+    ]);
+    // Partial words narrow by name or genre as you type.
+    expect(await names(const StationFilter(text: 'jaz')), [
+      'Offline Jazz',
+      'Plain Jazz',
+    ]);
+    expect(await names(const StationFilter(text: 'smoo')), ['Offline Jazz']);
+    expect(await names(const StationFilter(text: 'welle jazz')), isEmpty);
+    expect(await names(const StationFilter(countryCode: 'de')), [
+      'Deutsche Welle',
+    ]);
+    expect(await names(const StationFilter(language: 'French')), [
+      'Plain Jazz',
+    ]);
+    expect(await names(const StationFilter(minBitrate: 96)), [
+      'Offline Jazz',
+      'Deutsche Welle',
+    ]);
+    expect(await names(const StationFilter(sort: StationSort.bitrate)), [
+      'Deutsche Welle',
+      'Offline Jazz',
+      'Plain Jazz',
+    ]);
+    expect(await names(const StationFilter(sort: StationSort.name)), [
+      'Deutsche Welle',
+      'Offline Jazz',
+      'Plain Jazz',
+    ]);
+    expect(await names(const StationFilter(text: 'jazz', httpsOnly: true)), [
+      'Offline Jazz',
+    ]);
+    final data = await c.data;
+    expect(data.languages, isEmpty, reason: 'fewer than 5 stations each');
+  });
+
+  test('online filters map to directory parameters', () async {
+    final server = _Server((_) => _json('[]'));
+    final directory = RadioDirectory(
+      client: server,
+      discoverServers: () async => ['x.api.radio-browser.info'],
+    );
+    await directory.query(
+      const StationFilter(
+        text: 'rock',
+        countryCode: 'us',
+        language: 'english',
+        minBitrate: 192,
+        httpsOnly: true,
+        sort: StationSort.bitrate,
+      ),
+    );
+    final q = server.requests.single.url.queryParameters;
+    expect(q['name'], 'rock');
+    expect(q['countrycode'], 'US');
+    expect(q['language'], 'english');
+    expect(q['bitrateMin'], '192');
+    expect(q['is_https'], 'true');
+    expect(q['order'], 'bitrate');
+    expect(q['reverse'], 'true');
+  });
+
+  test('logo addresses are read and kept only over HTTPS', () async {
+    const rows = [
+      '#snapshot\t2026-12-13',
+      '#columns\tuuid\tname\turl\thomepage\ttags\tcountrycode\tlanguage\tcodec\tbitrate\thls\tfavicon',
+      'a\tLogo FM\thttps://a.example/live\t\t\tDE\tgerman\tMP3\t128\t\thttps://a.example/logo.png',
+      'b\tPlain FM\thttps://b.example/live\t\t\tDE\tgerman\tMP3\t128\t\thttp://b.example/logo.png',
+    ];
+    final data = RadioCatalogue.parse(
+      gzip.encode(utf8.encode(rows.join('\n'))),
+    );
+    expect(data.stations.map((s) => s.logoUrl), [
+      'https://a.example/logo.png',
+      '',
+    ]);
+  });
+
+  test('saving keeps format, quality, region and logo', () async {
+    final h = PlaybackHarness();
+    await h.init();
+    final radio = RadioService(h.db);
+    final station = (await _catalogue().query(
+      const StationFilter(countryCode: 'DE'),
+    )).single;
+    final saved = await radio.save(
+      name: station.name,
+      streamUrl: station.streamUrl,
+      details: DirectoryStation(
+        uuid: station.uuid,
+        name: station.name,
+        streamUrl: station.streamUrl,
+        countryCode: station.countryCode,
+        language: station.language,
+        codec: station.codec,
+        bitrate: station.bitrate,
+        tags: station.tags,
+        logoUrl: 'https://dw.example/logo.png',
+      ),
+    );
+    expect(saved.codec, 'MP3');
+    expect(saved.bitrate, 128);
+    expect(saved.countryCode, 'DE');
+    expect(saved.language, 'german');
+    expect(saved.tags, 'news');
+    expect(saved.logoUrl, 'https://dw.example/logo.png');
+    expect(saved.directoryUuid, 'u2');
+    // Saving the same stream again does not erase what is known.
+    final again = await radio.save(name: 'DW', streamUrl: station.streamUrl);
+    expect(again.codec, 'MP3');
+    expect((await radio.stations()).single.bitrate, 128);
+    await h.dispose();
+  });
+
+  test('the bundled catalogue asset is valid', () async {
+    final data = RadioCatalogue.parse(
+      await File(RadioCatalogue.asset).readAsBytes(),
+    );
+    expect(data.stations.length, greaterThan(10000));
+    expect(data.source, contains('Radio Browser'));
+    expect(
+      data.stations.map((s) => s.uuid).toSet(),
+      hasLength(data.stations.length),
+    );
+    expect(
+      data.stations.where((s) => s.logoUrl.isNotEmpty).length,
+      greaterThan(1000),
+    );
+    expect(data.countries, containsAll(['DE', 'GB', 'US', 'FR', 'TR']));
+    expect(data.languages, containsAll(['german', 'english', 'french']));
+  });
+
+  testWidgets('offline results play without contacting the directory', (
+    tester,
+  ) async {
+    final h = PlaybackHarness();
+    await tester.runAsync(h.init);
+    final server = _Server((request) => _json('[]'));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          playbackProvider.overrideWithValue(h.playback),
+          stationLogosProvider.overrideWithValue(false),
+          radioServiceProvider.overrideWithValue(RadioService(h.db)),
+          radioDirectoryProvider.overrideWithValue(
+            RadioDirectory(
+              client: server,
+              discoverServers: () async => ['x.api.radio-browser.info'],
+            ),
+          ),
+          radioCatalogueProvider.overrideWithValue(_catalogue()),
+          radioStationsProvider.overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: const MaterialApp(home: RadioSearchScreen()),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('snapshot 2026-12-13'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('directory-query')),
+      'welle',
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Offline Jazz'), findsNothing, reason: 'typing filters');
+    await tester.runAsync(() async {
+      await tester.tap(find.byTooltip('Play Deutsche Welle'));
+      await h.flush();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    });
+    expect(h.playback.currentStation?.name, 'Deutsche Welle');
+    expect(server.requests, isEmpty);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(h.dispose);
+  });
+}
+
+RadioCatalogue _catalogue() {
+  const rows = [
+    '#source\tRadio Browser (radio-browser.info)',
+    '#snapshot\t2026-12-13',
+    '#columns\tuuid\tname\turl\thomepage\ttags\tcountrycode\tlanguage\tcodec\tbitrate\thls',
+    'u1\tOffline Jazz\thttps://jazz.example/live\thttps://jazz.example/\tjazz,smooth jazz\tUS\tenglish\tAAC\t96\t',
+    'u2\tDeutsche Welle\thttps://dw.example/live\t\tnews\tDE\tgerman\tMP3\t128\t',
+    'u3\tPlain Jazz\thttp://plain.example:8000/;\tjavascript:x\tjazz\tFR\tfrench\tMP3\t64\t',
+    'u4\tBroken\tftp://x.example/\t\t\t\t\t\t0\t',
+  ];
+  final bytes = gzip.encode(utf8.encode(rows.join('\n')));
+  return RadioCatalogue(load: () async => bytes);
 }

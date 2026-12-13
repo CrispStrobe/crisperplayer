@@ -4,6 +4,61 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Audiobookshelf** (CP-03a): connect as a normal user (password, or API
+  key), browse book libraries page by page, and download a book's tracks in
+  server order with its title, authors and chapters. Downloads happen once;
+  listen-only accounts get a clear refusal. Shared with the CLI.
+- **Navidrome / Subsonic** servers: browse artists, albums and songs and
+  download albums as offline music (salted-token or API-key sign-in; the
+  password is never sent). Accounts without the download role are told so.
+- **Podcast automatic downloads** per show, on refresh, newest first (three
+  per show and refresh), within a storage limit set in Settings (default
+  1 GB, usage shown); nothing is deleted automatically. CLI: `podcast-auto`.
+- **Podcast chapters and transcripts** (Podcasting 2.0): publisher JSON
+  chapters replace embedded ones on download; timed transcripts (WebVTT, SRT,
+  JSON) open from the player, follow playback and seek on tap. A missing or
+  broken extra file never blocks the episode. Database schema 14.
+- **Find podcasts**: search Apple Podcasts (no account) or Podcast Index
+  (with your own free API key, kept in secure storage; trending shows when
+  nothing is typed), see details and subscribe to the publisher's RSS feed.
+  Feeds' Podcasting 2.0 `podcast:license` is stored and shown (schema 13).
+  Optional podcast artwork shares the station-logo setting.
+- **Radio station gallery**: type to filter instantly by name or genre;
+  filter by region (with flags), language and minimum bitrate; sort by
+  popularity, name or quality; HTTPS only. Stations show badges for country,
+  connection (HTTPS/HTTP), format, bitrate/quality and HLS, and tapping one
+  opens its details. Saved stations keep these details (schema 12); stations
+  added by link record the format and bitrate their stream announces.
+  Optional station logos (Settings, off by default; loaded from the stations'
+  own servers).
+- Fixed stations that stayed on "Connecting…" while already playing: an
+  advancing position now counts as playing.
+- iOS onboarding no longer asks for Android-only notification and audio-file
+  permissions, which iOS could never grant (and which therefore never
+  appeared in Settings). It explains that iOS asks for Local Network access
+  when you first connect to a NAS or Plex server.
+- Added **LibriVox** search and import (CP-05): search public-domain
+  audiobooks by title or author with a language filter, see readers,
+  translators and the catalog link, and add a project as one offline
+  multi-part book in catalog order. A title imports once (database schema
+  11). CLI: `librivox-search`, `librivox-import`.
+- Added a bundled **offline station catalogue**: the 30,000 most played
+  stations from the public-domain Radio Browser data, searched locally by
+  default (no network, no play reports); **Online directory** and
+  `radio-search --online` reach the live directory. Rebuilt with
+  `tool/build_radio_catalogue.dart`. About and the license page credit Radio
+  Browser.
+- Added **podcast subscriptions** by publisher RSS link (CP-04a): episodes
+  newest first, conditional refresh (ETag/Last-Modified), GUIDs scoped per
+  feed with enclosure fallback, and on-demand offline download into the
+  library (author set to the show). Repeated or concurrent downloads reuse one
+  book. **Private feeds** keep their link in secure storage only; neither the
+  link nor its episodes enter backups, the database or CLI output. Desktop CLI:
+  `podcasts`, `podcast-subscribe`, `podcast-refresh`, `podcast-episodes`,
+  `podcast-download`, `podcast-unsubscribe`. Database schema 10.
+- Added **OPML** import and export of podcast subscriptions (GUI toolbar and
+  `podcast-import-opml` / `podcast-export-opml`). Export never includes
+  private feeds; import merges duplicates and reports unreachable feeds.
 - Added desktop CLI **radio** commands (`radio`, `radio-add`, `radio-import`,
   `radio-export`, `radio-search`, `radio-play`, `radio-stop`,
   `radio-favorite`, `radio-rename`, `radio-delete`); `status` reports the

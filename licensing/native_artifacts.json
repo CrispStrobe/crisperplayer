@@ -293,7 +293,7 @@
         },
         {
           "path": "lib/services/native_licenses.dart",
-          "sha256": "6e85f6f4f829fd80fa9d1a5ad5801e89bb3a7713aa8f0d302f33fd01d8d37e3a",
+          "sha256": "3f02242ccb883cd241eb94aafce066f96250b9d69cf48b7235579d6d0b2b8efa",
           "note": "Registers portable DSP notices and the platform/native component notices in the in-app license registry."
         },
         {
@@ -447,7 +447,7 @@
         },
         {
           "path": "lib/services/native_licenses.dart",
-          "sha256": "6e85f6f4f829fd80fa9d1a5ad5801e89bb3a7713aa8f0d302f33fd01d8d37e3a",
+          "sha256": "3f02242ccb883cd241eb94aafce066f96250b9d69cf48b7235579d6d0b2b8efa",
           "note": "Registers Android DSP notices and the prepared exact NDK notice asset in the app license registry."
         },
         {

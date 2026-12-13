@@ -2,6 +2,9 @@ import 'package:crisp_storage/crisp_storage.dart'
     show SmbBackend, parseSmbBackend;
 
 import '../cli/control_protocol.dart';
+import 'catalog/librivox.dart';
+import 'podcast/podcast_service.dart';
+import 'radio/radio_catalogue.dart';
 import 'radio/radio_directory.dart';
 import 'radio/radio_service.dart';
 import 'radio/station_playlist.dart';
@@ -42,6 +45,10 @@ class DesktopControlService {
   final SmbCheck smbCheck;
   final RadioService radio;
   final RadioDirectory directory;
+  final RadioCatalogue catalogue;
+  final PodcastService? podcasts;
+  final LibriVoxImporter? libriVox;
+  final _libriVoxResults = <String, LibriVoxBook>{};
   final String _token = base64Url.encode(
     List<int>.generate(32, (_) => Random.secure().nextInt(256)),
   );
@@ -63,10 +70,14 @@ class DesktopControlService {
     SmbCheck? smbCheck,
     RadioService? radio,
     RadioDirectory? directory,
+    RadioCatalogue? catalogue,
+    this.podcasts,
+    this.libriVox,
   }) : waveforms = waveforms ?? WaveformService.shared,
        smbCheck = smbCheck ?? SmbCheck(),
        radio = radio ?? RadioService(library.db),
-       directory = directory ?? RadioDirectory();
+       directory = directory ?? RadioDirectory(),
+       catalogue = catalogue ?? RadioCatalogue();
 
   Future<void> start() async {
     if (_server != null) throw StateError('Desktop control is already running');
@@ -789,6 +800,118 @@ class DesktopControlService {
         };
       case 'status':
         return _status();
+      case 'librivox-search':
+        final importer =
+            libriVox ?? (throw StateError('LibriVox is not available'));
+        final field = args['field'] == 'author'
+            ? LibriVoxField.author
+            : LibriVoxField.title;
+        final offset = args['offset'] ?? 0;
+        if (offset is! int || offset < 0) {
+          throw const FormatException('offset must be a whole number');
+        }
+        final books = await importer.client.search(
+          _string(args, 'query'),
+          field: field,
+          language: args['language'] is String
+              ? args['language'] as String
+              : '',
+          offset: offset,
+        );
+        for (final b in books) {
+          if (_libriVoxResults.length > 500) _libriVoxResults.clear();
+          _libriVoxResults[b.id] = b;
+        }
+        return [
+          for (final b in books)
+            {
+              'id': b.id,
+              'title': b.title,
+              'authors': b.authorNames,
+              'translators': [for (final t in b.translators) t.name],
+              'readers': b.readers,
+              'language': b.language,
+              'durationSeconds': b.duration.inSeconds,
+              'catalogUrl': b.catalogUrl?.toString(),
+              'importedBookId': await importer.importedBook(b.id),
+            },
+        ];
+      case 'librivox-import':
+        final importer =
+            libriVox ?? (throw StateError('LibriVox is not available'));
+        final book = _libriVoxResults[_string(args, 'id')];
+        if (book == null) {
+          throw StateError('Search for the title first (librivox-search)');
+        }
+        return {'bookId': await importer.import(book)};
+      case 'podcasts':
+        return [
+          for (final p in await _podcasts.podcasts())
+            {
+              'id': p.id,
+              'title': p.title,
+              'author': p.author,
+              'private': p.isPrivate,
+              // A private feed's link is a credential and is never shown.
+              if (!p.isPrivate) 'feedUrl': p.feedUrl,
+              'lastRefreshedAtMs': p.lastRefreshedAtMs,
+              'autoDownload': p.autoDownload,
+              if (p.license.isNotEmpty) 'license': p.license,
+            },
+        ];
+      case 'podcast-auto':
+        final id = _string(args, 'podcastId');
+        if (await _podcasts.podcast(id) == null) {
+          throw StateError('Podcast not found');
+        }
+        final on = args['on'];
+        if (on is! bool) throw const FormatException('on must be true/false');
+        await _podcasts.setAutoDownload(id, on);
+        return {'podcastId': id, 'autoDownload': on};
+      case 'podcast-subscribe':
+        final podcast = await _podcasts.subscribe(
+          _string(args, 'link'),
+          private: args['private'] == true,
+        );
+        return {'id': podcast.id, 'title': podcast.title};
+      case 'podcast-refresh':
+        final id = args['podcastId'];
+        if (id == null) {
+          return [for (final r in await _podcasts.refreshAll()) r.toJson()];
+        }
+        return (await _podcasts.refresh(_string(args, 'podcastId'))).toJson();
+      case 'podcast-episodes':
+        final id = _string(args, 'podcastId');
+        if (await _podcasts.podcast(id) == null) {
+          throw StateError('Podcast not found');
+        }
+        return [
+          for (final e in await _podcasts.episodes(id))
+            {
+              'id': e.id,
+              'title': e.title,
+              'publishedAtMs': e.publishedAtMs,
+              'durationMs': e.durationMs,
+              'bookId': e.bookId,
+            },
+        ];
+      case 'podcast-download':
+        return {'bookId': await _podcasts.download(_string(args, 'episodeId'))};
+      case 'podcast-import-opml':
+        final text = _string(args, 'text');
+        if (text.length > PodcastService.maxFeedBytes) {
+          throw const FormatException('The OPML file is too large');
+        }
+        return (await _podcasts.importOpml(text)).toJson();
+      case 'podcast-export-opml':
+        return {'opml': PodcastService.exportOpml(await _podcasts.podcasts())};
+      case 'podcast-unsubscribe':
+        final id = _string(args, 'podcastId');
+        if (await _podcasts.podcast(id) == null) {
+          throw StateError('Podcast not found');
+        }
+        await _podcasts.unsubscribe(id);
+        return {'unsubscribed': id};
       case 'radio-list':
         return [for (final s in await radio.stations()) _stationJson(s)];
       case 'radio-add':
@@ -851,12 +974,16 @@ class DesktopControlService {
         if (offset is! int || offset < 0) {
           throw const FormatException('offset must be a whole number');
         }
-        final results = await directory.search(
-          _string(args, 'query'),
-          field: field,
-          offset: offset,
-          httpsOnly: args['httpsOnly'] == true,
-        );
+        // Offline by default: the bundled snapshot sends nothing anywhere.
+        final results =
+            await (args['online'] == true
+                ? directory.search
+                : catalogue.search)(
+              _string(args, 'query'),
+              field: field,
+              offset: offset,
+              httpsOnly: args['httpsOnly'] == true,
+            );
         return [
           for (final s in results)
             {
@@ -979,6 +1106,9 @@ class DesktopControlService {
     }
     return _status();
   }
+
+  PodcastService get _podcasts =>
+      podcasts ?? (throw StateError('Podcasts are not available'));
 
   Map<String, Object?> _stationJson(RadioStation station) => {
     'id': station.id,

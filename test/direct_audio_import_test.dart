@@ -140,14 +140,18 @@ void main() {
     await db.close();
     await root.delete(recursive: true);
   });
-  DirectAudioImport job({int maxBytes = 1024 * 1024, Duration? timeout}) =>
-      DirectAudioImport(
-        library,
-        temporaryDirectory: staging,
-        clientFactory: () => _LoopbackClient(server.port, requests),
-        maxBytes: maxBytes,
-        timeout: timeout ?? const Duration(seconds: 5),
-      );
+  DirectAudioImport job({
+    int maxBytes = 1024 * 1024,
+    Duration? timeout,
+    bool crossOrigin = false,
+  }) => DirectAudioImport(
+    library,
+    allowCrossOriginRedirects: crossOrigin,
+    temporaryDirectory: staging,
+    clientFactory: () => _LoopbackClient(server.port, requests),
+    maxBytes: maxBytes,
+    timeout: timeout ?? const Duration(seconds: 5),
+  );
   final failsSafely = throwsA(
     isA<DirectAudioImportException>().having(
       (e) => e.toString(),
@@ -242,6 +246,20 @@ void main() {
       expect(await staging.list().isEmpty, isTrue);
     },
   );
+
+  test('podcast mode follows HTTPS redirects to another host only', () async {
+    final id = await job(
+      crossOrigin: true,
+    ).importUrl('$origin/external?token=$signature');
+    expect(id, isNotNull);
+    expect(requests.last.host, 'elsewhere.example');
+    expect(requests.last.scheme, 'https');
+    await expectLater(
+      job(crossOrigin: true).importUrl('$origin/downgrade'),
+      failsSafely,
+    );
+    expect(requests.where((u) => u.scheme != 'https'), isEmpty);
+  });
 
   test(
     'declared and chunked byte limits, short bodies, web pages and HTTP failures leave no book',

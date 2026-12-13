@@ -65,9 +65,44 @@ Select one track per PR after the dependencies are available. These use the user
 > with Radio Browser directory search, AirPlay (long-form session and an iOS
 > route picker), car/watch station access and a separate live player for
 > Apple portable processors. Remaining: live fixtures and AirPlay exercised on
-> device, Windows/Linux playback after CP-02d, a seekable live window and an
-> optional bundled offline catalogue built from the
-> public-domain directory data. [Radio](docs/RADIO.md)
+> device, Windows/Linux playback after CP-02d and a seekable live window. The
+> bundled offline catalogue (30,000 most played stations from the
+> public-domain directory data, searched locally by default, rebuilt with
+> `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)
+
+> **CP-08 (offline part).** Subsonic/OpenSubsonic servers browse and
+> download albums as offline music with token or API-key sign-in and the
+> download role respected. Streaming and play reporting wait for CP-02c.
+> [Subsonic](docs/SUBSONIC.md)
+
+> **CP-03a checkpoint.** Audiobookshelf connects as a normal user
+> (password with session renewal, or API key), pages through book
+> libraries, downloads multi-track books once in server order with server
+> chapters, and refuses listen-only accounts clearly; GUI and CLI share the
+> connection. A live run against a pinned server image and its recorded
+> version remain. [Audiobookshelf](docs/AUDIOBOOKSHELF.md)
+
+> **CP-05 checkpoint.** LibriVox search (title prefix, author, local
+> language filter, paced and cached), details with authors, translators,
+> readers, catalog link and the territorial rights note, and one-time import
+> of a project's RSS audio as one book in catalog order are implemented in
+> the GUI and CLI, with fixtures in CI and a recorded live smoke check.
+> [LibriVox](docs/LIBRIVOX.md)
+
+> **CP-04a checkpoint.** RSS subscriptions with iTunes fields, per-feed GUID
+> scope with enclosure fallback, conditional refresh that keeps episodes a
+> publisher removed, de-duplicated on-demand downloads into the library and
+> private feeds held only in secure storage (absent from the database,
+> backups and CLI output; enclosures re-read at download time) are implemented
+> in the native GUI and CLI. Enclosure downloads may follow HTTPS redirects to
+> other hosts (measurement prefixes, CDNs); http:// enclosures are fetched
+> over https. Parsing was smoke-checked against two large public feeds, and
+> a real enclosure's four cross-host HTTPS redirects were traced. CP-04b
+> is implemented: OPML import/export of public subscriptions (private feeds
+> never exported), per-show automatic downloads within a storage limit that
+> never deletes, and publisher JSON chapters and timed transcripts that open
+> at the right moment; a missing auxiliary file leaves the episode playable.
+> [Podcasts](docs/PODCASTS.md)
 
 ## Release and validation work
 

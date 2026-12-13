@@ -7,7 +7,28 @@ import 'package:http/http.dart' as http;
 class StationEntry {
   final Uri url;
   final String? title;
-  const StationEntry(this.url, [this.title]);
+
+  /// What the stream itself announced (Content-Type, icy-br), when known.
+  final String codec;
+  final int bitrate;
+  final bool hls;
+  const StationEntry(
+    this.url, [
+    this.title,
+    this.codec = '',
+    this.bitrate = 0,
+    this.hls = false,
+  ]);
+
+  /// The format name for an audio Content-Type, or empty.
+  static String codecFor(String contentType) => switch (contentType) {
+    'audio/mpeg' || 'audio/mp3' || 'audio/mpeg3' => 'MP3',
+    'audio/aac' || 'audio/aacp' || 'audio/x-aac' || 'audio/mp4' => 'AAC',
+    'audio/ogg' || 'application/ogg' || 'audio/vorbis' => 'OGG',
+    'audio/opus' => 'OPUS',
+    'audio/flac' || 'audio/x-flac' => 'FLAC',
+    _ => '',
+  };
 }
 
 /// Why a station link could not be used. The message is shown to the listener.
@@ -184,7 +205,15 @@ abstract final class StationPlaylist {
             'The station answered with HTTP ${response.statusCode}',
           );
         }
-        return StationEntry(url);
+        final bitrate = RegExp(
+          r'^\d+',
+        ).firstMatch(response.headers['icy-br'] ?? '')?.group(0);
+        return StationEntry(
+          url,
+          null,
+          StationEntry.codecFor(type),
+          int.tryParse(bitrate ?? '') ?? 0,
+        );
       }
       if (response.statusCode >= 400) {
         unawaited(response.stream.listen(null).cancel());
@@ -200,7 +229,7 @@ abstract final class StationPlaylist {
         }
       }
       final text = utf8.decode(bytes, allowMalformed: true);
-      if (isHls(text)) return StationEntry(url);
+      if (isHls(text)) return StationEntry(url, null, '', 0, true);
       final entries = parse(text, base: url);
       if (entries.isEmpty) {
         throw const StationLinkException(

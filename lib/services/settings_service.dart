@@ -67,6 +67,17 @@ class SettingsService extends ChangeNotifier {
     _changed(_p.setString('android_speed_processing', value));
   }
 
+  /// Storage limit for automatic podcast downloads, in MB.
+  int get podcastStorageLimitMb =>
+      _p.getInt('podcast_storage_limit_mb') ?? 1024;
+  set podcastStorageLimitMb(int value) =>
+      _changed(_p.setInt('podcast_storage_limit_mb', value));
+
+  /// Station logos come from each station's own server, so loading them
+  /// tells that server your IP address. Off until the listener opts in.
+  bool get showStationLogos => _p.getBool('show_station_logos') ?? false;
+  set showStationLogos(bool value) =>
+      _changed(_p.setBool('show_station_logos', value));
   bool get showWaveform => _p.getBool('show_waveform') ?? true;
   set showWaveform(bool value) => _changed(_p.setBool('show_waveform', value));
   double get volume => (_p.getDouble('volume') ?? 1.0).clamp(0.0, 1.0);

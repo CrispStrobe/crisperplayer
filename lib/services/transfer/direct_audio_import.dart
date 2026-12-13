@@ -23,6 +23,10 @@ class DirectAudioImport {
   final int maxBytes;
   final Duration timeout;
   final Duration maxDuration;
+
+  /// Podcast enclosures usually pass through measurement prefixes to a CDN
+  /// on another host. Each hop must still be HTTPS without credentials.
+  final bool allowCrossOriginRedirects;
   final _abort = Completer<void>();
   http.Client? _client;
   bool _started = false;
@@ -36,6 +40,7 @@ class DirectAudioImport {
     this.maxBytes = 2 * 1024 * 1024 * 1024,
     this.timeout = const Duration(seconds: 30),
     this.maxDuration = const Duration(hours: 2),
+    this.allowCrossOriginRedirects = false,
   }) : _newClient = clientFactory ?? http.Client.new;
 
   bool get canCancel => _transferring && !_abort.isCompleted;
@@ -76,7 +81,40 @@ class DirectAudioImport {
     String? title,
     void Function(int received, int? total)? onProgress,
     void Function()? onImporting,
-  }) async {
+  }) => _run(url, onProgress, (audio) async {
+    onImporting?.call();
+    final name = title?.trim();
+    final id = await library.importFiles([
+      audio.path,
+    ], title: name == null || name.isEmpty ? null : name);
+    if (id == null) {
+      throw const DirectAudioImportException(
+        'The audio file could not be imported.',
+      );
+    }
+    return id;
+  });
+
+  /// Downloads one audio file into [destination] as `<baseName><ext>`
+  /// without importing it, so several files can become one book.
+  Future<File> downloadTo(
+    String url,
+    Directory destination,
+    String baseName, {
+    void Function(int received, int? total)? onProgress,
+  }) => _run(
+    url,
+    onProgress,
+    (audio) => audio.rename(
+      p.join(destination.path, '$baseName${p.extension(audio.path)}'),
+    ),
+  );
+
+  Future<T> _run<T>(
+    String url,
+    void Function(int received, int? total)? onProgress,
+    Future<T> Function(File audio) finish,
+  ) async {
     if (_started) throw StateError('This audio import has already started.');
     _started = true;
     _transferring = true;
@@ -97,17 +135,7 @@ class DirectAudioImport {
       _checkTransfer();
       _transferring = false;
       _client?.close();
-      onImporting?.call();
-      final name = title?.trim();
-      final id = await library.importFiles([
-        audio.path,
-      ], title: name == null || name.isEmpty ? null : name);
-      if (id == null) {
-        throw const DirectAudioImportException(
-          'The audio file could not be imported.',
-        );
-      }
-      return id;
+      return await finish(audio);
     } on DirectAudioImportException {
       rethrow;
     } on TimeoutException {
@@ -158,7 +186,7 @@ class DirectAudioImport {
           );
         }
         final next = _validate(uri.resolve(location));
-        if (uri.origin != next.origin) {
+        if (!allowCrossOriginRedirects && uri.origin != next.origin) {
           throw const DirectAudioImportException(
             'The link redirects to a different server. Enter the final HTTPS audio link.',
           );

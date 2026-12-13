@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
 
 import '../db/app_database.dart';
+import 'radio_directory.dart';
 import 'station_playlist.dart';
 
 /// Saved stations and the link handling around them. Playback is owned by
@@ -46,6 +47,14 @@ class RadioService {
       name: _name(name) ?? entry.title ?? url.host,
       streamUrl: entry.url,
       favorite: favorite,
+      details: DirectoryStation(
+        uuid: '',
+        name: '',
+        streamUrl: entry.url,
+        codec: entry.codec,
+        bitrate: entry.bitrate,
+        hls: entry.hls,
+      ),
     );
   }
 
@@ -79,28 +88,63 @@ class RadioService {
     required Uri streamUrl,
     bool favorite = true,
     String homepage = '',
+    DirectoryStation? details,
   }) async {
     final url = StationPlaylist.parseStreamUrl(streamUrl.toString());
     final existing = await (db.select(
       db.radioStations,
     )..where((s) => s.streamUrl.equals(url.toString()))).getSingleOrNull();
     if (existing != null) {
+      var updated = existing;
+      if (details != null) updated = _withDetails(existing, details);
       if (favorite && !existing.favorite) {
-        await setFavorite(existing.id, true);
-        return existing.copyWith(favorite: true);
+        updated = updated.copyWith(favorite: true);
       }
-      return existing;
+      if (updated != existing) {
+        await db.update(db.radioStations).replace(updated);
+      }
+      return updated;
     }
-    final station = RadioStation(
-      id: const Uuid().v4(),
-      name: _name(name) ?? url.host,
-      streamUrl: url.toString(),
-      homepage: homepage,
-      favorite: favorite,
-      addedAtMs: now().millisecondsSinceEpoch,
+    final station = _withDetails(
+      RadioStation(
+        id: const Uuid().v4(),
+        name: _name(name) ?? url.host,
+        streamUrl: url.toString(),
+        homepage: homepage,
+        favorite: favorite,
+        addedAtMs: now().millisecondsSinceEpoch,
+        codec: '',
+        bitrate: 0,
+        hls: false,
+        countryCode: '',
+        language: '',
+        tags: '',
+        logoUrl: '',
+        directoryUuid: '',
+      ),
+      details,
     );
     await db.into(db.radioStations).insert(station);
     return station;
+  }
+
+  /// Fills unknown details from [d]; what is already known stays.
+  static RadioStation _withDetails(RadioStation s, DirectoryStation? d) {
+    if (d == null) return s;
+    String pick(String current, String next) =>
+        current.isNotEmpty ? current : next.trim();
+    final codec = d.codec.toUpperCase() == 'UNKNOWN' ? '' : d.codec;
+    return s.copyWith(
+      homepage: pick(s.homepage, d.homepage),
+      codec: pick(s.codec, codec.toUpperCase()),
+      bitrate: s.bitrate > 0 ? s.bitrate : d.bitrate,
+      hls: s.hls || d.hls,
+      countryCode: pick(s.countryCode, d.countryCode.toUpperCase()),
+      language: pick(s.language, d.language),
+      tags: pick(s.tags, d.tags.take(8).join(',')),
+      logoUrl: pick(s.logoUrl, DirectoryStation.safeLogo(d.logoUrl)),
+      directoryUuid: pick(s.directoryUuid, d.uuid),
+    );
   }
 
   Future<void> rename(String id, String name) async {

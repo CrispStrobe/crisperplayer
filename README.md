@@ -1,7 +1,7 @@
 # CrisperPlayer
 
 A local-first audiobook and music player for Android, iOS, macOS, Windows and Linux.
-Keep your place, organize your books and albums, and download from Plex, Filen, Internxt, Nextcloud or your NAS for offline listening.
+Keep your place, organize your books and albums, and download from Audiobookshelf, Navidrome/Subsonic, Plex, Filen, Internxt, Nextcloud or your NAS for offline listening.
 
 [**Download the native apps and CLI**](https://github.com/CrispStrobe/crisperplayer/releases/latest) · [**Listen in your browser**](https://crispstrobe.github.io/crisperplayer/) · [Installation and release automation](docs/RELEASES.md)
 
@@ -79,7 +79,8 @@ smart rewind and automatic bookmarks remain audiobook-only. See
 ## Internet radio
 
 Open **Radio** from the library to keep a list of live stations. **Find
-stations** searches the community Radio Browser directory. **Add station**
+stations** searches a bundled offline catalogue of popular stations, or the
+live community Radio Browser directory. **Add station**
 accepts a stream link or a broadcaster's M3U/PLS playlist link; the toolbar
 imports a playlist file and exports starred stations as M3U. Playing a station
 saves the current book's place first and records no progress, history or
@@ -91,6 +92,25 @@ Android, iOS and macOS; Windows and Linux can manage stations but not play them
 yet. Stations also appear in Android Auto and CarPlay. On iOS the player shows
 the AirPlay button, and all audio can go to AirPlay 2 speakers. See
 [internet radio behavior and limits](docs/RADIO.md).
+
+## Podcasts
+
+Open **Podcasts** from the library and **Find podcasts** in Apple Podcasts
+(no account) or Podcast Index (with your own free key), or subscribe with a
+show's RSS feed link.
+Episodes are listed newest first; **Download** stores one as an offline book
+that plays, resumes and bookmarks like any other. The app checks a feed only
+when you subscribe or tap refresh. Turn on **Private feed** for paid or member
+links: the link stays in secure storage and is left out of backups. See
+[podcast behavior](docs/PODCASTS.md).
+
+## LibriVox audiobooks
+
+From **Podcasts**, open **LibriVox** to search thousands of free
+public-domain audiobooks read by volunteers, by title or author, and filter by
+language. **Add to library** downloads a title once as an offline book with
+its parts in order; the details show readers, translators and the catalog
+page. See [LibriVox](docs/LIBRIVOX.md).
 
 ## Precise speed controls
 
@@ -208,7 +228,7 @@ before app-store or binary distribution. Existing license notices are preserved.
 - Plex music-library albums and WebDAV/SFTP/SMB NAS folders download as offline books; files stream to disk and credentials stay in platform secure storage. Mounted shares can be imported as folders on desktop.
 - JSON metadata export/import. Exports do not contain audio files; restoring on another device still requires accessible audio files.
 
-Plex, Filen, Internxt, Nextcloud, WebDAV, SFTP and SMB support browsing and offline downloads. Optional [progress sync](docs/CLOUD_SYNC.md) supports Plex and encrypted files in your own cloud folder. The Pages browser player supports local files and temporary direct HTTPS playback.
+Audiobookshelf ([details](docs/AUDIOBOOKSHELF.md)), Navidrome and other Subsonic servers ([details](docs/SUBSONIC.md)), Plex, Filen, Internxt, Nextcloud, WebDAV, SFTP and SMB support browsing and offline downloads. Optional [progress sync](docs/CLOUD_SYNC.md) supports Plex and encrypted files in your own cloud folder. The Pages browser player supports local files and temporary direct HTTPS playback.
 
 ## Playback controls
 

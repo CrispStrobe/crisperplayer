@@ -89,11 +89,15 @@ class _AppAboutDialogState extends State<AppAboutDialog> {
             _link('Website and downloads', appWebsite),
             _section(
               'Privacy',
-              'Your library, listening position, bookmarks and history are stored on this device. Audio imports are copied into app storage. Server connections contact only the Plex or NAS address you configure; credentials use the platform secure store. There is no analytics or automatic cross-device sync. Metadata exports do not include your audio files or server passwords.',
+              'Your library, listening position, bookmarks and history are stored on this device. Audio imports are copied into app storage. Server connections contact only the servers you configure; credentials use the platform secure store. Radio stations, podcast feeds and the online station directory are contacted only when you play, subscribe, refresh or search online. There is no analytics or automatic cross-device sync. Metadata exports do not include your audio files or server passwords.',
             ),
             _section(
               'Playback and storage',
               'Android, iOS and macOS use native audio playback. Windows and Linux use direct Dart playback with Glint decoding and native audio output. The local database uses SQLite. SMB2/3 access uses libsmb2 through dart_smb2. Codec support depends on the platform and decoder.',
+            ),
+            _section(
+              'Radio station data',
+              'The offline station catalogue and online station search use data from the Radio Browser community directory (radio-browser.info), which publishes its station data in the public domain. Stations are run by their broadcasters and are not checked or endorsed by CrisperPlayer. No station logos or broadcasts are bundled.',
             ),
             _section(
               'Disclaimer',

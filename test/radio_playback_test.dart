@@ -81,6 +81,32 @@ void main() {
     expect(h.backend.playing, isTrue);
   });
 
+  test(
+    'a stream stuck in buffering shows playing once audio advances',
+    () async {
+      await h.playback.playStation(station);
+      h.backend.buffer();
+      await h.flush();
+      expect(h.playback.state.status, PlaybackStatus.loading);
+
+      // The native player still says "buffering", but audio is being heard.
+      h.backend.move(const Duration(seconds: 1));
+      h.clock = h.clock.add(const Duration(seconds: 1));
+      h.backend.move(const Duration(seconds: 2));
+      await h.flush();
+      expect(h.playback.state.status, PlaybackStatus.playing);
+      h.backend.buffer();
+      await h.flush();
+      expect(h.playback.state.status, PlaybackStatus.playing);
+
+      // A real stall: no progress for longer than the window.
+      h.clock = h.clock.add(const Duration(seconds: 5));
+      h.backend.buffer();
+      await h.flush();
+      expect(h.playback.state.status, PlaybackStatus.loading);
+    },
+  );
+
   test('a dropped stream reconnects, then gives up honestly', () async {
     await h.playback.playStation(station);
     h.backend.drop();

@@ -23,6 +23,9 @@ class DirectoryStation {
   final int bitrate;
   final bool hls;
 
+  /// The station's own logo (HTTPS), or empty. Loaded only on request.
+  final String logoUrl;
+
   const DirectoryStation({
     required this.uuid,
     required this.name,
@@ -34,7 +37,27 @@ class DirectoryStation {
     this.codec = '',
     this.bitrate = 0,
     this.hls = false,
+    this.logoUrl = '',
   });
+
+  /// Lower-case spoken languages ("german,english" lists several).
+  List<String> get languages => [
+    for (final l in language.toLowerCase().split(','))
+      if (l.trim().isNotEmpty) l.trim(),
+  ];
+
+  /// Keeps a logo address only when it is a plain HTTPS URL.
+  static String safeLogo(String value) {
+    final uri = Uri.tryParse(value.trim());
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        value.length > 300) {
+      return '';
+    }
+    return value.trim();
+  }
 
   /// Returns null for rows without a usable HTTP(S) stream.
   static DirectoryStation? fromJson(Map<String, dynamic> json) {
@@ -78,6 +101,7 @@ class DirectoryStation {
       codec: text('codec'),
       bitrate: json['bitrate'] is int ? json['bitrate'] as int : 0,
       hls: json['hls'] == 1 || json['hls'] == true,
+      logoUrl: safeLogo(text('favicon')),
     );
   }
 
@@ -86,6 +110,85 @@ class DirectoryStation {
     if (codec.isNotEmpty && codec.toUpperCase() != 'UNKNOWN') codec,
     if (bitrate > 0) '$bitrate kbps',
   ].join(' ');
+}
+
+/// How browse results are ordered.
+enum StationSort {
+  popular('Most played'),
+  name('Name'),
+  bitrate('Best quality');
+
+  final String label;
+  const StationSort(this.label);
+}
+
+/// Everything the station gallery can narrow by. Empty means "all".
+class StationFilter {
+  final String text;
+  final String? countryCode;
+  final String? language;
+  final String? tag;
+
+  /// Minimum bitrate in kbps; 0 means any (stations without a reported
+  /// bitrate are then included).
+  final int minBitrate;
+  final bool httpsOnly;
+  final StationSort sort;
+
+  const StationFilter({
+    this.text = '',
+    this.countryCode,
+    this.language,
+    this.tag,
+    this.minBitrate = 0,
+    this.httpsOnly = false,
+    this.sort = StationSort.popular,
+  });
+
+  List<String> get words => [
+    for (final w in text.trim().toLowerCase().split(RegExp(r'\s+')))
+      if (w.isNotEmpty) w,
+  ];
+
+  StationFilter copyWith({
+    String? text,
+    String? Function()? countryCode,
+    String? Function()? language,
+    String? Function()? tag,
+    int? minBitrate,
+    bool? httpsOnly,
+    StationSort? sort,
+  }) => StationFilter(
+    text: text ?? this.text,
+    countryCode: countryCode != null ? countryCode() : this.countryCode,
+    language: language != null ? language() : this.language,
+    tag: tag != null ? tag() : this.tag,
+    minBitrate: minBitrate ?? this.minBitrate,
+    httpsOnly: httpsOnly ?? this.httpsOnly,
+    sort: sort ?? this.sort,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is StationFilter &&
+      other.text == text &&
+      other.countryCode == countryCode &&
+      other.language == language &&
+      other.tag == tag &&
+      other.minBitrate == minBitrate &&
+      other.httpsOnly == httpsOnly &&
+      other.sort == sort;
+
+  @override
+  int get hashCode => Object.hash(
+    text,
+    countryCode,
+    language,
+    tag,
+    minBitrate,
+    httpsOnly,
+    sort,
+  );
 }
 
 /// What a directory query matches on.
@@ -162,6 +265,36 @@ class RadioDirectory {
 
   /// Searches the directory, most-played first, hiding stations the
   /// directory's own checks found broken.
+  /// The online counterpart of [RadioCatalogue.query]. Text is matched
+  /// against station names by the directory.
+  Future<List<DirectoryStation>> query(
+    StationFilter filter, {
+    int offset = 0,
+  }) async {
+    final text = filter.text.trim();
+    if (text.length > 100) {
+      throw const RadioDirectoryException('The search is too long');
+    }
+    return _stations({
+      if (text.isNotEmpty) 'name': text,
+      if (filter.countryCode != null)
+        'countrycode': filter.countryCode!.toUpperCase(),
+      if (filter.language != null) 'language': filter.language!,
+      if (filter.tag != null) ...{'tag': filter.tag!, 'tagExact': 'true'},
+      if (filter.minBitrate > 0) 'bitrateMin': '${filter.minBitrate}',
+      'hidebroken': 'true',
+      'order': switch (filter.sort) {
+        StationSort.popular => 'clickcount',
+        StationSort.name => 'name',
+        StationSort.bitrate => 'bitrate',
+      },
+      'reverse': filter.sort == StationSort.name ? 'false' : 'true',
+      'limit': '$pageSize',
+      'offset': '${math.max(0, offset)}',
+      if (filter.httpsOnly) 'is_https': 'true',
+    });
+  }
+
   Future<List<DirectoryStation>> search(
     String query, {
     DirectoryField field = DirectoryField.name,
@@ -189,6 +322,12 @@ class RadioDirectory {
       'offset': '${math.max(0, offset)}',
       if (httpsOnly) 'is_https': 'true',
     };
+    return _stations(parameters);
+  }
+
+  Future<List<DirectoryStation>> _stations(
+    Map<String, String> parameters,
+  ) async {
     final key = Uri(queryParameters: parameters).query;
     final cached = _cache[key];
     if (cached != null && now().difference(cached.$1) < cacheFor) {

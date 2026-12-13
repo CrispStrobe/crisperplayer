@@ -14,7 +14,8 @@ Usage: crisperplayer [--control-file PATH] COMMAND [ARG]
   connect KIND URL --name NAME [--user U] [--secret -] [--2fa -|CODE]
                          [--smb-backend libsmb2|rust|auto] [--no-encryption]
                          [--allow-local-http] [--host-key FINGERPRINT]
-                         KIND: plex, webdav, nextcloud, sftp, smb, filen, internxt.
+                         KIND: plex, audiobookshelf, subsonic, webdav, nextcloud,
+                         sftp, smb, filen, internxt.
                          Secrets only via stdin ("-"); with --2fa - the second
                          stdin line is the 2FA code.
   disconnect ID          Remove a saved connection
@@ -88,6 +89,22 @@ Usage: crisperplayer [--control-file PATH] COMMAND [ARG]
   trail-return           Return to your saved place, paused
   trail-continue         Keep the reviewed position and continue playing
   bookmark [TITLE]       Bookmark the current position
+  podcasts               List podcast subscriptions
+  podcast-subscribe LINK  Subscribe to an RSS feed
+  podcast-subscribe - --private  Read a private feed link from stdin; it is
+                         kept in secure storage and never printed
+  podcast-refresh [ID]   Check one or all feeds for new episodes
+  podcast-auto ID on|off Download new episodes on refresh (storage limit
+                         from Settings; nothing is deleted)
+  podcast-episodes ID    List a podcast's episodes, newest first
+  podcast-download EPISODE_ID  Download an episode as an offline book
+  podcast-unsubscribe ID Remove a subscription (downloads stay)
+  podcast-import-opml FILE  Subscribe to every feed in an OPML file
+  podcast-export-opml [FILE]  Write public subscriptions as OPML (stdout
+                         without FILE); private feeds are never included
+  librivox-search QUERY [--author] [--language L] [--offset N]
+                         Search LibriVox (title prefix, or author last name)
+  librivox-import ID     Import a project from the last search as one book
   radio                  List saved radio stations (favorites first)
   radio-add LINK [--name NAME] [--not-favorite]
                          Save a stream or M3U/PLS playlist link
@@ -96,8 +113,9 @@ Usage: crisperplayer [--control-file PATH] COMMAND [ARG]
   radio-play ID / radio-stop / radio-delete ID
   radio-favorite ID on|off / radio-rename ID NAME
   radio-search QUERY [--field name|tag|countryCode|language] [--offset N]
-                         [--https]  Search the community Radio Browser
-                         directory (sends QUERY to radio-browser.info)
+                         [--https] [--online]  Search the bundled offline
+                         station catalogue; --online queries the live
+                         Radio Browser directory (sends QUERY to it)
   bookmarks [BOOK_ID]    List bookmarks
 
 The desktop app must be running with CLI enabled. Output is JSON.
@@ -527,6 +545,93 @@ Future<void> main(List<String> arguments) async {
             }
             result = report;
         }
+      case 'podcasts':
+        if (args.isNotEmpty) {
+          throw const FormatException('podcasts takes no arguments');
+        }
+        result = await client.command(command, {});
+      case 'podcast-subscribe':
+        final private = args.remove('--private');
+        if (args.length != 1 || (private && args.single != '-')) {
+          throw const FormatException(
+            'Use podcast-subscribe LINK, or podcast-subscribe - --private '
+            'with the link on stdin',
+          );
+        }
+        final link = args.single == '-'
+            ? stdin.readLineSync(encoding: utf8)?.trim() ?? ''
+            : args.single;
+        result = await client.command(command, {
+          'link': link,
+          'private': private,
+        });
+      case 'podcast-refresh':
+        if (args.length > 1) {
+          throw const FormatException('podcast-refresh takes an optional ID');
+        }
+        result = await client.command(command, {
+          if (args.isNotEmpty) 'podcastId': args.single,
+        });
+      case 'podcast-auto':
+        if (args.length != 2 || !{'on', 'off'}.contains(args[1])) {
+          throw const FormatException('podcast-auto requires ID on|off');
+        }
+        result = await client.command(command, {
+          'podcastId': args[0],
+          'on': args[1] == 'on',
+        });
+      case 'podcast-episodes' || 'podcast-unsubscribe':
+        if (args.length != 1) {
+          throw FormatException('$command requires one podcast ID');
+        }
+        result = await client.command(command, {'podcastId': args.single});
+      case 'podcast-import-opml':
+        if (args.length != 1) {
+          throw const FormatException('podcast-import-opml requires one FILE');
+        }
+        result = await client.command(command, {
+          'text': await File(args.single).readAsString(),
+        });
+      case 'podcast-export-opml':
+        if (args.length > 1) {
+          throw const FormatException(
+            'podcast-export-opml takes an optional FILE',
+          );
+        }
+        final exported = await client.command(command, {}) as Map;
+        if (args.isEmpty) {
+          stdout.write(exported['opml']);
+          return;
+        }
+        final file = File(args.single);
+        await file.writeAsString(exported['opml'] as String);
+        result = {'exported': file.absolute.path};
+      case 'podcast-download':
+        if (args.length != 1) {
+          throw const FormatException('podcast-download requires EPISODE_ID');
+        }
+        result = await client.command(command, {'episodeId': args.single});
+      case 'librivox-search':
+        final options = _Options(args);
+        final query = options.positional(0, 'QUERY')!;
+        final author = options.flag('--author');
+        final language = options.value('--language');
+        final offset = options.value('--offset');
+        options.done();
+        result = await client.command(command, {
+          'query': query,
+          if (author) 'field': 'author',
+          'language': ?language,
+          if (offset != null)
+            'offset':
+                int.tryParse(offset) ??
+                (throw const FormatException('--offset must be a number')),
+        });
+      case 'librivox-import':
+        if (args.length != 1) {
+          throw const FormatException('librivox-import requires one ID');
+        }
+        result = await client.command(command, {'id': args.single});
       case 'radio':
         if (args.isNotEmpty) {
           throw const FormatException('radio takes no arguments');
@@ -591,6 +696,7 @@ Future<void> main(List<String> arguments) async {
         final field = options.value('--field');
         final offset = options.value('--offset');
         final https = options.flag('--https');
+        final online = options.flag('--online');
         options.done();
         result = await client.command(command, {
           'query': query,
@@ -600,6 +706,7 @@ Future<void> main(List<String> arguments) async {
                 int.tryParse(offset) ??
                 (throw const FormatException('--offset must be a number')),
           'httpsOnly': https,
+          'online': online,
         });
       case 'bookmark':
         result = await client.command(command, {
@@ -674,6 +781,7 @@ class _Options {
   }
 
   static const _valueOptions = {
+    '--language',
     '--field',
     '--offset',
     '--name',

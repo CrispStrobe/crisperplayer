@@ -43,11 +43,40 @@ your IP address and the usual request headers and may log them. The app
 records no listening history for stations; saved stations, their names and
 links stay on your device and in your library backups.
 
-**Find stations** sends what you type to the community Radio Browser directory
-(radio-browser.info), together with your IP address. Playing a search result
-also tells the directory which station was played, which it uses to rank
-popular stations. Nothing from your library is sent. Saved stations do not
+**Find stations** searches a catalogue bundled with the app by default, which
+sends nothing. When you switch to **Online directory**, what you type is sent
+to the community Radio Browser directory (radio-browser.info), together with
+your IP address, and playing an online result also tells the directory which
+station was played, which it uses to rank popular stations. Nothing from your library is sent. Saved stations do not
 contact the directory.
+
+## Podcasts
+
+Subscribing or refreshing contacts the publisher's feed server, and downloading
+an episode contacts the publisher's audio host and any measurement or CDN
+servers its links redirect through. They receive your IP address and the
+usual request headers and may log them. Subscriptions and episode lists stay
+on your device and in your library backups. A private feed's link usually
+contains a personal access token: the app keeps it in the system's secure
+storage, never in backups, and does not show it in the CLI.
+
+**Finding podcasts** sends what you type, and the storefront country, to
+Apple (itunes.apple.com), or, if you added your own Podcast Index key, to
+api.podcastindex.org together with that key. Both receive your IP address.
+
+## Station logos and podcast artwork
+
+Off by default. When you turn on **Show station logos and podcast artwork**,
+each image is loaded from the station's or publisher's server, or Apple's
+image servers for search results, which receive your IP address and the usual
+request headers. Images are kept only in memory.
+
+## LibriVox
+
+A LibriVox search sends what you type to librivox.org with your IP address.
+Adding a title downloads its RSS feed from librivox.org and its audio from the
+Internet Archive (archive.org), which receive your IP address and the usual
+request headers. Nothing from your library is sent.
 
 ## Direct audio links
 

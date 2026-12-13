@@ -1,0 +1,206 @@
+{
+ "books": [
+  {
+   "id": "200",
+   "title": "Alice's Adventures in Wonderland",
+   "description": "In this children's classic, a girl named Alice follows falls down a rabbit-hole into a fantasy realm full of talking creatures. She attends a never-ending tea party and plays croquet at the court of t",
+   "url_text_source": "https://www.gutenberg.org/etext/11",
+   "language": "English",
+   "copyright_year": "1865",
+   "num_sections": "4",
+   "url_rss": "https://librivox.org/rss/200",
+   "url_zip_file": "https://archive.org/compress/alice_in_wonderland_librivox/formats=64KBPS MP3&file=/alice_in_wonderland_librivox.zip",
+   "url_project": "https://en.wikipedia.org/wiki/Alice’s_Adventures_in_Wonderland",
+   "url_librivox": "https://librivox.org/alices-adventures-in-wonderland-by-lewis-carroll/",
+   "url_other": "",
+   "totaltime": "2:58:51",
+   "totaltimesecs": 10731,
+   "authors": [
+    {
+     "id": "71",
+     "first_name": "Lewis",
+     "last_name": "Carroll",
+     "dob": "1832",
+     "dod": "1898"
+    }
+   ],
+   "url_iarchive": "https://www.archive.org/details/alice_in_wonderland_librivox",
+   "sections": [
+    {
+     "id": "123439",
+     "section_number": "1",
+     "title": "Chapter 1",
+     "listen_url": "https://www.archive.org/download/alice_in_wonderland_librivox/wonderland_ch_01_64kb.mp3",
+     "language": "English",
+     "playtime": "640",
+     "file_name": null,
+     "readers": [
+      {
+       "reader_id": "89",
+       "display_name": "Kristen McQuillin"
+      }
+     ]
+    },
+    {
+     "id": "123440",
+     "section_number": "2",
+     "title": "Chapter 2",
+     "listen_url": "https://www.archive.org/download/alice_in_wonderland_librivox/wonderland_ch_02_64kb.mp3",
+     "language": "English",
+     "playtime": "735",
+     "file_name": null,
+     "readers": [
+      {
+       "reader_id": "260",
+       "display_name": "Brad Bush"
+      }
+     ]
+    },
+    {
+     "id": "123441",
+     "section_number": "3",
+     "title": "Chapter 3",
+     "listen_url": "https://www.archive.org/download/alice_in_wonderland_librivox/wonderland_ch_03_64kb.mp3",
+     "language": "English",
+     "playtime": "1063",
+     "file_name": null,
+     "readers": [
+      {
+       "reader_id": "737",
+       "display_name": "Roger W. Barnett"
+      }
+     ]
+    },
+    {
+     "id": "123442",
+     "section_number": "4",
+     "title": "Chapter 4",
+     "listen_url": "https://www.archive.org/download/alice_in_wonderland_librivox/wonderland_ch_04_64kb.mp3",
+     "language": "English",
+     "playtime": "1192",
+     "file_name": null,
+     "readers": [
+      {
+       "reader_id": "584",
+       "display_name": "miette"
+      }
+     ]
+    }
+   ],
+   "genres": [
+    {
+     "id": "1",
+     "name": "Children's Fiction"
+    },
+    {
+     "id": "13",
+     "name": "Fantastic Fiction"
+    }
+   ],
+   "translators": []
+  },
+  {
+   "id": "3643",
+   "title": "Alice's Abenteuer im Wunderland",
+   "description": "Die Titelheldin Alice wird während eines langweiligen Picknicks mit ihrer Schwester auf ein weißes Kaninchen aufmerksam, dem sie schließlich in dessen Bau folgt. Dabei landet sie in einer traumartigen",
+   "url_text_source": "https://www.gutenberg.org/etext/19778",
+   "language": "German",
+   "copyright_year": "1869",
+   "num_sections": "4",
+   "url_rss": "https://librivox.org/rss/3643",
+   "url_zip_file": "https://archive.org/compress/alices_abenteuer_0911/formats=64KBPS MP3&file=/alices_abenteuer_0911.zip",
+   "url_project": "https://de.wikipedia.org/wiki/Alice_im_Wunderland",
+   "url_librivox": "https://librivox.org/alices-abenteuer-im-wunderland-von-lewis-carroll/",
+   "url_other": "",
+   "totaltime": "2:50:58",
+   "totaltimesecs": 10258,
+   "authors": [
+    {
+     "id": "71",
+     "first_name": "Lewis",
+     "last_name": "Carroll",
+     "dob": "1832",
+     "dod": "1898"
+    }
+   ],
+   "url_iarchive": "https://www.archive.org/details/alices_abenteuer_0911",
+   "sections": [
+    {
+     "id": "16646",
+     "section_number": "1",
+     "title": "Hinunter in den Kaninchenbau",
+     "listen_url": "https://www.archive.org/download/alices_abenteuer_0911/alicesabenteuer_01_carroll_64kb.mp3",
+     "language": "English",
+     "playtime": "1033",
+     "file_name": null,
+     "readers": [
+      {
+       "reader_id": "19",
+       "display_name": "Kara Shallenberg (1969-2023)"
+      }
+     ]
+    },
+    {
+     "id": "16647",
+     "section_number": "2",
+     "title": "Der Thränenpfuhl",
+     "listen_url": "https://www.archive.org/download/alices_abenteuer_0911/alicesabenteuer_02_carroll_64kb.mp3",
+     "language": "English",
+     "playtime": "669",
+     "file_name": null,
+     "readers": [
+      {
+       "reader_id": "3885",
+       "display_name": "Elli"
+      }
+     ]
+    },
+    {
+     "id": "16648",
+     "section_number": "3",
+     "title": "Caucus-Rennen, und was daraus wird",
+     "listen_url": "https://www.archive.org/download/alices_abenteuer_0911/alicesabenteuer_03_carroll_64kb.mp3",
+     "language": "English",
+     "playtime": "780",
+     "file_name": null,
+     "readers": [
+      {
+       "reader_id": "19",
+       "display_name": "Kara Shallenberg (1969-2023)"
+      }
+     ]
+    },
+    {
+     "id": "16649",
+     "section_number": "4",
+     "title": "Die Wohnung des Kaninchens",
+     "listen_url": "https://www.archive.org/download/alices_abenteuer_0911/alicesabenteuer_04_carroll_64kb.mp3",
+     "language": "English",
+     "playtime": "831",
+     "file_name": null,
+     "readers": [
+      {
+       "reader_id": "3885",
+       "display_name": "Elli"
+      }
+     ]
+    }
+   ],
+   "genres": [
+    {
+     "id": "37",
+     "name": "Action & Adventure"
+    }
+   ],
+   "translators": [
+    {
+     "id": "6772",
+     "first_name": "Antonie",
+     "last_name": "Zimmermann",
+     "dob": "",
+     "dod": "fl.1869"
+    }
+   ]
+  }
+ ]
+}

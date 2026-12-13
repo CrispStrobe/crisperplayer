@@ -1,4 +1,7 @@
 import 'screens/browser_upload_screen.dart';
+import 'services/catalog/librivox.dart';
+import 'services/podcast/podcast_directory.dart';
+import 'services/podcast/podcast_service.dart';
 import 'services/sync/folder_progress_service.dart';
 import 'services/audio/companion_service.dart';
 import 'services/audio/media_library.dart';
@@ -8,6 +11,7 @@ import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
@@ -16,6 +20,9 @@ import 'package:path_provider/path_provider.dart';
 import 'providers/providers.dart';
 import 'screens/library_screen.dart';
 import 'screens/music_screen.dart';
+import 'screens/librivox_screen.dart';
+import 'screens/podcast_search_screen.dart';
+import 'screens/podcasts_screen.dart';
 import 'screens/radio_screen.dart';
 import 'screens/radio_search_screen.dart';
 import 'screens/player_screen.dart';
@@ -146,6 +153,17 @@ Future<void> main() async {
       isBookOpen: (id) => service.currentBookId == id,
     );
     folderSync.start();
+    final podcasts = PodcastService(
+      database,
+      library,
+      privateFeeds: KeychainCredentialStore(
+        backend: credentialBackend,
+        key: PodcastService.privateFeedsKey,
+      ),
+      userAgent: 'CrisperPlayer/${(await PackageInfo.fromPlatform()).version}',
+      autoDownloadLimitBytes: () =>
+          settings.podcastStorageLimitMb * 1024 * 1024,
+    );
     if ((Platform.isMacOS || Platform.isLinux || Platform.isWindows) &&
         (kDebugMode || const bool.fromEnvironment('CRISPERPLAYER_CLI'))) {
       try {
@@ -157,6 +175,15 @@ Future<void> main() async {
           remote: remote,
           progressSync: progressSync,
           folderSync: folderSync,
+          podcasts: podcasts,
+          libriVox: LibriVoxImporter(
+            database,
+            library,
+            LibriVoxClient(
+              userAgent:
+                  'CrisperPlayer/${(await PackageInfo.fromPlatform()).version}',
+            ),
+          ),
         );
         await control.start();
       } catch (error) {
@@ -196,6 +223,13 @@ Future<void> main() async {
           plexProgressProvider.overrideWith((ref) => progressSync),
           folderProgressProvider.overrideWith((ref) => folderSync),
           shareIntakeProvider.overrideWithValue(shareIntake),
+          podcastServiceProvider.overrideWithValue(podcasts),
+          podcastIndexCredentialStoreProvider.overrideWithValue(
+            KeychainCredentialStore(
+              backend: credentialBackend,
+              key: PodcastIndexCredentials.storageKey,
+            ),
+          ),
         ],
         child: CrisperPlayerApp(
           settings: settings,
@@ -268,6 +302,17 @@ class _CrisperPlayerAppState extends ConsumerState<CrisperPlayerApp>
         GoRoute(path: '/', builder: (_, _) => const LibraryScreen()),
         GoRoute(path: '/music', builder: (_, _) => const MusicScreen()),
         GoRoute(path: '/radio', builder: (_, _) => const RadioScreen()),
+        GoRoute(path: '/podcasts', builder: (_, _) => const PodcastsScreen()),
+        GoRoute(path: '/librivox', builder: (_, _) => const LibriVoxScreen()),
+        GoRoute(
+          path: '/podcasts/find',
+          builder: (_, _) => const PodcastSearchScreen(),
+        ),
+        GoRoute(
+          path: '/podcasts/:podcastId',
+          builder: (_, s) =>
+              PodcastScreen(podcastId: s.pathParameters['podcastId']!),
+        ),
         GoRoute(
           path: '/radio/search',
           builder: (_, _) => const RadioSearchScreen(),

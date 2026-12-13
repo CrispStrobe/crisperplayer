@@ -2,7 +2,7 @@
   "schema_version": 1,
   "reviewed_at": "2026-11-11",
   "root_package": "crisperplayer",
-  "root_pubspec_sha256": "0356a2218274f335cbae2c9c042d01680cf4c46f99a53d1f9f2fcd4c1f1254b6",
+  "root_pubspec_sha256": "a4941ea7c9d0e780eed9678fa0ac97cd61ca8063cf38bd2192d39d47b3957055",
   "scope": "Package-level declared grants and exact resolved source/license evidence. Reviewed means the recorded package grant was identified; it is not approval of copied third-party code, native transitive payloads, final artifacts, patent rights, or store distribution. Known unresolved native closure is recorded separately. Dev-only graph branches are excluded; packages reachable through production dependencies remain included even if named test. The exact user-owned CrisperPlayer and crisp_storage identities have an explicit external-license policy exemption; their original license files and every external dependency remain checked.",
   "sdk": {
     "flutter_version": "3.44.4",
@@ -370,7 +370,7 @@
       "source": {
         "type": "root"
       },
-      "pubspec_sha256": "0356a2218274f335cbae2c9c042d01680cf4c46f99a53d1f9f2fcd4c1f1254b6",
+      "pubspec_sha256": "a4941ea7c9d0e780eed9678fa0ac97cd61ca8063cf38bd2192d39d47b3957055",
       "license_expression": "AGPL-3.0-only",
       "review_status": "reviewed",
       "license_files": [
@@ -4029,7 +4029,7 @@
     {
       "package": "crisperplayer",
       "path": "ios/RunnerTests/RunnerTests.swift",
-      "sha256": "e2ac3865d17fcfdbd82e534680fb935a53ff68e9344f19cd5d4daf2202b6e936",
+      "sha256": "718ecb17ce34d5495b16e001cff1ccc8e738aefd2cd3bb93bd8be3c611c4084b",
       "platforms": [
         "ios"
       ]
@@ -4037,7 +4037,7 @@
     {
       "package": "crisperplayer",
       "path": "lib/services/native_licenses.dart",
-      "sha256": "6e85f6f4f829fd80fa9d1a5ad5801e89bb3a7713aa8f0d302f33fd01d8d37e3a",
+      "sha256": "3f02242ccb883cd241eb94aafce066f96250b9d69cf48b7235579d6d0b2b8efa",
       "platforms": [
         "android",
         "ios",
@@ -4065,7 +4065,7 @@
     {
       "package": "crisperplayer",
       "path": "macos/RunnerTests/RunnerTests.swift",
-      "sha256": "dcb83153543df3930ef651a756fb22ec09e84d36191c90aadf603b31c1fab07a",
+      "sha256": "7adc72910792bf0b6702fa8803bd099e3f3de0de1d08aae5e79c4223350b7181",
       "platforms": [
         "macos"
       ]

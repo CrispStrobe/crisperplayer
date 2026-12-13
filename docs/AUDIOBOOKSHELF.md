@@ -1,0 +1,52 @@
+# Audiobookshelf (CP-03a)
+
+**Servers & NAS → Add → Audiobookshelf** (CLI:
+`crisperplayer connect audiobookshelf https://shelf.example/ --name Shelf --user reader --secret -`)
+connects as a normal Audiobookshelf user and downloads books for offline
+listening. It is part of the shared connection list, so the GUI and the
+desktop CLI (`browse`, `download`) use the same saved connection.
+
+## Signing in
+
+- **Username and password** (recommended for apps, as the server's own
+  documentation advises): `POST /login` with `x-return-tokens: true`. The
+  one-hour access token and the rotating refresh token stay in memory only.
+  An expired session is renewed once with `POST /auth/refresh`, then by
+  logging in again; a rejected password is reported as such.
+- **API key** (or a legacy token): leave the username empty and enter the
+  key. It is sent as `Authorization: Bearer`. A revoked or expired key is
+  reported plainly.
+
+The password or key is stored with the connection in the platform credential
+store, never in backups or status output. HTTPS is required; HTTP needs the
+explicit **Allow HTTP on the local network** opt-in and a local address, as
+for Plex and WebDAV.
+
+## Browsing and downloading
+
+The account appears as a folder tree: book libraries (podcast libraries are
+hidden), then the library's books, fetched 100 per page until the server's
+`total`, then a book's audio files in the server's track order (`index`;
+excluded and invalid files are skipped). Downloading a book fetches each file
+with `GET /api/items/:id/file/:ino/download` into the managed library, then
+applies the server's title, authors and chapters. Chapters keep the server's
+order and book time and are mapped onto the track each one starts in.
+
+A book downloads **once**: the existing remote-link record returns the same
+book on a later request, also after reconnecting. An account without the
+download permission gets "may listen but not download" (the server answers
+403) and no partial book is left behind. Streaming without download (CP-03b,
+with progress exchange) is not implemented yet. A downloaded book is an
+ordinary offline book and plays without a network.
+
+## Tests and qualification
+
+`test/audiobookshelf_test.dart` runs against a local fake server modeled on
+Audiobookshelf 2.26+ (source-verified endpoints): login and session renewal,
+wrong password, API key and revocation, two pages of 150 books, a multi-track
+book with out-of-order files and chapters, a duplicate download, a
+listen-only account, and path validation before any request.
+
+**Not yet done:** a live run against a pinned released server image (the
+plan's contract fixture) with the tested version recorded here. Docker was
+not available when this was written.

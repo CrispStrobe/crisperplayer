@@ -23,6 +23,7 @@ import '../widgets/book_preferences_sheet.dart';
 import '../widgets/queue_sheet.dart';
 import '../widgets/return_trail_sheet.dart';
 import '../widgets/listening_coverage_sheet.dart';
+import '../widgets/transcript_sheet.dart';
 
 class PlayerScreen extends ConsumerStatefulWidget {
   final String bookId;
@@ -190,6 +191,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                       tooltip: 'Speed',
                       onPressed: () => showSpeedSheet(context, svc),
                     ),
+                    if (!music)
+                      TranscriptButton(bookId: widget.bookId, svc: svc),
                     if (!music)
                       IconButton(
                         icon: const Icon(Icons.bookmark_border),

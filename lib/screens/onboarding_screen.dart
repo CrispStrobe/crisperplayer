@@ -43,8 +43,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   bool get _isDesktopWeb => kIsWeb || plat.isDesktop;
 
+  /// Android asks for notification and audio-file permissions at runtime.
+  /// iOS needs neither: background playback comes from the audio background
+  /// mode, and lock-screen controls are not notifications. (permission_handler
+  /// compiles iOS permissions out unless the Podfile enables them, so asking
+  /// there would report "denied" without a prompt or a Settings entry.)
+  bool get _noRuntimePermissions => _isDesktopWeb || plat.isIOS;
+
   Future<void> _refreshPermissionStatus() async {
-    if (_isDesktopWeb) return;
+    if (_noRuntimePermissions) return;
     setState(() => _checkingPerms = true);
     try {
       final n = await Permission.notification.status;
@@ -70,7 +77,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   Future<void> _requestPermissions() async {
-    if (_isDesktopWeb) return;
+    if (_noRuntimePermissions) return;
     // CrisperWeaver pattern: only request on mobile, cheap no-op on desktop
     if (!(plat.isIOS || plat.isAndroid)) return;
     setState(() => _checkingPerms = true);
@@ -469,14 +476,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Keep listening with the screen off, from your lock screen and headset. We need notification permission for playback controls and media access for your audio files.',
+            _noRuntimePermissions
+                ? 'Keep listening with the screen off, from your lock screen and headset.'
+                : 'Keep listening with the screen off, from your lock screen and headset. We need notification permission for playback controls and media access for your audio files.',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.8),
             ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 24),
-          if (_isDesktopWeb)
+          if (_noRuntimePermissions)
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -484,9 +493,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   children: [
                     Icon(Icons.info_outline, color: cs.primary),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'No permissions needed on this platform — background audio works out of the box.',
+                        plat.isIOS
+                            ? 'No permissions needed: background audio and '
+                                  'lock-screen controls work out of the box. '
+                                  'iOS asks once for Local Network access '
+                                  'the first time you connect to a NAS or '
+                                  'Plex server; it then appears in Settings.'
+                            : 'No permissions needed on this platform — background audio works out of the box.',
                       ),
                     ),
                   ],

@@ -9,6 +9,8 @@ import 'package:path/path.dart' as p;
 import 'package:crypto/crypto.dart';
 
 import '../../utils/folder_import.dart';
+import 'audiobookshelf_client.dart';
+import 'subsonic_client.dart';
 import 'internxt_session_client.dart';
 
 export 'package:crisp_storage/crisp_storage.dart'
@@ -47,6 +49,9 @@ class RemoteConnection implements shared.RemoteConnection {
   @override
   String? get hostKey => _base.hostKey;
   static const cloudKinds = {'filen', 'internxt'};
+
+  /// Kinds this app speaks itself over HTTPS (validated like WebDAV).
+  static const appKinds = {'audiobookshelf', 'subsonic'};
   RemoteConnection({
     required String id,
     required String name,
@@ -68,7 +73,10 @@ class RemoteConnection implements shared.RemoteConnection {
          smbBackend:
              smbBackend ?? (kind == 'smb' ? appDefaultSmbBackend : null),
          hostKey: hostKey,
-         kind: cloudKinds.contains(kind) || kind == 'nextcloud'
+         kind:
+             cloudKinds.contains(kind) ||
+                 appKinds.contains(kind) ||
+                 kind == 'nextcloud'
              ? 'webdav'
              : kind,
          url: cloudKinds.contains(kind)
@@ -150,6 +158,7 @@ class RemoteClient {
   final Future<void> Function(String)? onSessionChanged;
   final DateTime Function() clock;
   shared.RemoteClient? _transport;
+  AppServerClient? _abs;
   filen.FilenClient? _filen;
   internxt.InternxtClient? _internxt;
   Directory? _temporary;
@@ -161,7 +170,19 @@ class RemoteClient {
     this.onSessionChanged,
     DateTime Function()? clock,
   }) : clock = clock ?? DateTime.now {
-    if (!RemoteConnection.cloudKinds.contains(connection.kind)) {
+    if (connection.kind == 'subsonic') {
+      _abs = SubsonicClient(
+        base: connection.url,
+        username: connection.username,
+        secret: connection.secret,
+      );
+    } else if (connection.kind == 'audiobookshelf') {
+      _abs = AudiobookshelfClient(
+        base: connection.url,
+        username: connection.username,
+        secret: connection.secret,
+      );
+    } else if (!RemoteConnection.cloudKinds.contains(connection.kind)) {
       _transport = shared.RemoteClient(
         connection.transport,
         httpClient: httpClient,
@@ -306,7 +327,12 @@ class RemoteClient {
     return name;
   }
 
+  /// Title, author and chapters from an Audiobookshelf or Subsonic server;
+  /// null for every other kind of connection.
+  Future<ServerBook?> serverBook(String path) async => _abs?.book(path);
+
   Future<List<shared.RemoteEntry>> browse(String path) async {
+    if (_abs != null) return _abs!.browse(path);
     if (_transport != null) return _transport!.browse(path);
     uri(path);
     await _session();
@@ -360,8 +386,9 @@ class RemoteClient {
     return entries;
   }
 
-  Future<List<shared.RemoteEntry>> tracks(String path) async =>
-      _transport != null
+  Future<List<shared.RemoteEntry>> tracks(String path) async => _abs != null
+      ? _abs!.tracks(path)
+      : _transport != null
       ? _transport!.tracks(path)
       : (await browse(
           path,
@@ -372,6 +399,9 @@ class RemoteClient {
     void Function(int)? onBytes,
     int limit = 64 * 1024 * 1024 * 1024,
   }) async {
+    if (_abs != null) {
+      return _abs!.download(path, output, onBytes: onBytes, limit: limit);
+    }
     if (_transport != null) {
       return _transport!.download(path, output, onBytes: onBytes, limit: limit);
     }
@@ -518,6 +548,11 @@ class RemoteClient {
     if (!RegExp(r'^crisper-state-[a-zA-Z0-9-]+[.]json$').hasMatch(name)) {
       throw const FormatException('Invalid metadata name.');
     }
+    if (RemoteConnection.appKinds.contains(connection.kind)) {
+      throw const FormatException(
+        'Progress files are not kept on this server.',
+      );
+    }
     uri(folder);
     if (RemoteConnection.cloudKinds.contains(connection.kind)) {
       await _session();
@@ -573,6 +608,7 @@ class RemoteClient {
   void close() {
     _closed = true;
     _transport?.close();
+    _abs?.close();
     // Active SDK operations may still own this directory. Deletion is deferred
     // to their finally block and a new session never reuses it.
     final temp = _temporary;

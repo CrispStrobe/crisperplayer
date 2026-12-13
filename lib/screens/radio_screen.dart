@@ -18,6 +18,7 @@ import '../services/radio/station_playlist.dart';
 import '../widgets/airplay_button.dart';
 import '../widgets/live_mini_player.dart';
 import '../widgets/sleep_timer_sheet.dart';
+import '../widgets/station_widgets.dart';
 
 final radioStationsProvider = StreamProvider<List<RadioStation>>(
   (ref) => ref.watch(radioServiceProvider).watchStations(),
@@ -37,9 +38,9 @@ class RadioScreen extends ConsumerWidget {
         title: const Text('Radio'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.travel_explore),
-            tooltip: 'Find stations',
-            onPressed: () => context.push('/radio/search'),
+            icon: const Icon(Icons.add_link),
+            tooltip: 'Add station by link',
+            onPressed: () => showAddStationDialog(context, radio),
           ),
           IconButton(
             icon: const Icon(Icons.file_open_outlined),
@@ -54,9 +55,9 @@ class RadioScreen extends ConsumerWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add),
-        label: const Text('Add station'),
-        onPressed: () => showAddStationDialog(context, radio),
+        icon: const Icon(Icons.travel_explore),
+        label: const Text('Browse stations'),
+        onPressed: () => context.push('/radio/search'),
       ),
       body: StreamBuilder<PlaybackState>(
         stream: svc.stateStream,
@@ -204,10 +205,16 @@ class _EmptyStations extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Find stations in the community directory, add one by its '
-              'stream link, or import an M3U or PLS playlist file.',
+              'Browse thousands of popular stations by genre or country, '
+              'add one by its stream link, or import an M3U or PLS playlist.',
               textAlign: TextAlign.center,
               style: TextStyle(color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              icon: const Icon(Icons.travel_explore),
+              label: const Text('Browse stations'),
+              onPressed: () => context.push('/radio/search'),
             ),
           ],
         ),
@@ -327,21 +334,27 @@ class _StationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = Uri.tryParse(station.streamUrl);
     final current = svc.currentStation?.id == station.id;
-    final insecure = url?.scheme == 'http';
+    final view = url == null ? null : stationView(station);
     return ListTile(
       key: ValueKey('station-${station.id}'),
       selected: current,
-      leading: Icon(
-        current && state.isPlaying ? Icons.graphic_eq : Icons.radio,
-      ),
+      leading: current && state.isPlaying
+          ? const CircleAvatar(child: Icon(Icons.graphic_eq))
+          : view == null
+          ? const Icon(Icons.radio)
+          : StationAvatar(station: view),
       title: Text(station.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        [
-          url?.host ?? station.streamUrl,
-          if (insecure) 'not encrypted',
-        ].join(' · '),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            url?.host ?? station.streamUrl,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          if (view != null) StationBadges(station: view),
+        ],
       ),
       onTap: svc.supportsLiveStreams ? () => _play(context) : null,
       trailing: Row(
@@ -354,6 +367,17 @@ class _StationTile extends StatelessWidget {
             icon: Icon(station.favorite ? Icons.star : Icons.star_border),
             onPressed: () => radio.setFavorite(station.id, !station.favorite),
           ),
+          if (view != null)
+            IconButton(
+              tooltip: 'Station details',
+              icon: const Icon(Icons.info_outline),
+              onPressed: () => showStationDetails(
+                context,
+                station: view,
+                saved: true,
+                onPlay: svc.supportsLiveStreams ? () => _play(context) : null,
+              ),
+            ),
           PopupMenuButton<String>(
             tooltip: 'Station options',
             onSelected: (value) => switch (value) {

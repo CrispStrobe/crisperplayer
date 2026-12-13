@@ -13,7 +13,9 @@ import '../services/audio/speed_processing.dart';
 import '../services/db/app_database.dart';
 import '../services/settings_service.dart';
 import '../utils/platform_utils.dart';
+import '../services/transcription/transcription_service.dart';
 import '../widgets/about_app_dialog.dart';
+import '../widgets/transcriber_setup_dialog.dart';
 import '../widgets/credential_storage_sheet.dart';
 import '../widgets/listening_journal_view.dart';
 
@@ -204,6 +206,19 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: const Text('EPUB and text files, read by a device voice'),
             onTap: () => context.push('/texts'),
           ),
+          if (TranscriptionService.supported)
+            ListTile(
+              key: const Key('settings-transcription'),
+              leading: const Icon(Icons.subtitles_outlined),
+              title: const Text('On-device transcription'),
+              subtitle: Text(
+                ref.watch(settingsProvider).transcriberSetup.isComplete
+                    ? 'CrispASR is set up'
+                    : 'Choose a CrispASR program and model',
+              ),
+              onTap: () =>
+                  showTranscriberSetup(context, ref.read(settingsProvider)),
+            ),
           ListTile(
             key: const Key('settings-shortcuts'),
             leading: const Icon(Icons.add_link),

@@ -1,3 +1,4 @@
+import '../services/transcription/transcription_service.dart';
 import '../services/sync/folder_progress_service.dart';
 import '../services/sync/plex_progress_service.dart';
 import '../services/sync/server_progress_service.dart';
@@ -192,6 +193,16 @@ final playReportingProvider = ChangeNotifierProvider<PlayReportingService>((
   );
   ref.onDispose(() => service.shutdown());
   return service;
+});
+
+final transcriptionProvider = ChangeNotifierProvider<TranscriptionService>((
+  ref,
+) {
+  final settings = ref.watch(settingsProvider);
+  return TranscriptionService(
+    db: ref.watch(appDatabaseProvider),
+    setup: () => settings.transcriberSetup,
+  );
 });
 
 final readAloudProvider = ChangeNotifierProvider<ReadAloudService>((ref) {

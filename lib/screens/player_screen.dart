@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../providers/providers.dart';
 import '../services/audio/playback_service.dart';
 import '../services/db/app_database.dart';
+import '../services/transcription/transcription_service.dart';
 import '../utils/format.dart';
 import '../widgets/chapter_tile.dart';
 import '../widgets/chapter_progress.dart';
@@ -34,6 +35,61 @@ class PlayerScreen extends ConsumerStatefulWidget {
 }
 
 class _PlayerScreenState extends ConsumerState<PlayerScreen> {
+  PopupMenuItem<String> _transcriptionItem() {
+    final job = ref.read(transcriptionProvider).job;
+    if (job == null) {
+      return const PopupMenuItem(
+        value: 'transcribe',
+        child: Text('Transcribe on this device'),
+      );
+    }
+    if (job.bookId != widget.bookId) {
+      return const PopupMenuItem(
+        enabled: false,
+        child: Text('Transcribing another book…'),
+      );
+    }
+    return PopupMenuItem(
+      value: 'transcribeCancel',
+      child: Text(
+        'Cancel transcription (${job.track} of ${job.tracks} tracks done)',
+      ),
+    );
+  }
+
+  /// Runs in the background; playback and bookmarks stay usable meanwhile.
+  Future<void> _transcribe() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final transcriber = ref.read(transcriptionProvider);
+    final bookId = widget.bookId;
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Transcribing on this device. Keep listening; cancel from the menu.',
+        ),
+      ),
+    );
+    try {
+      final count = await transcriber.transcribe(bookId);
+      ref.invalidate(transcriptProvider(bookId));
+      messenger.showSnackBar(
+        SnackBar(content: Text('Transcript ready: $count lines.')),
+      );
+    } on TranscriptionCancelled {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Transcription cancelled.')),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Could not transcribe: ${e is StateError ? e.message : e}',
+          ),
+        ),
+      );
+    }
+  }
+
   bool _showChapters = false;
   bool _ready = false;
   String? _pendingNavigation;
@@ -223,6 +279,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                           await showBookPreferences(context, book);
                           return;
                         }
+                        if (v == 'transcribe') {
+                          _transcribe();
+                          return;
+                        }
+                        if (v == 'transcribeCancel') {
+                          ref.read(transcriptionProvider).cancel();
+                          return;
+                        }
                         if (v == 'queue') {
                           await showQueue(context);
                           return;
@@ -321,6 +385,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                           value: 'queue',
                           child: Text('Up next'),
                         ),
+                        if (!music && TranscriptionService.supported)
+                          _transcriptionItem(),
                         if (!music) ...[
                           if (svc.loopStart == null || svc.loopEnd != null)
                             const PopupMenuItem(

@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Audiobookshelf progress sync**: share your place and listening time
+  with the server; another device resumes in the right track. Concurrent
+  changes ask which to keep; an open book is never moved; replayed uploads
+  never double-count listening time.
 - **Stream from Audiobookshelf and Navidrome/Subsonic** without
   downloading first (Android, iOS, macOS with the standard speed processor).
   Download later for offline listening: the book keeps its place, bookmarks

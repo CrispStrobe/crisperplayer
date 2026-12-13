@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/providers.dart';
+import '../services/sync/progress_sync.dart';
 
+/// Opt-in progress sync for one server kind: `plex` or `audiobookshelf`.
 class PlexSyncPanel extends ConsumerStatefulWidget {
-  const PlexSyncPanel({super.key});
+  final String kind;
+  const PlexSyncPanel({super.key, this.kind = 'plex'});
   @override
   ConsumerState<PlexSyncPanel> createState() => _PlexSyncPanelState();
 }
@@ -29,25 +32,41 @@ class _PlexSyncPanelState extends ConsumerState<PlexSyncPanel> {
     }
   }
 
+  ProgressSync _service({bool watch = false}) {
+    final abs = widget.kind == 'audiobookshelf';
+    if (watch) {
+      return abs
+          ? ref.watch(absProgressProvider)
+          : ref.watch(plexProgressProvider);
+    }
+    return abs ? ref.read(absProgressProvider) : ref.read(plexProgressProvider);
+  }
+
   @override
   void initState() {
     super.initState();
-    Future.microtask(() => _run(() => ref.read(plexProgressProvider).init()));
+    Future.microtask(() => _run(() => _service().init()));
   }
 
   @override
   Widget build(BuildContext context) {
-    final sync = ref.watch(plexProgressProvider);
+    final sync = _service(watch: true);
     final remote = ref.watch(remoteLibraryProvider);
-    final plex = remote.connections.where((c) => c.kind == 'plex').toList();
+    final plex = remote.connections
+        .where((c) => c.kind == widget.kind)
+        .toList();
     if (plex.isEmpty) return const SizedBox.shrink();
+    final abs = widget.kind == 'audiobookshelf';
+    final server = abs ? 'Audiobookshelf' : 'Plex';
     return ExpansionTile(
-      title: const Text('Plex progress sync'),
+      title: Text('$server progress sync'),
       children: [
-        const Padding(
-          padding: EdgeInsets.all(12),
+        Padding(
+          padding: const EdgeInsets.all(12),
           child: Text(
-            'Optional: share listening positions with Plex. Enable “Store track progress” in your Plex music library. Concurrent changes require a choice. Incoming positions apply after closing the book.',
+            abs
+                ? 'Optional: share listening positions and listening time with Audiobookshelf, for books you stream or downloaded from it. Concurrent changes require a choice. Incoming positions apply after closing the book.'
+                : 'Optional: share listening positions with Plex. Enable “Store track progress” in your Plex music library. Concurrent changes require a choice. Incoming positions apply after closing the book.',
           ),
         ),
         for (final connection in plex)
@@ -81,7 +100,7 @@ class _PlexSyncPanelState extends ConsumerState<PlexSyncPanel> {
               tooltip: 'Choose listening position',
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'local', child: Text('Use this device')),
-                PopupMenuItem(value: 'remote', child: Text('Use Plex')),
+                PopupMenuItem(value: 'remote', child: Text('Use the server')),
               ],
               onSelected: (choice) => _run(() async {
                 final playback = ref.read(playbackProvider);
@@ -112,7 +131,7 @@ class _PlexSyncPanelState extends ConsumerState<PlexSyncPanel> {
                               if (open) await playback.loadBook(issue.key);
                             }
                           }),
-                    child: const Text('Apply Plex position'),
+                    child: Text('Apply $server position'),
                   )
                 : null,
           ),

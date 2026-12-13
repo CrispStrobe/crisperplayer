@@ -195,6 +195,8 @@ class _RemoteLibraryState extends ConsumerState<SyncSettingsScreen> {
                 children: [
                   if (remote.connections.any((c) => c.kind == 'plex'))
                     const PlexSyncPanel(),
+                  if (remote.connections.any((c) => c.kind == 'audiobookshelf'))
+                    const PlexSyncPanel(kind: 'audiobookshelf'),
                   if (remote.connections.any(
                     (c) => {
                       'webdav',

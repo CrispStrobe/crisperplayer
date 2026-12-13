@@ -70,6 +70,11 @@ Select one track per PR after the dependencies are available. These use the user
 > public-domain directory data, searched locally by default, rebuilt with
 > `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)
 
+> **CP-03b checkpoint.** Audiobookshelf progress sync in book time with
+> track mapping, the Plex three-way merge and conflict choice, no seeks of
+> an open book, and idempotent listening-session upload (checked on
+> v2.39.0). Shared panel and CLI with Plex. [Audiobookshelf](docs/AUDIOBOOKSHELF.md)
+
 > **CP-01b / CP-02c checkpoint.** Audiobookshelf and Subsonic books and
 > albums stream through just_audio (Android Media3, Apple AVQueuePlayer)
 > with stable secret-free track locators, play-time authorized URLs, one

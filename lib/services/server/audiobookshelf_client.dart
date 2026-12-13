@@ -119,11 +119,20 @@ class AudiobookshelfClient implements AppServerClient {
     await _login();
   }
 
-  Future<http.StreamedResponse> _send(Uri url) async {
+  Future<http.StreamedResponse> _send(
+    Uri url, {
+    String method = 'GET',
+    Object? json,
+  }) async {
     if (_closed) throw const shared.RemoteException('Connection closed.');
     for (var attempt = 0; ; attempt++) {
-      final request = http.Request('GET', url)
+      final request = http.Request(method, url)
         ..headers['Authorization'] = 'Bearer ${await _token()}';
+      if (json != null) {
+        request
+          ..headers['Content-Type'] = 'application/json'
+          ..body = jsonEncode(json);
+      }
       final response = await _http.send(request).timeout(timeout);
       if (response.statusCode != 401) return response;
       await response.stream.drain<void>();
@@ -147,6 +156,109 @@ class AudiobookshelfClient implements AppServerClient {
     final bytes = await response.stream.toBytes();
     _check(response.statusCode);
     return _json(bytes);
+  }
+
+  /// The account's progress for a book item (`/<library>/<item>`), in book
+  /// time; null when it has none.
+  Future<({Duration position, bool finished, DateTime updated})?> progress(
+    String itemPath,
+  ) async {
+    final parts = _segments(itemPath);
+    if (parts.length != 2) throw const FormatException('Not a book path.');
+    final response = await _send(_url('api/me/progress/${parts[1]}'));
+    final bytes = await response.stream.toBytes();
+    if (response.statusCode == 404) return null;
+    _check(response.statusCode);
+    final json = _json(bytes);
+    if (json is! Map || json['currentTime'] is! num) return null;
+    return (
+      position: Duration(
+        milliseconds: ((json['currentTime'] as num) * 1000).round(),
+      ),
+      finished: json['isFinished'] == true,
+      updated: DateTime.fromMillisecondsSinceEpoch(
+        (json['lastUpdate'] as num?)?.toInt() ?? 0,
+      ),
+    );
+  }
+
+  /// Sets the account's progress for a book item, in book time.
+  Future<void> setProgress(
+    String itemPath, {
+    required Duration position,
+    required Duration duration,
+    required bool finished,
+  }) async {
+    final parts = _segments(itemPath);
+    if (parts.length != 2) throw const FormatException('Not a book path.');
+    final seconds = duration.inMilliseconds / 1000;
+    final response = await _send(
+      _url('api/me/progress/${parts[1]}'),
+      method: 'PATCH',
+      json: {
+        'currentTime': position.inMilliseconds / 1000,
+        'duration': seconds,
+        'progress': seconds <= 0
+            ? 0
+            : (position.inMilliseconds / 1000 / seconds).clamp(0, 1),
+        'isFinished': finished,
+      },
+    );
+    await response.stream.drain<void>();
+    _check(response.statusCode);
+  }
+
+  /// Uploads one finished listening session for the account's statistics.
+  /// The server stores it by [id] and sets (does not add) its listening time,
+  /// so sending the same session again never counts the time twice.
+  Future<void> syncSession({
+    required String id,
+    required String itemPath,
+    required String title,
+    required String author,
+    required Duration bookDuration,
+    required Duration start,
+    required Duration end,
+    required Duration listened,
+    required DateTime startedAt,
+    required DateTime updatedAt,
+  }) async {
+    final parts = _segments(itemPath);
+    if (parts.length != 2) throw const FormatException('Not a book path.');
+    String two(int n) => n.toString().padLeft(2, '0');
+    final day = updatedAt.toLocal();
+    const days = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+    final response = await _send(
+      _url('api/session/local'),
+      method: 'POST',
+      json: {
+        'id': id,
+        'libraryItemId': parts[1],
+        'mediaType': 'book',
+        'displayTitle': title,
+        'displayAuthor': author,
+        'duration': bookDuration.inMilliseconds / 1000,
+        'playMethod': 3, // local
+        'mediaPlayer': 'CrisperPlayer',
+        'startTime': start.inMilliseconds / 1000,
+        'currentTime': end.inMilliseconds / 1000,
+        'timeListening': listened.inMilliseconds / 1000,
+        'startedAt': startedAt.millisecondsSinceEpoch,
+        'updatedAt': updatedAt.millisecondsSinceEpoch,
+        'date': '${day.year}-${two(day.month)}-${two(day.day)}',
+        'dayOfWeek': days[day.weekday - 1],
+      },
+    );
+    await response.stream.drain<void>();
+    _check(response.statusCode);
   }
 
   static void _check(int status) {

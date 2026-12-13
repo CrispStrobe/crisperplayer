@@ -1,5 +1,6 @@
 import '../services/sync/folder_progress_service.dart';
 import '../services/sync/plex_progress_service.dart';
+import '../services/sync/abs_progress_service.dart';
 import '../services/server/remote_library_service.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -178,6 +179,16 @@ final remoteLibraryProvider = ChangeNotifierProvider<RemoteLibraryService>((
   ref,
 ) {
   return RemoteLibraryService(ref.watch(libraryServiceProvider));
+});
+
+final absProgressProvider = ChangeNotifierProvider<AbsProgressService>((ref) {
+  final service = AbsProgressService(
+    ref.watch(remoteLibraryProvider).library,
+    ref.watch(remoteLibraryProvider),
+    isBookOpen: (id) => ref.read(playbackProvider).currentBookId == id,
+  );
+  ref.onDispose(() => service.shutdown());
+  return service;
 });
 
 final plexProgressProvider = ChangeNotifierProvider<PlexProgressService>((ref) {

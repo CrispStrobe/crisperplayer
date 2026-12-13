@@ -11,6 +11,7 @@ import 'dart:io';
 
 import 'package:crisperplayer/services/server/remote_client.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:uuid/uuid.dart';
 
 String? _env(String name) {
   final value = Platform.environment[name];
@@ -90,6 +91,48 @@ void main() {
           await _rangeStatus(await client.streamUrl(streams.last.path)),
           206,
           reason: 'seeking needs range support',
+        );
+      },
+      skip: configured ? false : 'Set CRISPER_LIVE_ABS_* to run',
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+    test(
+      'progress round-trips in book time; a replayed session is stored once',
+      () async {
+        final client = _client('audiobookshelf', 'CRISPER_LIVE_ABS');
+        addTearDown(client.close);
+        final book = await _firstBook(client);
+        final abs = client.audiobookshelf!;
+        await abs.setProgress(
+          book,
+          position: const Duration(milliseconds: 31500),
+          duration: const Duration(seconds: 60),
+          finished: false,
+        );
+        expect(
+          (await abs.progress(book))!.position,
+          const Duration(milliseconds: 31500),
+        );
+        final id = const Uuid().v4();
+        final past = DateTime.now().subtract(const Duration(hours: 1));
+        for (var i = 0; i < 2; i++) {
+          await abs.syncSession(
+            id: id,
+            itemPath: book,
+            title: 'Live check',
+            author: '',
+            bookDuration: const Duration(seconds: 60),
+            start: Duration.zero,
+            end: const Duration(seconds: 5),
+            listened: const Duration(seconds: 5),
+            startedAt: past,
+            updatedAt: past,
+          );
+        }
+        // An older session leaves the newer progress alone.
+        expect(
+          (await abs.progress(book))!.position,
+          const Duration(milliseconds: 31500),
         );
       },
       skip: configured ? false : 'Set CRISPER_LIVE_ABS_* to run',

@@ -334,6 +334,10 @@ class RemoteClient {
   /// null for every other kind of connection.
   Future<ServerBook?> serverBook(String path) async => _abs?.book(path);
 
+  /// The Audiobookshelf client behind an `audiobookshelf` connection.
+  AudiobookshelfClient? get audiobookshelf =>
+      _abs is AudiobookshelfClient ? _abs as AudiobookshelfClient : null;
+
   /// Whether tracks of this connection can be streamed instead of downloaded.
   bool get canStream => _abs != null;
 

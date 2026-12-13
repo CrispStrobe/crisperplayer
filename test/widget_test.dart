@@ -20,26 +20,31 @@ void main() {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
 
     final playback = PlaybackService(
-        db: db,
-        library: LibraryService(db),
-        bookmarks: BookmarkService(db),
-        history: HistoryService(db));
+      db: db,
+      library: LibraryService(db),
+      bookmarks: BookmarkService(db),
+      history: HistoryService(db),
+    );
 
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        appDatabaseProvider.overrideWithValue(db),
-        libraryBooksProvider.overrideWith((ref) => Stream.value(<Book>[])),
-        settingsProvider.overrideWith((ref) => settings),
-        playbackProvider.overrideWithValue(playback),
-      ],
-      child: CrisperPlayerApp(settings: settings, prefs: prefs),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          libraryBooksProvider.overrideWith((ref) => Stream.value(<Book>[])),
+          settingsProvider.overrideWith((ref) => settings),
+          playbackProvider.overrideWithValue(playback),
+        ],
+        child: CrisperPlayerApp(settings: settings, prefs: prefs),
+      ),
+    );
     await tester.pumpAndSettle(const Duration(milliseconds: 200));
     expect(find.text('CrisperPlayer'), findsOneWidget);
     settings.themeMode = 'dark';
     await tester.pumpAndSettle();
-    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
-        ThemeMode.dark);
+    expect(
+      tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+      ThemeMode.dark,
+    );
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.runAsync(() async {
       await playback.dispose();

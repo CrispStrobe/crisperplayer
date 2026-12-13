@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Shortcuts to other services**: keep a title's share link from another
+  app; it opens there, labeled with where it goes.
 - **Report plays to Navidrome/Subsonic** (opt-in per server): each
   finished track is reported once, also when it was played offline.
 - **Navidrome/Subsonic playlists**: stream or download a playlist in its

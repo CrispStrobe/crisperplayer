@@ -296,6 +296,55 @@ class CatalogImports extends Table {
   Set<Column> get primaryKey => {source, sourceId};
 }
 
+/// A provider's ordinary title link, kept as an external shortcut (CP-16).
+/// It opens in the provider's app or site and carries no local progress,
+/// playback time or offline availability.
+@DataClassName('ExternalShortcut')
+class ExternalShortcuts extends Table {
+  TextColumn get id => text()();
+  TextColumn get title => text()();
+  TextColumn get url => text()();
+  IntColumn get addedAtMs => integer()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Checks a shortcut before it is stored or restored: an HTTPS link of at
+/// most 2048 characters with a host, and no credentials in it (user info or
+/// token-like query parameters). Returns the normalized link.
+Uri validShortcutUrl(String text) {
+  final url = Uri.tryParse(text.trim());
+  if (url == null ||
+      text.trim().length > 2048 ||
+      url.scheme != 'https' ||
+      url.host.isEmpty ||
+      url.userInfo.isNotEmpty) {
+    throw const FormatException('Enter an https:// link to the title.');
+  }
+  const secrets = {
+    'token',
+    'access_token',
+    'apikey',
+    'api_key',
+    'key',
+    'password',
+    'pass',
+    'secret',
+    'auth',
+    'session',
+    'sig',
+    'signature',
+    'x-plex-token',
+  };
+  if (url.queryParameters.keys.any((k) => secrets.contains(k.toLowerCase()))) {
+    throw const FormatException(
+      'This link carries a sign-in token. Copy the title’s public share link '
+      'instead.',
+    );
+  }
+  return url;
+}
+
 @DriftDatabase(
   tables: [
     Books,
@@ -313,13 +362,14 @@ class CatalogImports extends Table {
     PodcastEpisodes,
     CatalogImports,
     Transcripts,
+    ExternalShortcuts,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'crisperplayer'));
   AppDatabase.forTesting(super.e);
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
@@ -415,6 +465,7 @@ class AppDatabase extends _$AppDatabase {
         }
       }
       if (from < 14) await m.createTable(transcripts);
+      if (from < 15) await m.createTable(externalShortcuts);
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
@@ -649,6 +700,32 @@ class AppDatabase extends _$AppDatabase {
         await (delete(bookTracks)..where((t) => t.bookId.equals(bookId))).go();
         await batch((b) => b.insertAll(bookTracks, tracks));
       });
+  Future<List<ExternalShortcut>> shortcuts() => (select(
+    externalShortcuts,
+  )..orderBy([(t) => OrderingTerm(expression: t.title)])).get();
+
+  /// Stores a validated shortcut and returns its id.
+  Future<String> addShortcut(String title, String url, {String? id}) async {
+    final name = title.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (name.isEmpty || name.length > 200) {
+      throw const FormatException('Give the shortcut a title.');
+    }
+    final link = validShortcutUrl(url);
+    final key = id ?? DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    await into(externalShortcuts).insertOnConflictUpdate(
+      ExternalShortcut(
+        id: key,
+        title: name,
+        url: link.toString(),
+        addedAtMs: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+    return key;
+  }
+
+  Future<void> deleteShortcut(String id) =>
+      (delete(externalShortcuts)..where((t) => t.id.equals(id))).go();
+
   Future<List<PlaybackQueueData>> queue() => (select(
     playbackQueue,
   )..orderBy([(t) => OrderingTerm.asc(t.position)])).get();
@@ -805,6 +882,9 @@ class AppDatabase extends _$AppDatabase {
       'catalogImports': (await select(
         catalogImports,
       ).get()).map((row) => row.toJson()).toList(),
+      'externalShortcuts': (await select(
+        externalShortcuts,
+      ).get()).map((row) => row.toJson()).toList(),
       'exportedAt': DateTime.now().toIso8601String(),
       'books': bks
           .map(
@@ -900,6 +980,7 @@ class AppDatabase extends _$AppDatabase {
       'podcasts',
       'podcastEpisodes',
       'catalogImports',
+      'externalShortcuts',
     ]) {
       if (data[key] != null && data[key] is! List) {
         throw FormatException('Invalid $key');
@@ -1067,7 +1148,25 @@ class AppDatabase extends _$AppDatabase {
       }
       catalogRows.add(entry);
     }
+    final shortcutRows = <ExternalShortcut>[];
+    for (final row in data['externalShortcuts'] as List? ?? []) {
+      if (row is! Map) throw const FormatException('Invalid shortcut');
+      final ExternalShortcut entry;
+      try {
+        entry = ExternalShortcut.fromJson(row.cast<String, dynamic>());
+        validShortcutUrl(entry.url);
+      } on TypeError {
+        throw const FormatException('Invalid shortcut');
+      }
+      if (entry.id.isEmpty || entry.title.trim().isEmpty) {
+        throw const FormatException('Invalid shortcut');
+      }
+      shortcutRows.add(entry);
+    }
     await transaction(() async {
+      for (final shortcut in shortcutRows) {
+        await into(externalShortcuts).insertOnConflictUpdate(shortcut);
+      }
       for (final podcast in podcastRows) {
         await into(podcasts).insertOnConflictUpdate(podcast);
       }

@@ -70,6 +70,12 @@ Select one track per PR after the dependencies are available. These use the user
 > public-domain directory data, searched locally by default, rebuilt with
 > `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)
 
+> **CP-16 checkpoint.** Settings → Shortcuts to other services keeps
+> provider share links (HTTPS only; links with credentials or sign-in tokens
+> are refused) labeled with their destination and opened by the OS. They
+> carry no progress, playback time or offline availability, and travel in
+> backups with the same validation.
+
 > **CP-08 checkpoint.** Subsonic albums browse, stream and download, the
 > download role is respected, and finished plays are reported once through
 > `scrobble` via a durable outbox (live-checked on Navidrome 0.65.0).

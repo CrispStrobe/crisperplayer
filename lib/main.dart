@@ -30,6 +30,7 @@ import 'screens/radio_search_screen.dart';
 import 'screens/player_screen.dart';
 import 'screens/bookmarks_screen.dart';
 import 'screens/history_screen.dart';
+import 'screens/shortcuts_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/sync_settings_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -346,6 +347,7 @@ class _CrisperPlayerAppState extends ConsumerState<CrisperPlayerApp>
               BookmarksScreen(bookId: s.pathParameters['bookId']!),
         ),
         GoRoute(path: '/history', builder: (_, _) => const HistoryScreen()),
+        GoRoute(path: '/shortcuts', builder: (_, _) => const ShortcutsScreen()),
         GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
         GoRoute(
           path: '/settings/upload',

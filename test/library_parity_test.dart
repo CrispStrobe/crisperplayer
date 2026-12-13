@@ -21,7 +21,7 @@ void main() {
     'speed is remembered per book; app defaults and other books remain independent',
     () async {
       expect(BookPreferences.decode('{"speed":2}')['speed'], isA<double>());
-    h.settings.playbackSpeed = 1.2;
+      h.settings.playbackSpeed = 1.2;
       await h.playback.loadBook('a');
       await h.playback.setSpeed(1.75);
       expect(h.settings.playbackSpeed, 1.2);

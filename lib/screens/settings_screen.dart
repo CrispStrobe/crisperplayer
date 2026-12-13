@@ -197,6 +197,13 @@ class SettingsScreen extends ConsumerWidget {
             trailing: const Icon(Icons.chevron_right, size: 16),
             onTap: () => context.push('/history'),
           ),
+          ListTile(
+            key: const Key('settings-shortcuts'),
+            leading: const Icon(Icons.add_link),
+            title: const Text('Shortcuts to other services'),
+            subtitle: const Text('Links that open in the provider’s app'),
+            onTap: () => context.push('/shortcuts'),
+          ),
           SwitchListTile(
             title: const Text('Auto-bookmark'),
             subtitle: const Text('Save position every 5 min & on pause'),

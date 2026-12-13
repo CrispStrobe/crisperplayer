@@ -112,7 +112,10 @@ static NSMutableDictionary *mutableTree(NSDictionary *source) {
             CrisperPortableAudioPlayer *strongSelf = weakSelf;
             if (!strongSelf) return;
             dispatch_async(strongSelf->_queue, ^{
-                if (strongSelf->_disposed || notification.object != strongSelf->_audioEngine || !strongSelf->_stream) return;
+                // An offline (manual rendering) engine has no device to
+                // reconfigure; rebuilding it would discard the rendered clock.
+                if (strongSelf->_disposed || strongSelf->_manualRendering ||
+                    notification.object != strongSelf->_audioEngine || !strongSelf->_stream) return;
                 NSError *error = nil;
                 int64_t position = [strongSelf currentPosition];
                 if (![strongSelf openIndex:strongSelf->_index position:position error:&error]) [strongSelf fail:error];
@@ -152,6 +155,9 @@ static NSMutableDictionary *mutableTree(NSDictionary *source) {
             buffer = [[AVAudioPCMBuffer alloc] initWithPCMFormat:self->_stream.format frameCapacity:frames];
             AVAudioPCMBuffer *block = [[AVAudioPCMBuffer alloc] initWithPCMFormat:self->_stream.format frameCapacity:MIN(frames, 4096)];
             for (AVAudioFrameCount offset = 0; offset < frames; offset += 4096) {
+                // Completion pauses the engine; like a paused device it then
+                // renders nothing rather than failing with "not running".
+                if (!self->_audioEngine.isRunning) break;
                 block.frameLength = 0;
                 AVAudioEngineManualRenderingStatus status = [self->_audioEngine renderOffline:MIN(frames - offset, 4096) toBuffer:block error:&error];
                 if (status == AVAudioEngineManualRenderingStatusError && !error) error = portableError(@"Offline audio rendering failed.");
@@ -177,12 +183,27 @@ static NSMutableDictionary *mutableTree(NSDictionary *source) {
     [self reply:result value:@{}];
 }
 
+// -[AVAudioPlayerNode playerTimeForNodeTime:] raises an Objective-C
+// exception (crashing the process) unless the node is attached to a running
+// engine and playing. Manual rendering uses the engine's sample clock instead.
+- (AVAudioTime *)playerTimeForRenderTime:(AVAudioTime *)renderTime {
+    if (!renderTime || _manualRendering || !_node || !_node.engine ||
+        !_audioEngine.isRunning || !_node.isPlaying) {
+        return nil;
+    }
+    @try {
+        return [_node playerTimeForNodeTime:renderTime];
+    } @catch (NSException *exception) {
+        return nil;
+    }
+}
+
 - (int64_t)currentPosition {
     if (!_stream || !_node || !_playing) return _lastPosition;
     int64_t frames = _completedFrames;
     BOOL audiblePCM = NO;
     AVAudioTime *renderTime = _node.lastRenderTime;
-    AVAudioTime *playerTime = renderTime ? [_node playerTimeForNodeTime:renderTime] : nil;
+    AVAudioTime *playerTime = [self playerTimeForRenderTime:renderTime];
     BOOL validClock = _manualRendering ? _audioEngine.manualRenderingSampleTime > 0 : playerTime.isSampleTimeValid;
     if (validClock && _audioEngine.isRunning && _node.isPlaying) {
         // Rendering can run ahead of the device. Never count queued PCM as
@@ -384,7 +405,7 @@ static NSMutableDictionary *mutableTree(NSDictionary *source) {
         NSInteger generation = _generation;
         int64_t timelineStart = _timelineScheduledEnd;
         AVAudioTime *renderTime = _node.lastRenderTime;
-        AVAudioTime *playerTime = renderTime ? [_node playerTimeForNodeTime:renderTime] : nil;
+        AVAudioTime *playerTime = [self playerTimeForRenderTime:renderTime];
         int64_t now = _manualRendering ? _audioEngine.manualRenderingSampleTime :
             (playerTime.isSampleTimeValid ? playerTime.sampleTime : -1);
         if (now > timelineStart) {

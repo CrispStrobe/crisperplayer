@@ -8827,6 +8827,313 @@ class TranscriptsCompanion extends UpdateCompanion<Transcript> {
   }
 }
 
+class $ExternalShortcutsTable extends ExternalShortcuts
+    with TableInfo<$ExternalShortcutsTable, ExternalShortcut> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ExternalShortcutsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _urlMeta = const VerificationMeta('url');
+  @override
+  late final GeneratedColumn<String> url = GeneratedColumn<String>(
+    'url',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _addedAtMsMeta = const VerificationMeta(
+    'addedAtMs',
+  );
+  @override
+  late final GeneratedColumn<int> addedAtMs = GeneratedColumn<int>(
+    'added_at_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, title, url, addedAtMs];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'external_shortcuts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ExternalShortcut> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('url')) {
+      context.handle(
+        _urlMeta,
+        url.isAcceptableOrUnknown(data['url']!, _urlMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_urlMeta);
+    }
+    if (data.containsKey('added_at_ms')) {
+      context.handle(
+        _addedAtMsMeta,
+        addedAtMs.isAcceptableOrUnknown(data['added_at_ms']!, _addedAtMsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_addedAtMsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ExternalShortcut map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ExternalShortcut(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      url: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}url'],
+      )!,
+      addedAtMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}added_at_ms'],
+      )!,
+    );
+  }
+
+  @override
+  $ExternalShortcutsTable createAlias(String alias) {
+    return $ExternalShortcutsTable(attachedDatabase, alias);
+  }
+}
+
+class ExternalShortcut extends DataClass
+    implements Insertable<ExternalShortcut> {
+  final String id;
+  final String title;
+  final String url;
+  final int addedAtMs;
+  const ExternalShortcut({
+    required this.id,
+    required this.title,
+    required this.url,
+    required this.addedAtMs,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['title'] = Variable<String>(title);
+    map['url'] = Variable<String>(url);
+    map['added_at_ms'] = Variable<int>(addedAtMs);
+    return map;
+  }
+
+  ExternalShortcutsCompanion toCompanion(bool nullToAbsent) {
+    return ExternalShortcutsCompanion(
+      id: Value(id),
+      title: Value(title),
+      url: Value(url),
+      addedAtMs: Value(addedAtMs),
+    );
+  }
+
+  factory ExternalShortcut.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ExternalShortcut(
+      id: serializer.fromJson<String>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      url: serializer.fromJson<String>(json['url']),
+      addedAtMs: serializer.fromJson<int>(json['addedAtMs']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'title': serializer.toJson<String>(title),
+      'url': serializer.toJson<String>(url),
+      'addedAtMs': serializer.toJson<int>(addedAtMs),
+    };
+  }
+
+  ExternalShortcut copyWith({
+    String? id,
+    String? title,
+    String? url,
+    int? addedAtMs,
+  }) => ExternalShortcut(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    url: url ?? this.url,
+    addedAtMs: addedAtMs ?? this.addedAtMs,
+  );
+  ExternalShortcut copyWithCompanion(ExternalShortcutsCompanion data) {
+    return ExternalShortcut(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      url: data.url.present ? data.url.value : this.url,
+      addedAtMs: data.addedAtMs.present ? data.addedAtMs.value : this.addedAtMs,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExternalShortcut(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('url: $url, ')
+          ..write('addedAtMs: $addedAtMs')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, title, url, addedAtMs);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ExternalShortcut &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.url == this.url &&
+          other.addedAtMs == this.addedAtMs);
+}
+
+class ExternalShortcutsCompanion extends UpdateCompanion<ExternalShortcut> {
+  final Value<String> id;
+  final Value<String> title;
+  final Value<String> url;
+  final Value<int> addedAtMs;
+  final Value<int> rowid;
+  const ExternalShortcutsCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.url = const Value.absent(),
+    this.addedAtMs = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ExternalShortcutsCompanion.insert({
+    required String id,
+    required String title,
+    required String url,
+    required int addedAtMs,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       title = Value(title),
+       url = Value(url),
+       addedAtMs = Value(addedAtMs);
+  static Insertable<ExternalShortcut> custom({
+    Expression<String>? id,
+    Expression<String>? title,
+    Expression<String>? url,
+    Expression<int>? addedAtMs,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (url != null) 'url': url,
+      if (addedAtMs != null) 'added_at_ms': addedAtMs,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ExternalShortcutsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? title,
+    Value<String>? url,
+    Value<int>? addedAtMs,
+    Value<int>? rowid,
+  }) {
+    return ExternalShortcutsCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      url: url ?? this.url,
+      addedAtMs: addedAtMs ?? this.addedAtMs,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (url.present) {
+      map['url'] = Variable<String>(url.value);
+    }
+    if (addedAtMs.present) {
+      map['added_at_ms'] = Variable<int>(addedAtMs.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExternalShortcutsCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('url: $url, ')
+          ..write('addedAtMs: $addedAtMs, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -8853,6 +9160,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $CatalogImportsTable catalogImports = $CatalogImportsTable(this);
   late final $TranscriptsTable transcripts = $TranscriptsTable(this);
+  late final $ExternalShortcutsTable externalShortcuts =
+      $ExternalShortcutsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -8873,6 +9182,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     podcastEpisodes,
     catalogImports,
     transcripts,
+    externalShortcuts,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -16134,6 +16444,200 @@ typedef $$TranscriptsTableProcessedTableManager =
       Transcript,
       PrefetchHooks Function({bool bookId})
     >;
+typedef $$ExternalShortcutsTableCreateCompanionBuilder =
+    ExternalShortcutsCompanion Function({
+      required String id,
+      required String title,
+      required String url,
+      required int addedAtMs,
+      Value<int> rowid,
+    });
+typedef $$ExternalShortcutsTableUpdateCompanionBuilder =
+    ExternalShortcutsCompanion Function({
+      Value<String> id,
+      Value<String> title,
+      Value<String> url,
+      Value<int> addedAtMs,
+      Value<int> rowid,
+    });
+
+class $$ExternalShortcutsTableFilterComposer
+    extends Composer<_$AppDatabase, $ExternalShortcutsTable> {
+  $$ExternalShortcutsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get url => $composableBuilder(
+    column: $table.url,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get addedAtMs => $composableBuilder(
+    column: $table.addedAtMs,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ExternalShortcutsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ExternalShortcutsTable> {
+  $$ExternalShortcutsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get url => $composableBuilder(
+    column: $table.url,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get addedAtMs => $composableBuilder(
+    column: $table.addedAtMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ExternalShortcutsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ExternalShortcutsTable> {
+  $$ExternalShortcutsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get url =>
+      $composableBuilder(column: $table.url, builder: (column) => column);
+
+  GeneratedColumn<int> get addedAtMs =>
+      $composableBuilder(column: $table.addedAtMs, builder: (column) => column);
+}
+
+class $$ExternalShortcutsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ExternalShortcutsTable,
+          ExternalShortcut,
+          $$ExternalShortcutsTableFilterComposer,
+          $$ExternalShortcutsTableOrderingComposer,
+          $$ExternalShortcutsTableAnnotationComposer,
+          $$ExternalShortcutsTableCreateCompanionBuilder,
+          $$ExternalShortcutsTableUpdateCompanionBuilder,
+          (
+            ExternalShortcut,
+            BaseReferences<
+              _$AppDatabase,
+              $ExternalShortcutsTable,
+              ExternalShortcut
+            >,
+          ),
+          ExternalShortcut,
+          PrefetchHooks Function()
+        > {
+  $$ExternalShortcutsTableTableManager(
+    _$AppDatabase db,
+    $ExternalShortcutsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ExternalShortcutsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ExternalShortcutsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ExternalShortcutsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> url = const Value.absent(),
+                Value<int> addedAtMs = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ExternalShortcutsCompanion(
+                id: id,
+                title: title,
+                url: url,
+                addedAtMs: addedAtMs,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String title,
+                required String url,
+                required int addedAtMs,
+                Value<int> rowid = const Value.absent(),
+              }) => ExternalShortcutsCompanion.insert(
+                id: id,
+                title: title,
+                url: url,
+                addedAtMs: addedAtMs,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ExternalShortcutsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ExternalShortcutsTable,
+      ExternalShortcut,
+      $$ExternalShortcutsTableFilterComposer,
+      $$ExternalShortcutsTableOrderingComposer,
+      $$ExternalShortcutsTableAnnotationComposer,
+      $$ExternalShortcutsTableCreateCompanionBuilder,
+      $$ExternalShortcutsTableUpdateCompanionBuilder,
+      (
+        ExternalShortcut,
+        BaseReferences<
+          _$AppDatabase,
+          $ExternalShortcutsTable,
+          ExternalShortcut
+        >,
+      ),
+      ExternalShortcut,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -16168,4 +16672,6 @@ class $AppDatabaseManager {
       $$CatalogImportsTableTableManager(_db, _db.catalogImports);
   $$TranscriptsTableTableManager get transcripts =>
       $$TranscriptsTableTableManager(_db, _db.transcripts);
+  $$ExternalShortcutsTableTableManager get externalShortcuts =>
+      $$ExternalShortcutsTableTableManager(_db, _db.externalShortcuts);
 }

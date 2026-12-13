@@ -6,6 +6,8 @@ import 'services/sync/folder_progress_service.dart';
 import 'services/audio/companion_service.dart';
 import 'services/audio/media_library.dart';
 import 'services/sync/plex_progress_service.dart';
+import 'services/sync/server_progress_service.dart';
+import 'services/sync/play_reporting.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:audio_service/audio_service.dart';
@@ -28,6 +30,8 @@ import 'screens/radio_search_screen.dart';
 import 'screens/player_screen.dart';
 import 'screens/bookmarks_screen.dart';
 import 'screens/history_screen.dart';
+import 'screens/read_aloud_screen.dart';
+import 'screens/shortcuts_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/sync_settings_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -144,6 +148,20 @@ Future<void> main() async {
       isBookOpen: (id) => service.currentBookId == id,
     );
     progressSync.start();
+    final absSync = ServerProgressService(
+      library,
+      remote,
+      isBookOpen: (id) => service.currentBookId == id,
+    );
+    absSync.start();
+    final jellyfinSync = ServerProgressService(
+      library,
+      remote,
+      isBookOpen: (id) => service.currentBookId == id,
+      kind: 'jellyfin',
+    )..start();
+    final playReports = PlayReportingService(library, remote)
+      ..attach(service.stateStream, () => service.currentBookId);
     final folderSync = FolderProgressService(
       library,
       remote,
@@ -175,6 +193,8 @@ Future<void> main() async {
           descriptor: File('${directory.path}/cli.json'),
           remote: remote,
           progressSync: progressSync,
+          serverSyncs: [absSync, jellyfinSync],
+          playReports: playReports,
           folderSync: folderSync,
           podcasts: podcasts,
           libriVox: LibriVoxImporter(
@@ -222,6 +242,9 @@ Future<void> main() async {
           libraryServiceProvider.overrideWithValue(library),
           remoteLibraryProvider.overrideWith((ref) => remote),
           plexProgressProvider.overrideWith((ref) => progressSync),
+          absProgressProvider.overrideWith((ref) => absSync),
+          jellyfinProgressProvider.overrideWith((ref) => jellyfinSync),
+          playReportingProvider.overrideWith((ref) => playReports),
           folderProgressProvider.overrideWith((ref) => folderSync),
           shareIntakeProvider.overrideWithValue(shareIntake),
           podcastServiceProvider.overrideWithValue(podcasts),
@@ -332,6 +355,12 @@ class _CrisperPlayerAppState extends ConsumerState<CrisperPlayerApp>
               BookmarksScreen(bookId: s.pathParameters['bookId']!),
         ),
         GoRoute(path: '/history', builder: (_, _) => const HistoryScreen()),
+        GoRoute(path: '/shortcuts', builder: (_, _) => const ShortcutsScreen()),
+        GoRoute(path: '/texts', builder: (_, _) => const TextsScreen()),
+        GoRoute(
+          path: '/texts/:id',
+          builder: (_, state) => ReaderScreen(id: state.pathParameters['id']!),
+        ),
         GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
         GoRoute(
           path: '/settings/upload',

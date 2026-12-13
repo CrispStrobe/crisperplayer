@@ -6,16 +6,19 @@ import '../db/app_database.dart';
 import '../library_service.dart';
 import '../server/remote_client.dart';
 import '../server/remote_library_service.dart';
+import 'progress_sync.dart';
 
 /// A durable, opt-in three-way merge. Concurrent progress is presented for a
 /// decision; neither the largest offset nor the latest device clock wins.
-class PlexProgressService extends ChangeNotifier {
+class PlexProgressService extends ChangeNotifier implements ProgressSync {
   final LibraryService library;
   final RemoteLibraryService remote;
   final bool Function(String) isBookOpen;
   final Map<String, dynamic> _records = {};
   final Set<String> _enabled = {};
+  @override
   final Map<String, String> issues = {};
+  @override
   final Set<String> conflicts = {};
   Future<void>? _loading;
   Future<void> _pending = Future.value();
@@ -27,9 +30,11 @@ class PlexProgressService extends ChangeNotifier {
     this.remote, {
     bool Function(String)? isBookOpen,
   }) : isBookOpen = isBookOpen ?? ((_) => false);
+  @override
   Set<String> get enabled => Set.unmodifiable(_enabled);
   Future<File> _file() async =>
       File('${(await library.storageDirectory()).path}/plex-progress.json');
+  @override
   Future<void> init() => _loading ??= _load();
   Future<void> _load() async {
     final file = await _file();
@@ -64,6 +69,7 @@ class PlexProgressService extends ChangeNotifier {
     return result;
   }
 
+  @override
   Future<void> setEnabled(String connectionId, bool enabled) =>
       _serial(() async {
         if (_disposed) throw StateError('Progress sync is shutting down');
@@ -91,6 +97,7 @@ class PlexProgressService extends ChangeNotifier {
     });
   }
 
+  @override
   Future<Map<String, Object?>> synchronize({
     String? bookId,
     String? choice,

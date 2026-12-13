@@ -115,23 +115,51 @@ void main() {
     },
   );
 
-  test('desktop startup selects a native engine and isolates other platforms', () {
-    final previous = SpeedProcessing.activeDesktopMode;
-    addTearDown(() => SpeedProcessing.configureForStartup(
-      previous.id, platform: TargetPlatform.linux));
-    SpeedProcessing.configureForStartup('wsola', platform: TargetPlatform.windows);
-    expect(SpeedProcessing.activeDesktopMode, DesktopSpeedProcessing.wsola);
-    SpeedProcessing.configureForStartup('sonic', platform: TargetPlatform.iOS);
-    expect(SpeedProcessing.activeDesktopMode, DesktopSpeedProcessing.wsola);
-    SpeedProcessing.configureForStartup('sonic', platform: TargetPlatform.windows, isWeb: true);
-    expect(SpeedProcessing.activeDesktopMode, DesktopSpeedProcessing.wsola);
-    SpeedProcessing.configureForStartup('legacyScaletempo', platform: TargetPlatform.linux);
-    expect(SpeedProcessing.activeDesktopMode, DesktopSpeedProcessing.sonic);
-    expect(SpeedProcessing.supportsChoice(platform: TargetPlatform.android),
-      SpeedProcessing.experimentalAndroidProcessorsAvailable);
-    expect(SpeedProcessing.supportsChoice(platform: TargetPlatform.macOS), isTrue);
-    expect(SpeedProcessing.supportsDesktopChoice(platform: TargetPlatform.macOS), isFalse);
-  });
+  test(
+    'desktop startup selects a native engine and isolates other platforms',
+    () {
+      final previous = SpeedProcessing.activeDesktopMode;
+      addTearDown(
+        () => SpeedProcessing.configureForStartup(
+          previous.id,
+          platform: TargetPlatform.linux,
+        ),
+      );
+      SpeedProcessing.configureForStartup(
+        'wsola',
+        platform: TargetPlatform.windows,
+      );
+      expect(SpeedProcessing.activeDesktopMode, DesktopSpeedProcessing.wsola);
+      SpeedProcessing.configureForStartup(
+        'sonic',
+        platform: TargetPlatform.iOS,
+      );
+      expect(SpeedProcessing.activeDesktopMode, DesktopSpeedProcessing.wsola);
+      SpeedProcessing.configureForStartup(
+        'sonic',
+        platform: TargetPlatform.windows,
+        isWeb: true,
+      );
+      expect(SpeedProcessing.activeDesktopMode, DesktopSpeedProcessing.wsola);
+      SpeedProcessing.configureForStartup(
+        'legacyScaletempo',
+        platform: TargetPlatform.linux,
+      );
+      expect(SpeedProcessing.activeDesktopMode, DesktopSpeedProcessing.sonic);
+      expect(
+        SpeedProcessing.supportsChoice(platform: TargetPlatform.android),
+        SpeedProcessing.experimentalAndroidProcessorsAvailable,
+      );
+      expect(
+        SpeedProcessing.supportsChoice(platform: TargetPlatform.macOS),
+        isTrue,
+      );
+      expect(
+        SpeedProcessing.supportsDesktopChoice(platform: TargetPlatform.macOS),
+        isFalse,
+      );
+    },
+  );
 
   test(
     'Android preferences default to Sonic and validate every saved choice',
@@ -345,10 +373,7 @@ void main() {
         await tester.tap(alternative);
         await tester.pumpAndSettle();
         expect(h.settings.desktopSpeedProcessing, 'wsola');
-        expect(
-          SpeedProcessing.activeDesktopMode,
-          DesktopSpeedProcessing.sonic,
-        );
+        expect(SpeedProcessing.activeDesktopMode, DesktopSpeedProcessing.sonic);
         expect(
           find.text(
             'Saved for next launch: WSOLA. Restart CrisperPlayer to apply. Currently using Sonic.',
@@ -516,14 +541,17 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Desktop · Sonic'), findsOneWidget);
         for (final mode in DesktopSpeedProcessing.values) {
-          expect(find.byKey(ValueKey('speed-processing-${mode.id}')), findsOneWidget);
+          expect(
+            find.byKey(ValueKey('speed-processing-${mode.id}')),
+            findsOneWidget,
+          );
         }
-        expect(find.textContaining('not available in this installed audio engine'), findsNothing);
-        expect(h.settings.desktopSpeedProcessing, 'sonic');
         expect(
-          SpeedProcessing.activeDesktopMode,
-          DesktopSpeedProcessing.sonic,
+          find.textContaining('not available in this installed audio engine'),
+          findsNothing,
         );
+        expect(h.settings.desktopSpeedProcessing, 'sonic');
+        expect(SpeedProcessing.activeDesktopMode, DesktopSpeedProcessing.sonic);
       } finally {
         try {
           await _close(tester, h.dispose);

@@ -1,7 +1,8 @@
 # Streaming from your server (CP-01b, CP-02c)
 
-A book or album on an **Audiobookshelf** or **Subsonic/Navidrome** server can
-be added with **Stream** (server browser, or `crisperplayer stream ID PATH`)
+A book or album on an **Audiobookshelf**, **Jellyfin** or
+**Subsonic/Navidrome** server, or a folder on **WebDAV/Nextcloud**, can be
+added with **Stream** (server browser, or `crisperplayer stream ID PATH`)
 and played without downloading it first. **Download** (book details, or
 `crisperplayer download-streamed BOOK`) later makes the same item offline.
 
@@ -44,8 +45,25 @@ Waveforms are measured from files and appear after download.
 - **Subsonic:** `stream?id=…&format=raw` (no transcoding, so seeking uses
   the real bytes), with a salted token.
 
-Both were checked live (Audiobookshelf v2.39.0, Navidrome 0.65.0): durations
-for every track, and `206 Partial Content` for range requests.
+- **Jellyfin:** `Audio/{id}/stream?static=true&ApiKey=…`, the original file
+  ([details](JELLYFIN.md)).
+- **WebDAV and Nextcloud** authenticate with a header, so the player cannot
+  be given a URL for them. Instead a **loopback relay** in the app serves
+  each track at `http://127.0.0.1:<port>/<random>/<name>`:
+  - It adds the Basic credentials and passes Range/If-Range through.
+  - It serves only that unguessable path, only GET and HEAD, for at most
+    12 hours.
+  - It follows redirects only within the server's own origin, so the
+    password never reaches another server.
+  - A refused sign-in reaches the player as a status, without the server's
+    page.
+
+  Durations come from the player, since file servers do not report them.
+
+Audiobookshelf v2.39.0, Navidrome 0.65.0 and Jellyfin 12.4.0 were checked
+live: durations for every track, and `206 Partial Content` for range
+requests. So was a WebDAV server (rclone): bytes read through the relay match
+a direct download.
 
 ## Failures
 
@@ -67,4 +85,6 @@ against real servers.
 
 Still open: on-device qualification of the native players (start before the
 whole file transfers, seek into a later chapter, buffering, interruption) on
-Android Media3 and Apple AVQueuePlayer, and Plex/WebDAV streaming.
+Android Media3 and Apple AVQueuePlayer, and Plex streaming (it needs a
+Plex Media Server to qualify against). `test/stream_proxy_test.dart` covers
+the relay's ranges, refusals, redirects and the stream-then-download path.

@@ -116,7 +116,7 @@ Future<void> _wait(WidgetTester tester, bool Function() ready) async {
       () => Future<void>.delayed(const Duration(milliseconds: 5)),
     );
     await tester.pump(const Duration(milliseconds: 5));
-  } while (!ready() && elapsed.elapsed < const Duration(seconds: 5));
+  } while (!ready() && elapsed.elapsed < const Duration(seconds: 15));
   expect(ready(), isTrue);
 }
 

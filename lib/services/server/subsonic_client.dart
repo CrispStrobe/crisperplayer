@@ -22,6 +22,9 @@ class SubsonicClient implements AppServerClient {
   static const clientName = 'CrisperPlayer';
   static final _id = RegExp(r'^[A-Za-z0-9_=-]{1,128}$');
 
+  /// The reserved first segment for playlists: `/_pl/<playlist>/<song>`.
+  static const playlists = '_pl';
+
   final Uri base;
   final String username;
   final String secret;
@@ -169,6 +172,7 @@ class SubsonicClient implements AppServerClient {
         }
         final artists = body['artists'];
         return [
+          const shared.RemoteEntry('/$playlists', 'Playlists', 'folder'),
           for (final index in _list(artists is Map ? artists['index'] : null))
             for (final a in _list(index['artist']))
               if (_id.hasMatch(_text(a['id'])))
@@ -179,6 +183,18 @@ class SubsonicClient implements AppServerClient {
                       : _text(a['name']),
                   'folder',
                 ),
+        ];
+      case 1 when parts[0] == playlists:
+        final body = await _get('getPlaylists');
+        final lists = body['playlists'];
+        return [
+          for (final p in _list(lists is Map ? lists['playlist'] : null))
+            if (_id.hasMatch(_text(p['id'])))
+              shared.RemoteEntry(
+                '/$playlists/${_text(p['id'])}',
+                _text(p['name']).isEmpty ? 'Untitled' : _text(p['name']),
+                'folder',
+              ),
         ];
       case 1:
         final body = await _get('getArtist', {'id': parts[0]});
@@ -205,18 +221,48 @@ class SubsonicClient implements AppServerClient {
               ),
         ];
       default:
-        final album = await _album(parts[1]);
+        final (:songs, info: _) = await _collection(parts);
         return [
-          for (final s in _songs(album))
-            if (_id.hasMatch(_text(s['id'])))
-              shared.RemoteEntry(
-                '/${parts[0]}/${parts[1]}/${_text(s['id'])}',
-                _fileName(s),
-                'file',
-                size: s['size'] is int ? s['size'] as int : null,
-              ),
+          for (final (i, s) in songs.indexed)
+            shared.RemoteEntry(
+              '/${parts[0]}/${parts[1]}/${_text(s['id'])}',
+              _fileName(s, position: parts[0] == playlists ? i + 1 : null),
+              'file',
+              size: s['size'] is int ? s['size'] as int : null,
+            ),
         ];
     }
+  }
+
+  /// The songs of an album (disc/track order) or a playlist (its own order;
+  /// a song listed twice is kept once so every path stays unique), with the
+  /// album or playlist object.
+  Future<({List<Map> songs, Map info})> _collection(List<String> parts) async {
+    if (parts.length < 2) throw const FormatException('Not an album path.');
+    if (parts[0] != playlists) {
+      final album = await _album(parts[1]);
+      return (
+        songs: [
+          for (final s in _songs(album))
+            if (_id.hasMatch(_text(s['id']))) s,
+        ],
+        info: album,
+      );
+    }
+    final body = await _get('getPlaylist', {'id': parts[1]});
+    final playlist = body['playlist'];
+    if (playlist is! Map) _fail(const {'code': 70});
+    final seen = <String>{};
+    return (
+      songs: [
+        for (final s in _list(playlist['entry']))
+          if (s['isVideo'] != true &&
+              _id.hasMatch(_text(s['id'])) &&
+              seen.add(_text(s['id'])))
+            s,
+      ],
+      info: playlist,
+    );
   }
 
   Future<Map> _album(String id) async {
@@ -235,13 +281,14 @@ class SubsonicClient implements AppServerClient {
       });
   }
 
-  static String _fileName(Map song) {
+  static String _fileName(Map song, {int? position}) {
     final suffix = _text(song['suffix']).toLowerCase();
     final title = _text(song['title']).isEmpty
         ? _text(song['id'])
         : _text(song['title']).replaceAll(RegExp(r'[/\\]'), '-');
-    final track = song['track'] is num
-        ? '${(song['track'] as num).toInt().toString().padLeft(2, '0')} '
+    final number = position ?? song['track'];
+    final track = number is num
+        ? '${number.toInt().toString().padLeft(2, '0')} '
         : '';
     return '$track$title.${RegExp(r'^[a-z0-9]{1,5}$').hasMatch(suffix) ? suffix : 'mp3'}';
   }
@@ -253,18 +300,16 @@ class SubsonicClient implements AppServerClient {
   @override
   Future<List<StreamTrack>> streamTracks(String path) async {
     final parts = _segments(path);
-    if (parts.length < 2) throw const FormatException('Not an album path.');
-    final album = await _album(parts[1]);
+    final (:songs, info: _) = await _collection(parts);
     return [
-      for (final s in _songs(album))
-        if (_id.hasMatch(_text(s['id'])))
-          (
-            path: '/${parts[0]}/${parts[1]}/${_text(s['id'])}',
-            name: _fileName(s),
-            duration: s['duration'] is num
-                ? Duration(seconds: (s['duration'] as num).round())
-                : null,
-          ),
+      for (final (i, s) in songs.indexed)
+        (
+          path: '/${parts[0]}/${parts[1]}/${_text(s['id'])}',
+          name: _fileName(s, position: parts[0] == playlists ? i + 1 : null),
+          duration: s['duration'] is num
+              ? Duration(seconds: (s['duration'] as num).round())
+              : null,
+        ),
     ];
   }
 
@@ -277,15 +322,55 @@ class SubsonicClient implements AppServerClient {
     return _url('stream', {'id': parts[2], 'format': 'raw'});
   }
 
-  /// Album title and artist for `/<artist>/<album>`.
+  /// Reports one finished play of a song (`scrobble`, submission=true) at
+  /// the time it started. The server counts it and may forward it to a
+  /// service the account has linked.
+  Future<void> scrobble(String songId, DateTime startedAt) async {
+    if (!_id.hasMatch(songId)) throw const FormatException('Invalid song id.');
+    await _get('scrobble', {
+      'id': songId,
+      'time': '${startedAt.millisecondsSinceEpoch}',
+      'submission': 'true',
+    });
+  }
+
+  /// Creates a playlist; for live server checks only, not used by the app.
+  Future<String> createPlaylistForTest(String name, List<String> songs) async {
+    if (songs.any((id) => !_id.hasMatch(id))) {
+      throw const FormatException('Invalid song id.');
+    }
+    final url = _url('createPlaylist', {'name': name});
+    final response = await _http.get(
+      url.replace(
+        query: [url.query, for (final id in songs) 'songId=$id'].join('&'),
+      ),
+    );
+    final body = _payload(response.bodyBytes);
+    final playlist = body['playlist'];
+    if (playlist is Map && _id.hasMatch(_text(playlist['id']))) {
+      return _text(playlist['id']);
+    }
+    // Servers on the older API return no playlist: find it by name.
+    final lists = (await _get('getPlaylists'))['playlists'];
+    return _text(
+      _list(
+        lists is Map ? lists['playlist'] : null,
+      ).lastWhere((p) => _text(p['name']) == name)['id'],
+    );
+  }
+
+  /// Deletes a playlist; for live server checks only.
+  Future<void> deletePlaylistForTest(String id) =>
+      _get('deletePlaylist', {'id': id});
+
+  /// Album title and artist, or playlist name and owner.
   @override
   Future<ServerBook> book(String path) async {
     final parts = _segments(path);
-    if (parts.length < 2) throw const FormatException('Not an album path.');
-    final album = await _album(parts[1]);
+    final (songs: _, :info) = await _collection(parts);
     return ServerBook(
-      title: _text(album['name']),
-      author: _text(album['artist']),
+      title: _text(info['name']),
+      author: _text(parts[0] == playlists ? info['owner'] : info['artist']),
       music: true,
     );
   }

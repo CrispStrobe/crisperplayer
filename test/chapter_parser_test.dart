@@ -90,7 +90,7 @@ Uint8List buildChplMp4ForTest() {
     0x69,
     0x73,
     0x6f,
-    0x6d
+    0x6d,
   ]);
   final ftypAtom = atom('ftyp', ftypPayload);
   final mdatAtom = atom('mdat', Uint8List.fromList([0x00, 0x01]));
@@ -101,8 +101,10 @@ void main() {
   group('ChapterParser', () {
     test('parses synthetic MP4 with 3 Nero chapters', () {
       final mp4 = buildChplMp4ForTest();
-      final chapters = ChapterParser.parseBytes(mp4,
-          totalDuration: const Duration(seconds: 900));
+      final chapters = ChapterParser.parseBytes(
+        mp4,
+        totalDuration: const Duration(seconds: 900),
+      );
       expect(chapters, isNotNull);
       expect(chapters!.length, 3);
       expect(chapters[0].title, 'Intro');
@@ -144,11 +146,15 @@ void main() {
       final mvhd = atom('mvhd', Uint8List(20));
       final moov = atom('moov', mvhd);
       final ftyp = atom(
-          'ftyp', Uint8List.fromList([0x4d, 0x34, 0x41, 0x20, 0, 0, 0, 0]));
+        'ftyp',
+        Uint8List.fromList([0x4d, 0x34, 0x41, 0x20, 0, 0, 0, 0]),
+      );
       final mdat = atom('mdat', Uint8List.fromList([0x01]));
       final mp4 = Uint8List.fromList([...ftyp, ...mdat, ...moov]);
-      final chapters = ChapterParser.parseBytes(mp4,
-          totalDuration: const Duration(seconds: 10));
+      final chapters = ChapterParser.parseBytes(
+        mp4,
+        totalDuration: const Duration(seconds: 10),
+      );
       expect(chapters, isNull);
     });
 
@@ -180,10 +186,13 @@ void main() {
     test('file API parseFile reads from temp synthetic file', () async {
       final mp4 = buildChplMp4ForTest();
       final tmp = File(
-          '${Directory.systemTemp.path}/test_chapters_${DateTime.now().millisecondsSinceEpoch}.m4a');
+        '${Directory.systemTemp.path}/test_chapters_${DateTime.now().millisecondsSinceEpoch}.m4a',
+      );
       await tmp.writeAsBytes(mp4);
-      final chapters = await ChapterParser.parseFile(tmp.path,
-          totalDuration: const Duration(seconds: 900));
+      final chapters = await ChapterParser.parseFile(
+        tmp.path,
+        totalDuration: const Duration(seconds: 900),
+      );
       expect(chapters, isNotNull);
       expect(chapters!.length, 3);
       await tmp.delete();
@@ -208,7 +217,7 @@ void main() {
         0x01,
         0x01,
         0x00,
-        0x02
+        0x02,
       ]);
       final mp4 = CoverExtractor.buildSyntheticMp4(fakeJpeg, dataType: 13);
       final extracted = CoverExtractor.extractBytes(mp4);
@@ -231,7 +240,7 @@ void main() {
         0x00,
         0x00,
         0x00,
-        0x0D
+        0x0D,
       ]);
       final mp4 = CoverExtractor.buildSyntheticMp4(fakePng, dataType: 14);
       final extracted = CoverExtractor.extractBytes(mp4);
@@ -262,7 +271,7 @@ void main() {
       final moov = atom('moov', mvhd);
       final mp4 = Uint8List.fromList([
         ...atom('ftyp', Uint8List.fromList([0x4d, 0x34, 0x41, 0x20])),
-        ...moov
+        ...moov,
       ]);
       final extracted = CoverExtractor.extractBytes(mp4);
       expect(extracted, isNull);
@@ -272,7 +281,8 @@ void main() {
       final fakeJpeg = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10]);
       final mp4 = CoverExtractor.buildSyntheticMp4(fakeJpeg);
       final tmp = File(
-          '${Directory.systemTemp.path}/test_cover_${DateTime.now().millisecondsSinceEpoch}.m4a');
+        '${Directory.systemTemp.path}/test_cover_${DateTime.now().millisecondsSinceEpoch}.m4a',
+      );
       await tmp.writeAsBytes(mp4);
       final coverPath = await CoverExtractor.extractCover(tmp.path);
       expect(coverPath, isNotNull);

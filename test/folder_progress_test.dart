@@ -291,6 +291,122 @@ void main() {
       }
     },
   );
+  Future<void> mark(
+    PlaybackHarness h,
+    String id, {
+    String title = 'Clue',
+    String? note,
+    String kind = 'manual',
+  }) async {
+    final track = (await h.db.tracksFor('book')).single;
+    await h.db.insertBookmark(
+      BookmarksCompanion.insert(
+        id: id,
+        bookId: 'book',
+        title: title,
+        note: Value(note),
+        kind: Value(kind),
+        filePath: track.filePath,
+        positionMs: 42000,
+        bookPositionMs: 42000,
+        createdAtMs: 7,
+      ),
+    );
+  }
+
+  Future<Map<String, Bookmark>> marks(PlaybackHarness h) async => {
+    for (final m in await h.db.bookmarksFor('book')) m.id: m,
+  };
+
+  test('manual bookmarks travel, edit and delete across devices', () async {
+    await mark(a, 'm1', note: 'the butler');
+    await mark(a, 'auto1', kind: 'auto');
+    await sa.synchronize();
+    for (final bytes in files.values) {
+      expect(utf8.decode(bytes), isNot(contains('butler')));
+    }
+    await sb.synchronize();
+    expect(sb.issues, isEmpty);
+    final got = (await marks(b))['m1']!;
+    expect(got.title, 'Clue');
+    expect(got.note, 'the butler');
+    expect(got.positionMs, 42000);
+    expect(got.filePath, (await b.db.tracksFor('book')).single.filePath);
+    expect((await marks(b)).keys, ['m1'], reason: 'automatic ones stay local');
+
+    await b.db.updateBookmark('m1', 'Clue!', 'the gardener');
+    await sb.synchronize();
+    await sa.synchronize();
+    expect((await marks(a))['m1']!.note, 'the gardener');
+
+    await a.db.deleteBookmark('m1');
+    await sa.synchronize();
+    await sb.synchronize();
+    expect((await marks(b)).containsKey('m1'), isFalse);
+    // The deletion is not undone by a later sync of the other device.
+    await sb.synchronize();
+    await sa.synchronize();
+    expect((await marks(a)).containsKey('m1'), isFalse);
+  });
+
+  test('offline edit beats an offline delete on both devices', () async {
+    await mark(a, 'm1');
+    await sa.synchronize();
+    await sb.synchronize();
+    offline = true;
+    await a.db.updateBookmark('m1', 'Renamed', 'kept');
+    await b.db.deleteBookmark('m1');
+    await sa.synchronize();
+    await sb.synchronize();
+    offline = false;
+    await sa.synchronize();
+    await sb.synchronize();
+    await sa.synchronize();
+    for (final h in [a, b]) {
+      final m = (await marks(h))['m1'];
+      expect(m?.title, 'Renamed');
+      expect(m?.note, 'kept');
+    }
+  });
+
+  test('concurrent edits converge and keep both notes', () async {
+    await mark(a, 'm1');
+    await sa.synchronize();
+    await sb.synchronize();
+    offline = true;
+    await a.db.updateBookmark('m1', 'From A', 'note A');
+    await b.db.updateBookmark('m1', 'From B', 'note B');
+    await sa.synchronize();
+    await sb.synchronize();
+    offline = false;
+    await sa.synchronize();
+    await sb.synchronize();
+    await sa.synchronize();
+    final ma = (await marks(a))['m1']!, mb = (await marks(b))['m1']!;
+    expect(ma.title, mb.title);
+    expect(ma.note, mb.note);
+    expect(ma.note, allOf(contains('note A'), contains('note B')));
+  });
+
+  test('a journal from before bookmark sync still loads', () async {
+    await move(a, 15000);
+    await sa.synchronize();
+    await sa.shutdown();
+    final journal = File('${a.root.path}/folder-progress.json');
+    final data = jsonDecode(await journal.readAsString()) as Map;
+    data
+      ..remove('bookmarks')
+      ..remove('present');
+    await journal.writeAsString(jsonEncode(data));
+    sa = FolderProgressService(a.library, ra, credentials: ca);
+    await mark(a, 'm1');
+    await sa.synchronize();
+    expect(sa.issues, isEmpty);
+    await sb.synchronize();
+    expect((await b.db.getBook('book'))!.lastPositionMs, 15000);
+    expect((await marks(b)).keys, ['m1']);
+  });
+
   test('slow sync does not delay authenticated pause commands', () async {
     final control = DesktopControlService(
       library: a.library,

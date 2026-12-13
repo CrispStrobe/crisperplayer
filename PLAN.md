@@ -70,6 +70,58 @@ Select one track per PR after the dependencies are available. These use the user
 > public-domain directory data, searched locally by default, rebuilt with
 > `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)
 
+> **CP-12 partial checkpoint.** A–B replay in book time, across files;
+> it jumps back only when playback itself crosses B, and clears when the
+> book changes. Personal notes export as Markdown by chapter with
+> timestamps, in the app and the CLI. Passage search and transcript recaps
+> remain, after CP-11. [Notes and replay](docs/NOTES_AND_REPLAY.md)
+
+> **CP-14 checkpoint.** The browser player reads DRM-free EPUB and text
+> aloud with on-device Web Speech voices, keeping the place per file
+> without storing the text. No-voice, vanished-voice, denied-storage and
+> local-only cases are covered by Playwright; the docs now list what the
+> browser and the apps each provide. [Browser player](docs/WEB_PLAYER.md)
+
+> **CP-10 checkpoint.** DRM-free EPUB and plain text read aloud with the
+> system voice (AVSpeechSynthesizer, Android TextToSpeech) through the
+> app's own channels. The place is kept by chapter/paragraph/sentence
+> regardless of voice and speed; restart, a missing voice and screen-reader
+> labels are tested. On-device voice checks, Windows/Linux voices and PDF
+> remain. [Read aloud](docs/READ_ALOUD.md)
+
+> **WebDAV/Nextcloud streaming.** Folders stream through a loopback relay
+> that adds the credentials, keeps redirects on the server's origin and
+> passes ranges; checked live against an rclone WebDAV server. Plex
+> streaming remains. [Streaming](docs/STREAMING.md)
+
+> **CP-07 checkpoint.** Jellyfin book and music libraries browse, stream
+> (original file, range-seekable) and download per the account's download
+> permission; revoked sessions sign in again once. Live-checked on Jellyfin
+> 12.4.0 with a restricted user. Two devices resume through the server's
+> per-track places with the shared three-way merge. [Jellyfin](docs/JELLYFIN.md)
+
+> **CP-13 checkpoint.** Manual bookmarks sync through encrypted folder sync
+> with stable ids, vector clocks and deletion records. Offline edit/delete and
+> edit/edit conflicts converge on both devices without losing a note, and
+> older progress files and clients stay compatible. Queue sync and journal or
+> coverage roaming remain separate items. [Cloud sync](docs/CLOUD_SYNC.md)
+
+> **CP-16 checkpoint.** Settings → Shortcuts to other services keeps
+> provider share links (HTTPS only; links with credentials or sign-in tokens
+> are refused) labeled with their destination and opened by the OS. They
+> carry no progress, playback time or offline availability, and travel in
+> backups with the same validation.
+
+> **CP-08 checkpoint.** Subsonic albums browse, stream and download, the
+> download role is respected, and finished plays are reported once through
+> `scrobble` via a durable outbox (live-checked on Navidrome 0.65.0).
+> Ordered playlists stream and download in their own order. [Subsonic](docs/SUBSONIC.md)
+
+> **CP-03b checkpoint.** Audiobookshelf progress sync in book time with
+> track mapping, the Plex three-way merge and conflict choice, no seeks of
+> an open book, and idempotent listening-session upload (checked on
+> v2.39.0). Shared panel and CLI with Plex. [Audiobookshelf](docs/AUDIOBOOKSHELF.md)
+
 > **CP-01b / CP-02c checkpoint.** Audiobookshelf and Subsonic books and
 > albums stream through just_audio (Android Media3, Apple AVQueuePlayer)
 > with stable secret-free track locators, play-time authorized URLs, one

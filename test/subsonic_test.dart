@@ -7,6 +7,7 @@ import 'package:crisperplayer/services/library_service.dart';
 import 'package:crisperplayer/services/server/credential_store.dart';
 import 'package:crisperplayer/services/server/remote_client.dart';
 import 'package:crisperplayer/services/server/remote_library_service.dart';
+import 'package:crisperplayer/services/sync/play_reporting.dart';
 import 'package:crypto/crypto.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +30,8 @@ class _FakeSubsonic {
   final queries = <Map<String, String>>[];
   var canDownload = true;
   var scanned = true;
+  var scrobbleDown = false;
+  final scrobbles = <Map<String, String>>[];
 
   Future<void> start() async {
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -112,6 +115,41 @@ class _FakeSubsonic {
             ],
           },
         });
+      case 'getPlaylists':
+        return _answer(r, {
+          'playlists': {
+            'playlist': [
+              {'id': 'pl1', 'name': 'Road trip', 'owner': 'admin'},
+            ],
+          },
+        });
+      case 'getPlaylist':
+        // Playlist order, a repeated song and a video, which are dropped.
+        return _answer(r, {
+          'playlist': {
+            'id': q['id'],
+            'name': 'Road trip',
+            'owner': 'admin',
+            'entry': [
+              {
+                'id': 'so2',
+                'title': 'Second',
+                'track': 2,
+                'suffix': 'mp3',
+                'duration': 12,
+              },
+              {
+                'id': 'so3',
+                'title': 'Disc Two Opener',
+                'track': 1,
+                'suffix': 'flac',
+                'duration': 12,
+              },
+              {'id': 'so2', 'title': 'Second', 'track': 2, 'suffix': 'mp3'},
+              {'id': 'v1', 'title': 'Clip', 'isVideo': true},
+            ],
+          },
+        });
       case 'getAlbum' when q['id'] != 'al1':
         return _answer(r, {
           'error': {'code': 70, 'message': 'Album not found'},
@@ -148,6 +186,14 @@ class _FakeSubsonic {
             ],
           },
         });
+      case 'scrobble':
+        if (scrobbleDown) {
+          r.response.statusCode = 503;
+          await r.response.close();
+          return;
+        }
+        scrobbles.add(q);
+        return _answer(r, {});
       case 'download':
         if (!canDownload) {
           return _answer(r, {
@@ -192,8 +238,8 @@ void main() {
     final client = RemoteClient(connection());
     addTearDown(client.close);
     final artists = await client.browse('');
-    expect(artists.map((e) => e.name), ['Band One', 'Zed']);
-    final albums = await client.browse(artists.first.path);
+    expect(artists.map((e) => e.name), ['Playlists', 'Band One', 'Zed']);
+    final albums = await client.browse(artists[1].path);
     expect(albums.map((e) => e.name), ['Debut (2001)', 'Later (2020)']);
     final songs = await client.browse(albums.first.path);
     expect(songs.map((e) => e.name), [
@@ -228,7 +274,7 @@ void main() {
     );
     final key = RemoteClient(connection(user: '', secret: 'key-1'));
     addTearDown(key.close);
-    expect(await key.browse(''), hasLength(2));
+    expect(await key.browse(''), hasLength(3));
     final badKey = RemoteClient(connection(user: '', secret: 'key-2'));
     addTearDown(badKey.close);
     await expectLater(
@@ -340,7 +386,11 @@ void main() {
       ];
     }
 
-    expect((await run(['browse'])).map((e) => e['name']), ['Band One', 'Zed']);
+    expect((await run(['browse'])).map((e) => e['name']), [
+      'Playlists',
+      'Band One',
+      'Zed',
+    ]);
     expect((await run(['info', '/ar1/al1'])).single['title'], 'Debut');
     final summary = (await run([
       'download',
@@ -361,6 +411,69 @@ void main() {
       throwsA(isA<FormatException>()),
       reason: 'secrets only via stdin',
     );
+  });
+
+  test('finished plays are reported once, also after being offline', () async {
+    final (remote, db, library) = await service();
+    final id = remote.connections.single.id;
+    final bookId = await remote.download(id, '/ar1/al1', 'Debut');
+    final reporting = PlayReportingService(library, remote);
+    addTearDown(reporting.shutdown);
+    // Not enabled: nothing is queued.
+    reporting.detector.onPlay((
+      bookId: bookId,
+      trackIndex: 1,
+      startedAt: DateTime(2026, 12, 1),
+    ));
+    await reporting.flush();
+    expect(reporting.pending, 0);
+
+    await reporting.setEnabled(id, true);
+    server.scrobbleDown = true;
+    reporting.detector.onPlay((
+      bookId: bookId,
+      trackIndex: 1,
+      startedAt: DateTime(2026, 12, 1, 8),
+    ));
+    await reporting.flush();
+    expect(reporting.pending, 1, reason: 'kept while the server is down');
+    expect(server.scrobbles, isEmpty);
+
+    server.scrobbleDown = false;
+    await reporting.flush();
+    await reporting.flush();
+    expect(server.scrobbles, hasLength(1));
+    final sent = server.scrobbles.single;
+    expect(sent['id'], 'so2', reason: 'track 2 in disc/track order');
+    expect(sent['submission'], 'true');
+    expect(sent['time'], '${DateTime(2026, 12, 1, 8).millisecondsSinceEpoch}');
+    expect(reporting.pending, 0);
+
+    // A restarted app reports nothing twice.
+    final again = PlayReportingService(library, remote);
+    addTearDown(again.shutdown);
+    await again.flush();
+    expect(server.scrobbles, hasLength(1));
+    expect(again.enabled, {id});
+  });
+
+  test('playlists stream in their own order, each song once', () async {
+    final (remote, db, library) = await service();
+    final id = remote.connections.single.id;
+    final root = await remote.browse(id, '/');
+    expect(root.first.name, 'Playlists');
+    final lists = await remote.browse(id, root.first.path);
+    expect(lists.single.name, 'Road trip');
+    final songs = await remote.browse(id, lists.single.path);
+    expect(songs.map((e) => e.name), [
+      '01 Second.mp3',
+      '02 Disc Two Opener.flac',
+    ]);
+    final bookId = await remote.stream(id, lists.single.path, 'Road trip');
+    final book = (await library.getBook(bookId))!;
+    expect(book.author, 'admin');
+    final tracks = await db.tracksFor(bookId);
+    expect(tracks.map((t) => t.filePath.split('/').last), ['so2', 'so3']);
   });
 
   test('paths are validated before any request', () async {

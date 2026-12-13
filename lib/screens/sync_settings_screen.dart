@@ -1,4 +1,5 @@
 import '../widgets/folder_sync_panel.dart';
+import '../widgets/play_reporting_panel.dart';
 import '../widgets/plex_sync_panel.dart';
 import '../widgets/server_connection_dialog.dart';
 
@@ -195,6 +196,12 @@ class _RemoteLibraryState extends ConsumerState<SyncSettingsScreen> {
                 children: [
                   if (remote.connections.any((c) => c.kind == 'plex'))
                     const PlexSyncPanel(),
+                  if (remote.connections.any((c) => c.kind == 'audiobookshelf'))
+                    const PlexSyncPanel(kind: 'audiobookshelf'),
+                  if (remote.connections.any((c) => c.kind == 'jellyfin'))
+                    const PlexSyncPanel(kind: 'jellyfin'),
+                  if (remote.connections.any((c) => c.kind == 'subsonic'))
+                    const PlayReportingPanel(),
                   if (remote.connections.any(
                     (c) => {
                       'webdav',
@@ -285,7 +292,9 @@ class _RemoteLibraryState extends ConsumerState<SyncSettingsScreen> {
                   ? Wrap(
                       spacing: 4,
                       children: [
-                        if (RemoteConnection.appKinds.contains(selected.kind) &&
+                        if (RemoteConnection.streamKinds.contains(
+                              selected.kind,
+                            ) &&
                             _entries.any((e) => e.type == 'file'))
                           TextButton.icon(
                             key: const Key('stream-folder'),

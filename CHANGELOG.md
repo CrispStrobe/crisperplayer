@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **A–B replay**: mark a passage and have it repeat.
+- **Notes as Markdown**: export a book's bookmarks and notes by chapter,
+  with timestamps.
+- **Browser player reads aloud**: open a DRM-free EPUB or text file and
+  have it read by a voice on your device; your place is remembered.
+- **Read aloud**: import your own DRM-free EPUB or text files and have
+  them read by a voice on your device; your place is kept by sentence.
+- **Stream from WebDAV and Nextcloud** without downloading first; your
+  password never appears in a player URL.
+- **Jellyfin**: stream or download audiobooks and albums from your Jellyfin
+  server, respecting its download permission, and resume on another
+  device through Jellyfin progress sync.
+- **Bookmarks sync** through your encrypted cloud folder: add, edit and
+  delete on one device, see it on the others. Offline edits are never lost.
+- **Shortcuts to other services**: keep a title's share link from another
+  app; it opens there, labeled with where it goes.
+- **Report plays to Navidrome/Subsonic** (opt-in per server): each
+  finished track is reported once, also when it was played offline.
+- **Navidrome/Subsonic playlists**: stream or download a playlist in its
+  own order.
+- **Audiobookshelf progress sync**: share your place and listening time
+  with the server; another device resumes in the right track. Concurrent
+  changes ask which to keep; an open book is never moved; replayed uploads
+  never double-count listening time.
 - **Stream from Audiobookshelf and Navidrome/Subsonic** without
   downloading first (Android, iOS, macOS with the standard speed processor).
   Download later for offline listening: the book keeps its place, bookmarks

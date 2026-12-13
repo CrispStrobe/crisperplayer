@@ -11,6 +11,8 @@ import 'radio/station_playlist.dart';
 import '../models/listening_journal.dart';
 import 'sync/folder_progress_service.dart';
 import 'sync/plex_progress_service.dart';
+import 'sync/server_progress_service.dart';
+import 'sync/play_reporting.dart';
 import 'server/remote_library_service.dart';
 import 'server/smb_check.dart';
 import 'audio/waveform_service.dart';
@@ -22,6 +24,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'listening_stats.dart';
+import 'notes_export.dart';
 import 'listening_journal_service.dart';
 
 import 'package:path/path.dart' as p;
@@ -40,6 +43,10 @@ class DesktopControlService {
   final File descriptor;
   final RemoteLibraryService? remote;
   final PlexProgressService? progressSync;
+
+  /// Audiobookshelf and Jellyfin progress sync, one service per kind.
+  final List<ServerProgressService> serverSyncs;
+  final PlayReportingService? playReports;
   final FolderProgressService? folderSync;
   final WaveformService waveforms;
   final SmbCheck smbCheck;
@@ -65,6 +72,8 @@ class DesktopControlService {
     required this.descriptor,
     this.remote,
     this.progressSync,
+    this.serverSyncs = const [],
+    this.playReports,
     this.folderSync,
     WaveformService? waveforms,
     SmbCheck? smbCheck,
@@ -160,6 +169,8 @@ class DesktopControlService {
       'error': state.error,
       'sleepRemainingMs': playback.sleepRemaining.inMilliseconds,
       'sleepEndOfChapter': playback.sleepEndOfChapter,
+      'loopStartMs': playback.loopStart?.inMilliseconds,
+      'loopEndMs': playback.loopEnd?.inMilliseconds,
       'waitingForChapterEnd': playback.isWaitingForChapterEnd,
       'audioEffectsSupported': playback.supportsAudioEffects,
       'audioEffectsError': playback.audioEffectsError,
@@ -396,20 +407,52 @@ class DesktopControlService {
           }
         }
         return service.status();
+      case 'plays-status' || 'plays-enable' || 'plays-flush':
+        final reports =
+            playReports ??
+            (throw const FormatException('Play reporting is unavailable'));
+        await reports.init();
+        if (command == 'plays-enable') {
+          if (args['enabled'] is! bool) {
+            throw const FormatException('enabled must be true or false');
+          }
+          await reports.setEnabled(
+            _string(args, 'connectionId'),
+            args['enabled'] as bool,
+          );
+        } else if (command == 'plays-flush') {
+          return reports.flush();
+        }
+        return reports.status();
       case 'sync-status' || 'sync-enable' || 'sync-now' || 'sync-resolve':
+        // Plex, Audiobookshelf and Jellyfin share these commands; each
+        // service only touches books linked to its own enabled connections.
         final sync = progressSync;
-        if (sync == null) {
+        if (sync == null && serverSyncs.isEmpty) {
           throw const FormatException('Progress sync is unavailable');
         }
-        await sync.init();
+        await sync?.init();
+        for (final s in serverSyncs) {
+          await s.init();
+        }
         if (command == 'sync-enable') {
           if (args['enabled'] is! bool) {
             throw const FormatException('enabled must be true or false');
           }
-          await sync.setEnabled(
-            _string(args, 'connectionId'),
-            args['enabled'] as bool,
-          );
+          final id = _string(args, 'connectionId');
+          final kind = remote?.connections
+              .where((c) => c.id == id)
+              .firstOrNull
+              ?.kind;
+          final target = serverSyncs.where((s) => s.kind == kind).firstOrNull;
+          if (target != null) {
+            await target.setEnabled(id, args['enabled'] as bool);
+          } else {
+            if (sync == null) {
+              throw const FormatException('Plex progress sync is unavailable');
+            }
+            await sync.setEnabled(id, args['enabled'] as bool);
+          }
         } else if (command == 'sync-now' || command == 'sync-resolve') {
           final id = args['bookId'] as String?;
           final choice = command == 'sync-resolve'
@@ -418,12 +461,18 @@ class DesktopControlService {
           final reload = choice == 'remote' && playback.currentBookId == id;
           if (reload) await playback.unload();
           try {
-            await sync.synchronize(bookId: id, choice: choice);
+            await sync?.synchronize(bookId: id, choice: choice);
+            for (final s in serverSyncs) {
+              await s.synchronize(bookId: id, choice: choice);
+            }
           } finally {
             if (reload) await playback.loadBook(id!);
           }
         }
-        return sync.status();
+        return {
+          ...?sync?.status(),
+          for (final s in serverSyncs) s.kind: s.status(),
+        };
       case 'server-cancel':
         if (remote == null) {
           throw const FormatException('Remote libraries are unavailable');
@@ -1100,6 +1149,17 @@ class DesktopControlService {
             note: args['note'] as String?,
           ),
         };
+      case 'loop-a':
+        await playback.setLoopStart();
+      case 'loop-b':
+        await playback.setLoopEnd();
+      case 'loop-clear':
+        playback.clearLoop();
+      case 'notes':
+        final id = bookId ?? playback.currentBookId;
+        if (id is! String) throw StateError('No book loaded');
+        final notes = await bookNotesMarkdown(library.db, id);
+        return {'count': notes.count, 'markdown': notes.markdown};
       case 'bookmarks':
         final id = bookId ?? playback.currentBookId;
         if (id is! String) throw StateError('No book loaded');

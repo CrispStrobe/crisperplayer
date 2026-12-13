@@ -68,32 +68,59 @@ void main() {
 
   test('desktop choices map to the shared native engines', () {
     final previous = SpeedProcessing.activeDesktopMode;
-    addTearDown(() => SpeedProcessing.configureForStartup(
-      previous.id, platform: TargetPlatform.linux));
+    addTearDown(
+      () => SpeedProcessing.configureForStartup(
+        previous.id,
+        platform: TargetPlatform.linux,
+      ),
+    );
     expect(DesktopSpeedProcessing.values, hasLength(4));
     for (final mode in DesktopSpeedProcessing.values) {
-      SpeedProcessing.configureForStartup(mode.id, platform: TargetPlatform.linux);
+      SpeedProcessing.configureForStartup(
+        mode.id,
+        platform: TargetPlatform.linux,
+      );
       expect(SpeedProcessing.activeDesktopMode, mode);
-      expect(SpeedProcessing.processorLabel(platform: TargetPlatform.windows),
-        'Desktop · ${mode.label}');
+      expect(
+        SpeedProcessing.processorLabel(platform: TargetPlatform.windows),
+        'Desktop · ${mode.label}',
+      );
     }
-    expect(DesktopSpeedProcessing.values.map((mode) => mode.processor).toSet(), hasLength(4));
+    expect(
+      DesktopSpeedProcessing.values.map((mode) => mode.processor).toSet(),
+      hasLength(4),
+    );
   });
 
-  test('legacy desktop settings migrate to Sonic and retain portable choices', () async {
-    for (final old in ['automatic', 'legacyScaletempo', 'atempo', 'unknown']) {
-      SharedPreferences.setMockInitialValues({'desktop_speed_processing': old});
-      final settings = SettingsService(await SharedPreferences.getInstance());
-      expect(settings.desktopSpeedProcessing, 'sonic');
-      expect(DesktopSpeedProcessing.parse(old), DesktopSpeedProcessing.sonic);
-      expect(() => settings.desktopSpeedProcessing = old, throwsFormatException);
-      settings.dispose();
-    }
-    for (final mode in DesktopSpeedProcessing.values) {
-      SharedPreferences.setMockInitialValues({'desktop_speed_processing': mode.id});
-      final settings = SettingsService(await SharedPreferences.getInstance());
-      expect(settings.desktopSpeedProcessing, mode.id);
-      settings.dispose();
-    }
-  });
+  test(
+    'legacy desktop settings migrate to Sonic and retain portable choices',
+    () async {
+      for (final old in [
+        'automatic',
+        'legacyScaletempo',
+        'atempo',
+        'unknown',
+      ]) {
+        SharedPreferences.setMockInitialValues({
+          'desktop_speed_processing': old,
+        });
+        final settings = SettingsService(await SharedPreferences.getInstance());
+        expect(settings.desktopSpeedProcessing, 'sonic');
+        expect(DesktopSpeedProcessing.parse(old), DesktopSpeedProcessing.sonic);
+        expect(
+          () => settings.desktopSpeedProcessing = old,
+          throwsFormatException,
+        );
+        settings.dispose();
+      }
+      for (final mode in DesktopSpeedProcessing.values) {
+        SharedPreferences.setMockInitialValues({
+          'desktop_speed_processing': mode.id,
+        });
+        final settings = SettingsService(await SharedPreferences.getInstance());
+        expect(settings.desktopSpeedProcessing, mode.id);
+        settings.dispose();
+      }
+    },
+  );
 }

@@ -39,6 +39,29 @@ download permission gets "may listen but not download" (the server answers
 with progress exchange) is not implemented yet. A downloaded book is an
 ordinary offline book and plays without a network.
 
+## Progress sync (CP-03b)
+
+**Cloud, servers & NAS → Audiobookshelf progress sync** (CLI: `sync-enable
+ID true`, `sync-now`, `sync-resolve BOOK local|remote`) shares listening
+positions with the server for books streamed or downloaded from it. It
+follows the Plex conventions:
+
+- Positions are exchanged in **book time** (`/api/me/progress/:item`) and
+  mapped onto (track, offset) with the server's per-file durations, so
+  another client resumes in the right track. Sync refuses if the server's
+  track layout or durations no longer match the book.
+- A durable three-way merge (`abs-progress.json`): a change on one side is
+  applied to the other; changes on **both** sides are held as a conflict
+  until you choose this device or the server. Neither the larger position
+  nor the newer clock wins on its own.
+- Incoming positions never move an open book: you are asked to close it.
+- Finished local listening sessions (after sync was enabled) are uploaded
+  for the server's statistics through `POST /api/session/local`, with ids
+  derived from the local history rows. The server stores sessions by id and
+  sets their listening time, so a replayed upload never counts time twice
+  (verified on v2.39.0). The agreed position is written after the sessions,
+  so a session can never override it; on a conflict, sessions wait too.
+
 ## Tests and qualification
 
 `test/audiobookshelf_test.dart` runs against a local fake server modeled on

@@ -577,4 +577,25 @@ void main() {
       await expectLater(client.command('status'), throwsStateError);
     },
   );
+
+  test('CLI marks an A–B loop and prints notes as Markdown', () async {
+    await h.book('ab', [120]);
+    await h.playback.loadBook('ab');
+    h.backend.move(const Duration(seconds: 10));
+    await h.flush();
+    final a = await client.command('loop-a') as Map;
+    expect(a['loopStartMs'], 10000);
+    expect(a['loopEndMs'], isNull);
+    h.backend.move(const Duration(seconds: 25));
+    await h.flush();
+    final b = await client.command('loop-b') as Map;
+    expect(b['loopEndMs'], 25000);
+    final cleared = await client.command('loop-clear') as Map;
+    expect(cleared['loopStartMs'], isNull);
+
+    await client.command('bookmark', {'title': 'Key *idea*'});
+    final notes = await client.command('notes', {'bookId': 'ab'}) as Map;
+    expect(notes['count'], 1);
+    expect(notes['markdown'], contains('- **00:10** Key \\*idea\\*'));
+  });
 }

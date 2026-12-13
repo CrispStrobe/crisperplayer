@@ -25,6 +25,10 @@ background.
   `http://` enclosures are requested over https, since offline import accepts
   encrypted transfers only.
 - **Unsubscribe** removes the episode list; downloaded episodes stay.
+- **OPML** import subscribes to every feed in the file (nested categories
+  included, at most 500); feeds already subscribed merge without a request, and
+  one unreachable feed does not stop the rest. Export writes public
+  subscriptions only; private feeds are never included.
 
 ## Private feeds
 
@@ -52,10 +56,12 @@ crisperplayer podcast-refresh [PODCAST_ID]
 crisperplayer podcast-episodes PODCAST_ID
 crisperplayer podcast-download EPISODE_ID
 crisperplayer podcast-unsubscribe PODCAST_ID
+crisperplayer podcast-import-opml subscriptions.opml
+crisperplayer podcast-export-opml [FILE]
 ```
 
 ## Next (CP-04b)
 
-OPML import/export of public subscriptions, user-selected automatic downloads
+User-selected automatic downloads
 with a storage limit, and publisher chapters and transcripts from the
 Podcasting 2.0 namespace.

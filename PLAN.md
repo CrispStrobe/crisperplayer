@@ -76,7 +76,11 @@ Select one track per PR after the dependencies are available. These use the user
 > backups and CLI output; enclosures re-read at download time) are implemented
 > in the native GUI and CLI. Enclosure downloads may follow HTTPS redirects to
 > other hosts (measurement prefixes, CDNs); http:// enclosures are fetched
-> over https. Remaining: a live smoke check against a real feed, and CP-04b.
+> over https. Parsing was smoke-checked against two large public feeds, and
+> a real enclosure's four cross-host HTTPS redirects were traced. CP-04b
+> has started: OPML import/export of public subscriptions is done (private
+> feeds never exported); automatic downloads with a storage limit and
+> publisher chapters/transcripts remain.
 > [Podcasts](docs/PODCASTS.md)
 
 ## Release and validation work

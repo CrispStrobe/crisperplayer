@@ -96,6 +96,9 @@ Usage: crisperplayer [--control-file PATH] COMMAND [ARG]
   podcast-episodes ID    List a podcast's episodes, newest first
   podcast-download EPISODE_ID  Download an episode as an offline book
   podcast-unsubscribe ID Remove a subscription (downloads stay)
+  podcast-import-opml FILE  Subscribe to every feed in an OPML file
+  podcast-export-opml [FILE]  Write public subscriptions as OPML (stdout
+                         without FILE); private feeds are never included
   radio                  List saved radio stations (favorites first)
   radio-add LINK [--name NAME] [--not-favorite]
                          Save a stream or M3U/PLS playlist link
@@ -567,6 +570,27 @@ Future<void> main(List<String> arguments) async {
           throw FormatException('$command requires one podcast ID');
         }
         result = await client.command(command, {'podcastId': args.single});
+      case 'podcast-import-opml':
+        if (args.length != 1) {
+          throw const FormatException('podcast-import-opml requires one FILE');
+        }
+        result = await client.command(command, {
+          'text': await File(args.single).readAsString(),
+        });
+      case 'podcast-export-opml':
+        if (args.length > 1) {
+          throw const FormatException(
+            'podcast-export-opml takes an optional FILE',
+          );
+        }
+        final exported = await client.command(command, {}) as Map;
+        if (args.isEmpty) {
+          stdout.write(exported['opml']);
+          return;
+        }
+        final file = File(args.single);
+        await file.writeAsString(exported['opml'] as String);
+        result = {'exported': file.absolute.path};
       case 'podcast-download':
         if (args.length != 1) {
           throw const FormatException('podcast-download requires EPISODE_ID');

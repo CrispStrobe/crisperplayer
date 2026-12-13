@@ -1,9 +1,16 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../providers/providers.dart';
 import '../services/db/app_database.dart';
+import '../services/podcast/podcast_feed.dart';
 import '../services/podcast/podcast_service.dart';
 
 final podcastsProvider = StreamProvider<List<Podcast>>(
@@ -56,6 +63,70 @@ class _PodcastsScreenState extends ConsumerState<PodcastsScreen> {
     );
   }
 
+  Future<void> _importOpml() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final service = ref.read(podcastServiceProvider);
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['opml', 'xml'],
+      );
+      if (files.isEmpty) return;
+      final bytes = await files.first.readAsBytes();
+      if (bytes.length > PodcastService.maxFeedBytes) {
+        throw const PodcastFeedException('The OPML file is too large');
+      }
+      setState(() => _refreshing = true);
+      final result = await service.importOpml(
+        utf8.decode(bytes, allowMalformed: true),
+      );
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            [
+              '${result.subscribed} subscribed',
+              if (result.alreadySubscribed > 0)
+                '${result.alreadySubscribed} already present',
+              if (result.failed.isNotEmpty)
+                '${result.failed.length} not reachable',
+            ].join(' · '),
+          ),
+        ),
+      );
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('Import failed: $error')));
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
+
+  Future<void> _exportOpml() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final all = await ref.read(podcastServiceProvider).podcasts();
+      final public = all.where((p) => !p.isPrivate).toList();
+      if (public.isEmpty) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('No public subscriptions to export')),
+        );
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/crisperplayer-podcasts.opml');
+      await file.writeAsString(PodcastService.exportOpml(public));
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'text/x-opml')],
+          text: all.length > public.length
+              ? 'CrisperPlayer podcasts (private feeds are not included)'
+              : 'CrisperPlayer podcasts',
+        ),
+      );
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('Export failed: $error')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final podcasts = ref.watch(podcastsProvider);
@@ -72,6 +143,16 @@ class _PodcastsScreenState extends ConsumerState<PodcastsScreen> {
                 : const Icon(Icons.refresh),
             tooltip: 'Check all feeds for new episodes',
             onPressed: _refreshing ? null : _refreshAll,
+          ),
+          IconButton(
+            icon: const Icon(Icons.file_open_outlined),
+            tooltip: 'Import OPML',
+            onPressed: _refreshing ? null : _importOpml,
+          ),
+          IconButton(
+            icon: const Icon(Icons.ios_share),
+            tooltip: 'Export OPML (public feeds)',
+            onPressed: _exportOpml,
           ),
         ],
       ),

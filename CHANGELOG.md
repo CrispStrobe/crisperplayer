@@ -12,6 +12,9 @@ All notable changes to this project will be documented in this file.
   link nor its episodes enter backups, the database or CLI output. Desktop CLI:
   `podcasts`, `podcast-subscribe`, `podcast-refresh`, `podcast-episodes`,
   `podcast-download`, `podcast-unsubscribe`. Database schema 10.
+- Added **OPML** import and export of podcast subscriptions (GUI toolbar and
+  `podcast-import-opml` / `podcast-export-opml`). Export never includes
+  private feeds; import merges duplicates and reports unreachable feeds.
 - Added desktop CLI **radio** commands (`radio`, `radio-add`, `radio-import`,
   `radio-export`, `radio-search`, `radio-play`, `radio-stop`,
   `radio-favorite`, `radio-rename`, `radio-delete`); `status` reports the

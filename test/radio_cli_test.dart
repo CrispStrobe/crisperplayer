@@ -212,6 +212,14 @@ void main() {
             as List;
     expect(episodes.single, containsPair('title', 'Ep 1'));
 
+    final opml = await client.command('podcast-export-opml', {}) as Map;
+    expect(opml['opml'], contains('https://show.example/feed.xml'));
+    expect(opml['opml'], isNot(contains('SECRET')));
+    final imported =
+        await client.command('podcast-import-opml', {'text': opml['opml']})
+            as Map;
+    expect(imported['alreadySubscribed'], 1);
+
     await client.command('podcast-unsubscribe', {'podcastId': public['id']});
     expect(await client.command('podcasts', {}), hasLength(1));
     await expectLater(

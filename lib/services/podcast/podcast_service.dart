@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
+import 'package:xml/xml.dart';
 
 import '../db/app_database.dart';
 import '../library_service.dart';
@@ -31,6 +32,24 @@ class PodcastRefresh {
     'added': added,
     'updated': updated,
     'skipped': skipped,
+  };
+}
+
+/// The outcome of an OPML import: feeds subscribed (new or already present)
+/// and feeds that failed, with a reason that never contains the link's query.
+class OpmlImport {
+  final int subscribed;
+  final int alreadySubscribed;
+  final Map<String, String> failed;
+  const OpmlImport({
+    required this.subscribed,
+    required this.alreadySubscribed,
+    required this.failed,
+  });
+  Map<String, Object?> toJson() => {
+    'subscribed': subscribed,
+    'alreadySubscribed': alreadySubscribed,
+    'failed': failed,
   };
 }
 
@@ -194,6 +213,105 @@ class PodcastService {
       await _merge(id, channel, private: private);
     });
     return (await podcast(id))!;
+  }
+
+  static const maxOpmlFeeds = 500;
+
+  /// OPML 2.0 with one `rss` outline per public subscription. Private feeds
+  /// are never exported: their links are credentials.
+  static String exportOpml(Iterable<Podcast> podcasts) {
+    final builder = XmlBuilder()
+      ..processing('xml', 'version="1.0" encoding="UTF-8"');
+    builder.element(
+      'opml',
+      attributes: {'version': '2.0'},
+      nest: () {
+        builder.element(
+          'head',
+          nest: () => builder.element('title', nest: 'CrisperPlayer podcasts'),
+        );
+        builder.element(
+          'body',
+          nest: () {
+            for (final p in podcasts) {
+              if (p.isPrivate || p.feedUrl.isEmpty) continue;
+              builder.element(
+                'outline',
+                attributes: {
+                  'type': 'rss',
+                  'text': p.title,
+                  'title': p.title,
+                  'xmlUrl': p.feedUrl,
+                  if (p.homepage.isNotEmpty) 'htmlUrl': p.homepage,
+                },
+              );
+            }
+          },
+        );
+      },
+    );
+    return '${builder.buildDocument().toXmlString(pretty: true)}\n';
+  }
+
+  /// Feed links in an OPML document, in order and without duplicates. Nested
+  /// category outlines are walked; outlines without `xmlUrl` are ignored.
+  static List<String> parseOpml(String text) {
+    final XmlDocument document;
+    try {
+      document = XmlDocument.parse(
+        text.startsWith('\uFEFF') ? text.substring(1) : text,
+      );
+    } on XmlException catch (error) {
+      throw PodcastFeedException(
+        'The OPML file is not valid XML: ${error.message}',
+      );
+    }
+    if (document.rootElement.name.local != 'opml') {
+      throw const PodcastFeedException('This is not an OPML file');
+    }
+    final links = <String>{};
+    for (final outline in document.findAllElements('outline')) {
+      final url = (outline.getAttribute('xmlUrl') ?? '').trim();
+      if (url.isNotEmpty) links.add(url);
+    }
+    if (links.length > maxOpmlFeeds) {
+      throw const PodcastFeedException(
+        'The OPML file lists more than $maxOpmlFeeds feeds',
+      );
+    }
+    return links.toList();
+  }
+
+  /// Subscribes to every feed in an OPML document. One failing feed does not
+  /// stop the others; existing subscriptions merge without a request.
+  Future<OpmlImport> importOpml(String text) async {
+    var subscribed = 0;
+    var existing = 0;
+    final failed = <String, String>{};
+    final known = {
+      for (final p in await podcasts())
+        if (!p.isPrivate) p.feedUrl,
+    };
+    for (final link in parseOpml(text)) {
+      try {
+        final url = validateFeedUrl(link, private: false).toString();
+        if (known.contains(url)) {
+          existing++;
+          continue;
+        }
+        await subscribe(url);
+        known.add(url);
+        subscribed++;
+      } catch (error) {
+        final label = Uri.tryParse(link)?.replace(query: '').toString();
+        failed[(label ?? link).replaceAll(RegExp(r'\?$'), '')] = '$error';
+      }
+    }
+    return OpmlImport(
+      subscribed: subscribed,
+      alreadySubscribed: existing,
+      failed: failed,
+    );
   }
 
   /// Conditionally refreshes one feed. Concurrent refreshes of the same feed

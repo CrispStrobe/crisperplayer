@@ -834,6 +834,14 @@ class DesktopControlService {
         ];
       case 'podcast-download':
         return {'bookId': await _podcasts.download(_string(args, 'episodeId'))};
+      case 'podcast-import-opml':
+        final text = _string(args, 'text');
+        if (text.length > PodcastService.maxFeedBytes) {
+          throw const FormatException('The OPML file is too large');
+        }
+        return (await _podcasts.importOpml(text)).toJson();
+      case 'podcast-export-opml':
+        return {'opml': PodcastService.exportOpml(await _podcasts.podcasts())};
       case 'podcast-unsubscribe':
         final id = _string(args, 'podcastId');
         if (await _podcasts.podcast(id) == null) {

@@ -323,6 +323,45 @@ void main() {
       },
     );
 
+    test(
+      'OPML round trip: public only, duplicates merge, failures isolated',
+      () async {
+        await service.subscribe('https://show.example/feed.xml');
+        await service.subscribe(
+          'https://members.example/token-SECRET.xml',
+          private: true,
+        );
+        final opml = PodcastService.exportOpml(await service.podcasts());
+        expect(opml, contains('xmlUrl="https://show.example/feed.xml"'));
+        expect(opml, isNot(contains('SECRET')));
+        expect(PodcastService.parseOpml(opml), [
+          'https://show.example/feed.xml',
+        ]);
+
+        final before = requests.length;
+        final result = await service.importOpml('''<?xml version="1.0"?>
+<opml version="2.0"><head/><body>
+  <outline text="News">
+    <outline type="rss" text="A" xmlUrl="https://show.example/feed.xml"/>
+    <outline type="rss" text="B" xmlUrl="https://other.example/rss"/>
+    <outline type="rss" text="B again" xmlUrl="https://other.example/rss"/>
+  </outline>
+  <outline type="rss" text="Bad" xmlUrl="ftp://bad.example/rss?key=K"/>
+  <outline text="no feed"/>
+</body></opml>''');
+        expect(result.subscribed, 1);
+        expect(result.alreadySubscribed, 1);
+        expect(result.failed.keys.single, 'ftp://bad.example/rss');
+        expect(requests.length - before, 1, reason: 'only the new feed');
+        expect(await service.podcasts(), hasLength(3));
+
+        expect(
+          () => PodcastService.parseOpml('<rss/>'),
+          throwsA(isA<PodcastFeedException>()),
+        );
+      },
+    );
+
     test('private feeds require https and links are validated', () async {
       await expectLater(
         service.subscribe('http://members.example/feed', private: true),

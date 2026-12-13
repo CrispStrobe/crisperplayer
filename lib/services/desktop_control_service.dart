@@ -2,6 +2,7 @@ import 'package:crisp_storage/crisp_storage.dart'
     show SmbBackend, parseSmbBackend;
 
 import '../cli/control_protocol.dart';
+import 'catalog/librivox.dart';
 import 'podcast/podcast_service.dart';
 import 'radio/radio_catalogue.dart';
 import 'radio/radio_directory.dart';
@@ -46,6 +47,8 @@ class DesktopControlService {
   final RadioDirectory directory;
   final RadioCatalogue catalogue;
   final PodcastService? podcasts;
+  final LibriVoxImporter? libriVox;
+  final _libriVoxResults = <String, LibriVoxBook>{};
   final String _token = base64Url.encode(
     List<int>.generate(32, (_) => Random.secure().nextInt(256)),
   );
@@ -69,6 +72,7 @@ class DesktopControlService {
     RadioDirectory? directory,
     RadioCatalogue? catalogue,
     this.podcasts,
+    this.libriVox,
   }) : waveforms = waveforms ?? WaveformService.shared,
        smbCheck = smbCheck ?? SmbCheck(),
        radio = radio ?? RadioService(library.db),
@@ -796,6 +800,50 @@ class DesktopControlService {
         };
       case 'status':
         return _status();
+      case 'librivox-search':
+        final importer =
+            libriVox ?? (throw StateError('LibriVox is not available'));
+        final field = args['field'] == 'author'
+            ? LibriVoxField.author
+            : LibriVoxField.title;
+        final offset = args['offset'] ?? 0;
+        if (offset is! int || offset < 0) {
+          throw const FormatException('offset must be a whole number');
+        }
+        final books = await importer.client.search(
+          _string(args, 'query'),
+          field: field,
+          language: args['language'] is String
+              ? args['language'] as String
+              : '',
+          offset: offset,
+        );
+        for (final b in books) {
+          if (_libriVoxResults.length > 500) _libriVoxResults.clear();
+          _libriVoxResults[b.id] = b;
+        }
+        return [
+          for (final b in books)
+            {
+              'id': b.id,
+              'title': b.title,
+              'authors': b.authorNames,
+              'translators': [for (final t in b.translators) t.name],
+              'readers': b.readers,
+              'language': b.language,
+              'durationSeconds': b.duration.inSeconds,
+              'catalogUrl': b.catalogUrl?.toString(),
+              'importedBookId': await importer.importedBook(b.id),
+            },
+        ];
+      case 'librivox-import':
+        final importer =
+            libriVox ?? (throw StateError('LibriVox is not available'));
+        final book = _libriVoxResults[_string(args, 'id')];
+        if (book == null) {
+          throw StateError('Search for the title first (librivox-search)');
+        }
+        return {'bookId': await importer.import(book)};
       case 'podcasts':
         return [
           for (final p in await _podcasts.podcasts())

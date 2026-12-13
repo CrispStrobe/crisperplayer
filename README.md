@@ -102,6 +102,14 @@ when you subscribe or tap refresh. Turn on **Private feed** for paid or member
 links: the link stays in secure storage and is left out of backups. See
 [podcast behavior](docs/PODCASTS.md).
 
+## LibriVox audiobooks
+
+From **Podcasts**, open **LibriVox** to search thousands of free
+public-domain audiobooks read by volunteers, by title or author, and filter by
+language. **Add to library** downloads a title once as an offline book with
+its parts in order; the details show readers, translators and the catalog
+page. See [LibriVox](docs/LIBRIVOX.md).
+
 ## Precise speed controls
 
 Choose exact playback rates from **0.50× to 3.00×**, adjust in **0.05×** steps,

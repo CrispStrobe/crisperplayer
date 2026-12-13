@@ -145,6 +145,11 @@ class _PodcastsScreenState extends ConsumerState<PodcastsScreen> {
             onPressed: _refreshing ? null : _refreshAll,
           ),
           IconButton(
+            icon: const Icon(Icons.local_library),
+            tooltip: 'Free audiobooks from LibriVox',
+            onPressed: () => context.push('/librivox'),
+          ),
+          IconButton(
             icon: const Icon(Icons.file_open_outlined),
             tooltip: 'Import OPML',
             onPressed: _refreshing ? null : _importOpml,

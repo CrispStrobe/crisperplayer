@@ -99,6 +99,9 @@ Usage: crisperplayer [--control-file PATH] COMMAND [ARG]
   podcast-import-opml FILE  Subscribe to every feed in an OPML file
   podcast-export-opml [FILE]  Write public subscriptions as OPML (stdout
                          without FILE); private feeds are never included
+  librivox-search QUERY [--author] [--language L] [--offset N]
+                         Search LibriVox (title prefix, or author last name)
+  librivox-import ID     Import a project from the last search as one book
   radio                  List saved radio stations (favorites first)
   radio-add LINK [--name NAME] [--not-favorite]
                          Save a stream or M3U/PLS playlist link
@@ -597,6 +600,27 @@ Future<void> main(List<String> arguments) async {
           throw const FormatException('podcast-download requires EPISODE_ID');
         }
         result = await client.command(command, {'episodeId': args.single});
+      case 'librivox-search':
+        final options = _Options(args);
+        final query = options.positional(0, 'QUERY')!;
+        final author = options.flag('--author');
+        final language = options.value('--language');
+        final offset = options.value('--offset');
+        options.done();
+        result = await client.command(command, {
+          'query': query,
+          if (author) 'field': 'author',
+          'language': ?language,
+          if (offset != null)
+            'offset':
+                int.tryParse(offset) ??
+                (throw const FormatException('--offset must be a number')),
+        });
+      case 'librivox-import':
+        if (args.length != 1) {
+          throw const FormatException('librivox-import requires one ID');
+        }
+        result = await client.command(command, {'id': args.single});
       case 'radio':
         if (args.isNotEmpty) {
           throw const FormatException('radio takes no arguments');
@@ -746,6 +770,7 @@ class _Options {
   }
 
   static const _valueOptions = {
+    '--language',
     '--field',
     '--offset',
     '--name',

@@ -7347,6 +7347,432 @@ class PodcastEpisodesCompanion extends UpdateCompanion<PodcastEpisode> {
   }
 }
 
+class $CatalogImportsTable extends CatalogImports
+    with TableInfo<$CatalogImportsTable, CatalogImport> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CatalogImportsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceIdMeta = const VerificationMeta(
+    'sourceId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceId = GeneratedColumn<String>(
+    'source_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bookIdMeta = const VerificationMeta('bookId');
+  @override
+  late final GeneratedColumn<String> bookId = GeneratedColumn<String>(
+    'book_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES books(id) ON DELETE CASCADE',
+  );
+  static const VerificationMeta _catalogUrlMeta = const VerificationMeta(
+    'catalogUrl',
+  );
+  @override
+  late final GeneratedColumn<String> catalogUrl = GeneratedColumn<String>(
+    'catalog_url',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _creditsJsonMeta = const VerificationMeta(
+    'creditsJson',
+  );
+  @override
+  late final GeneratedColumn<String> creditsJson = GeneratedColumn<String>(
+    'credits_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _importedAtMsMeta = const VerificationMeta(
+    'importedAtMs',
+  );
+  @override
+  late final GeneratedColumn<int> importedAtMs = GeneratedColumn<int>(
+    'imported_at_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    source,
+    sourceId,
+    bookId,
+    catalogUrl,
+    creditsJson,
+    importedAtMs,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'catalog_imports';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CatalogImport> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('source_id')) {
+      context.handle(
+        _sourceIdMeta,
+        sourceId.isAcceptableOrUnknown(data['source_id']!, _sourceIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceIdMeta);
+    }
+    if (data.containsKey('book_id')) {
+      context.handle(
+        _bookIdMeta,
+        bookId.isAcceptableOrUnknown(data['book_id']!, _bookIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bookIdMeta);
+    }
+    if (data.containsKey('catalog_url')) {
+      context.handle(
+        _catalogUrlMeta,
+        catalogUrl.isAcceptableOrUnknown(data['catalog_url']!, _catalogUrlMeta),
+      );
+    }
+    if (data.containsKey('credits_json')) {
+      context.handle(
+        _creditsJsonMeta,
+        creditsJson.isAcceptableOrUnknown(
+          data['credits_json']!,
+          _creditsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('imported_at_ms')) {
+      context.handle(
+        _importedAtMsMeta,
+        importedAtMs.isAcceptableOrUnknown(
+          data['imported_at_ms']!,
+          _importedAtMsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_importedAtMsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {source, sourceId};
+  @override
+  CatalogImport map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CatalogImport(
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      sourceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_id'],
+      )!,
+      bookId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}book_id'],
+      )!,
+      catalogUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}catalog_url'],
+      )!,
+      creditsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}credits_json'],
+      )!,
+      importedAtMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}imported_at_ms'],
+      )!,
+    );
+  }
+
+  @override
+  $CatalogImportsTable createAlias(String alias) {
+    return $CatalogImportsTable(attachedDatabase, alias);
+  }
+}
+
+class CatalogImport extends DataClass implements Insertable<CatalogImport> {
+  final String source;
+  final String sourceId;
+  final String bookId;
+  final String catalogUrl;
+  final String creditsJson;
+  final int importedAtMs;
+  const CatalogImport({
+    required this.source,
+    required this.sourceId,
+    required this.bookId,
+    required this.catalogUrl,
+    required this.creditsJson,
+    required this.importedAtMs,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['source'] = Variable<String>(source);
+    map['source_id'] = Variable<String>(sourceId);
+    map['book_id'] = Variable<String>(bookId);
+    map['catalog_url'] = Variable<String>(catalogUrl);
+    map['credits_json'] = Variable<String>(creditsJson);
+    map['imported_at_ms'] = Variable<int>(importedAtMs);
+    return map;
+  }
+
+  CatalogImportsCompanion toCompanion(bool nullToAbsent) {
+    return CatalogImportsCompanion(
+      source: Value(source),
+      sourceId: Value(sourceId),
+      bookId: Value(bookId),
+      catalogUrl: Value(catalogUrl),
+      creditsJson: Value(creditsJson),
+      importedAtMs: Value(importedAtMs),
+    );
+  }
+
+  factory CatalogImport.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CatalogImport(
+      source: serializer.fromJson<String>(json['source']),
+      sourceId: serializer.fromJson<String>(json['sourceId']),
+      bookId: serializer.fromJson<String>(json['bookId']),
+      catalogUrl: serializer.fromJson<String>(json['catalogUrl']),
+      creditsJson: serializer.fromJson<String>(json['creditsJson']),
+      importedAtMs: serializer.fromJson<int>(json['importedAtMs']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'source': serializer.toJson<String>(source),
+      'sourceId': serializer.toJson<String>(sourceId),
+      'bookId': serializer.toJson<String>(bookId),
+      'catalogUrl': serializer.toJson<String>(catalogUrl),
+      'creditsJson': serializer.toJson<String>(creditsJson),
+      'importedAtMs': serializer.toJson<int>(importedAtMs),
+    };
+  }
+
+  CatalogImport copyWith({
+    String? source,
+    String? sourceId,
+    String? bookId,
+    String? catalogUrl,
+    String? creditsJson,
+    int? importedAtMs,
+  }) => CatalogImport(
+    source: source ?? this.source,
+    sourceId: sourceId ?? this.sourceId,
+    bookId: bookId ?? this.bookId,
+    catalogUrl: catalogUrl ?? this.catalogUrl,
+    creditsJson: creditsJson ?? this.creditsJson,
+    importedAtMs: importedAtMs ?? this.importedAtMs,
+  );
+  CatalogImport copyWithCompanion(CatalogImportsCompanion data) {
+    return CatalogImport(
+      source: data.source.present ? data.source.value : this.source,
+      sourceId: data.sourceId.present ? data.sourceId.value : this.sourceId,
+      bookId: data.bookId.present ? data.bookId.value : this.bookId,
+      catalogUrl: data.catalogUrl.present
+          ? data.catalogUrl.value
+          : this.catalogUrl,
+      creditsJson: data.creditsJson.present
+          ? data.creditsJson.value
+          : this.creditsJson,
+      importedAtMs: data.importedAtMs.present
+          ? data.importedAtMs.value
+          : this.importedAtMs,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CatalogImport(')
+          ..write('source: $source, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('bookId: $bookId, ')
+          ..write('catalogUrl: $catalogUrl, ')
+          ..write('creditsJson: $creditsJson, ')
+          ..write('importedAtMs: $importedAtMs')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    source,
+    sourceId,
+    bookId,
+    catalogUrl,
+    creditsJson,
+    importedAtMs,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CatalogImport &&
+          other.source == this.source &&
+          other.sourceId == this.sourceId &&
+          other.bookId == this.bookId &&
+          other.catalogUrl == this.catalogUrl &&
+          other.creditsJson == this.creditsJson &&
+          other.importedAtMs == this.importedAtMs);
+}
+
+class CatalogImportsCompanion extends UpdateCompanion<CatalogImport> {
+  final Value<String> source;
+  final Value<String> sourceId;
+  final Value<String> bookId;
+  final Value<String> catalogUrl;
+  final Value<String> creditsJson;
+  final Value<int> importedAtMs;
+  final Value<int> rowid;
+  const CatalogImportsCompanion({
+    this.source = const Value.absent(),
+    this.sourceId = const Value.absent(),
+    this.bookId = const Value.absent(),
+    this.catalogUrl = const Value.absent(),
+    this.creditsJson = const Value.absent(),
+    this.importedAtMs = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CatalogImportsCompanion.insert({
+    required String source,
+    required String sourceId,
+    required String bookId,
+    this.catalogUrl = const Value.absent(),
+    this.creditsJson = const Value.absent(),
+    required int importedAtMs,
+    this.rowid = const Value.absent(),
+  }) : source = Value(source),
+       sourceId = Value(sourceId),
+       bookId = Value(bookId),
+       importedAtMs = Value(importedAtMs);
+  static Insertable<CatalogImport> custom({
+    Expression<String>? source,
+    Expression<String>? sourceId,
+    Expression<String>? bookId,
+    Expression<String>? catalogUrl,
+    Expression<String>? creditsJson,
+    Expression<int>? importedAtMs,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (source != null) 'source': source,
+      if (sourceId != null) 'source_id': sourceId,
+      if (bookId != null) 'book_id': bookId,
+      if (catalogUrl != null) 'catalog_url': catalogUrl,
+      if (creditsJson != null) 'credits_json': creditsJson,
+      if (importedAtMs != null) 'imported_at_ms': importedAtMs,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CatalogImportsCompanion copyWith({
+    Value<String>? source,
+    Value<String>? sourceId,
+    Value<String>? bookId,
+    Value<String>? catalogUrl,
+    Value<String>? creditsJson,
+    Value<int>? importedAtMs,
+    Value<int>? rowid,
+  }) {
+    return CatalogImportsCompanion(
+      source: source ?? this.source,
+      sourceId: sourceId ?? this.sourceId,
+      bookId: bookId ?? this.bookId,
+      catalogUrl: catalogUrl ?? this.catalogUrl,
+      creditsJson: creditsJson ?? this.creditsJson,
+      importedAtMs: importedAtMs ?? this.importedAtMs,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (sourceId.present) {
+      map['source_id'] = Variable<String>(sourceId.value);
+    }
+    if (bookId.present) {
+      map['book_id'] = Variable<String>(bookId.value);
+    }
+    if (catalogUrl.present) {
+      map['catalog_url'] = Variable<String>(catalogUrl.value);
+    }
+    if (creditsJson.present) {
+      map['credits_json'] = Variable<String>(creditsJson.value);
+    }
+    if (importedAtMs.present) {
+      map['imported_at_ms'] = Variable<int>(importedAtMs.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CatalogImportsCompanion(')
+          ..write('source: $source, ')
+          ..write('sourceId: $sourceId, ')
+          ..write('bookId: $bookId, ')
+          ..write('catalogUrl: $catalogUrl, ')
+          ..write('creditsJson: $creditsJson, ')
+          ..write('importedAtMs: $importedAtMs, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -7371,6 +7797,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PodcastEpisodesTable podcastEpisodes = $PodcastEpisodesTable(
     this,
   );
+  late final $CatalogImportsTable catalogImports = $CatalogImportsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7389,6 +7816,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     radioStations,
     podcasts,
     podcastEpisodes,
+    catalogImports,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -7468,6 +7896,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('podcast_episodes', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'books',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('catalog_imports', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -7711,6 +8146,24 @@ final class $$BooksTableReferences
     final cache = $_typedResult.readTableOrNull(
       _podcastEpisodesRefsTable($_db),
     );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$CatalogImportsTable, List<CatalogImport>>
+  _catalogImportsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.catalogImports,
+    aliasName: $_aliasNameGenerator(db.books.id, db.catalogImports.bookId),
+  );
+
+  $$CatalogImportsTableProcessedTableManager get catalogImportsRefs {
+    final manager = $$CatalogImportsTableTableManager(
+      $_db,
+      $_db.catalogImports,
+    ).filter((f) => f.bookId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_catalogImportsRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -8071,6 +8524,31 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
           }) => $$PodcastEpisodesTableFilterComposer(
             $db: $db,
             $table: $db.podcastEpisodes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> catalogImportsRefs(
+    Expression<bool> Function($$CatalogImportsTableFilterComposer f) f,
+  ) {
+    final $$CatalogImportsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.catalogImports,
+      getReferencedColumn: (t) => t.bookId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CatalogImportsTableFilterComposer(
+            $db: $db,
+            $table: $db.catalogImports,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -8541,6 +9019,31 @@ class $$BooksTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> catalogImportsRefs<T extends Object>(
+    Expression<T> Function($$CatalogImportsTableAnnotationComposer a) f,
+  ) {
+    final $$CatalogImportsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.catalogImports,
+      getReferencedColumn: (t) => t.bookId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CatalogImportsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.catalogImports,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$BooksTableTableManager
@@ -8567,6 +9070,7 @@ class $$BooksTableTableManager
             bool playbackQueueRefs,
             bool remoteLinksRefs,
             bool podcastEpisodesRefs,
+            bool catalogImportsRefs,
           })
         > {
   $$BooksTableTableManager(_$AppDatabase db, $BooksTable table)
@@ -8694,6 +9198,7 @@ class $$BooksTableTableManager
                 playbackQueueRefs = false,
                 remoteLinksRefs = false,
                 podcastEpisodesRefs = false,
+                catalogImportsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -8708,6 +9213,7 @@ class $$BooksTableTableManager
                     if (playbackQueueRefs) db.playbackQueue,
                     if (remoteLinksRefs) db.remoteLinks,
                     if (podcastEpisodesRefs) db.podcastEpisodes,
+                    if (catalogImportsRefs) db.catalogImports,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -8910,6 +9416,27 @@ class $$BooksTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (catalogImportsRefs)
+                        await $_getPrefetchedData<
+                          Book,
+                          $BooksTable,
+                          CatalogImport
+                        >(
+                          currentTable: table,
+                          referencedTable: $$BooksTableReferences
+                              ._catalogImportsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$BooksTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).catalogImportsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.bookId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -8941,6 +9468,7 @@ typedef $$BooksTableProcessedTableManager =
         bool playbackQueueRefs,
         bool remoteLinksRefs,
         bool podcastEpisodesRefs,
+        bool catalogImportsRefs,
       })
     >;
 typedef $$BookTracksTableCreateCompanionBuilder =
@@ -13500,6 +14028,356 @@ typedef $$PodcastEpisodesTableProcessedTableManager =
       PodcastEpisode,
       PrefetchHooks Function({bool podcastId, bool bookId})
     >;
+typedef $$CatalogImportsTableCreateCompanionBuilder =
+    CatalogImportsCompanion Function({
+      required String source,
+      required String sourceId,
+      required String bookId,
+      Value<String> catalogUrl,
+      Value<String> creditsJson,
+      required int importedAtMs,
+      Value<int> rowid,
+    });
+typedef $$CatalogImportsTableUpdateCompanionBuilder =
+    CatalogImportsCompanion Function({
+      Value<String> source,
+      Value<String> sourceId,
+      Value<String> bookId,
+      Value<String> catalogUrl,
+      Value<String> creditsJson,
+      Value<int> importedAtMs,
+      Value<int> rowid,
+    });
+
+final class $$CatalogImportsTableReferences
+    extends BaseReferences<_$AppDatabase, $CatalogImportsTable, CatalogImport> {
+  $$CatalogImportsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $BooksTable _bookIdTable(_$AppDatabase db) => db.books.createAlias(
+    $_aliasNameGenerator(db.catalogImports.bookId, db.books.id),
+  );
+
+  $$BooksTableProcessedTableManager get bookId {
+    final $_column = $_itemColumn<String>('book_id')!;
+
+    final manager = $$BooksTableTableManager(
+      $_db,
+      $_db.books,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_bookIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$CatalogImportsTableFilterComposer
+    extends Composer<_$AppDatabase, $CatalogImportsTable> {
+  $$CatalogImportsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get catalogUrl => $composableBuilder(
+    column: $table.catalogUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get creditsJson => $composableBuilder(
+    column: $table.creditsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get importedAtMs => $composableBuilder(
+    column: $table.importedAtMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$BooksTableFilterComposer get bookId {
+    final $$BooksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableFilterComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CatalogImportsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CatalogImportsTable> {
+  $$CatalogImportsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceId => $composableBuilder(
+    column: $table.sourceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get catalogUrl => $composableBuilder(
+    column: $table.catalogUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get creditsJson => $composableBuilder(
+    column: $table.creditsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get importedAtMs => $composableBuilder(
+    column: $table.importedAtMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$BooksTableOrderingComposer get bookId {
+    final $$BooksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableOrderingComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CatalogImportsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CatalogImportsTable> {
+  $$CatalogImportsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceId =>
+      $composableBuilder(column: $table.sourceId, builder: (column) => column);
+
+  GeneratedColumn<String> get catalogUrl => $composableBuilder(
+    column: $table.catalogUrl,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get creditsJson => $composableBuilder(
+    column: $table.creditsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get importedAtMs => $composableBuilder(
+    column: $table.importedAtMs,
+    builder: (column) => column,
+  );
+
+  $$BooksTableAnnotationComposer get bookId {
+    final $$BooksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.bookId,
+      referencedTable: $db.books,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$BooksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.books,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CatalogImportsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CatalogImportsTable,
+          CatalogImport,
+          $$CatalogImportsTableFilterComposer,
+          $$CatalogImportsTableOrderingComposer,
+          $$CatalogImportsTableAnnotationComposer,
+          $$CatalogImportsTableCreateCompanionBuilder,
+          $$CatalogImportsTableUpdateCompanionBuilder,
+          (CatalogImport, $$CatalogImportsTableReferences),
+          CatalogImport,
+          PrefetchHooks Function({bool bookId})
+        > {
+  $$CatalogImportsTableTableManager(
+    _$AppDatabase db,
+    $CatalogImportsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CatalogImportsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CatalogImportsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CatalogImportsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> source = const Value.absent(),
+                Value<String> sourceId = const Value.absent(),
+                Value<String> bookId = const Value.absent(),
+                Value<String> catalogUrl = const Value.absent(),
+                Value<String> creditsJson = const Value.absent(),
+                Value<int> importedAtMs = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CatalogImportsCompanion(
+                source: source,
+                sourceId: sourceId,
+                bookId: bookId,
+                catalogUrl: catalogUrl,
+                creditsJson: creditsJson,
+                importedAtMs: importedAtMs,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String source,
+                required String sourceId,
+                required String bookId,
+                Value<String> catalogUrl = const Value.absent(),
+                Value<String> creditsJson = const Value.absent(),
+                required int importedAtMs,
+                Value<int> rowid = const Value.absent(),
+              }) => CatalogImportsCompanion.insert(
+                source: source,
+                sourceId: sourceId,
+                bookId: bookId,
+                catalogUrl: catalogUrl,
+                creditsJson: creditsJson,
+                importedAtMs: importedAtMs,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$CatalogImportsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({bookId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (bookId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.bookId,
+                                referencedTable: $$CatalogImportsTableReferences
+                                    ._bookIdTable(db),
+                                referencedColumn:
+                                    $$CatalogImportsTableReferences
+                                        ._bookIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$CatalogImportsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CatalogImportsTable,
+      CatalogImport,
+      $$CatalogImportsTableFilterComposer,
+      $$CatalogImportsTableOrderingComposer,
+      $$CatalogImportsTableAnnotationComposer,
+      $$CatalogImportsTableCreateCompanionBuilder,
+      $$CatalogImportsTableUpdateCompanionBuilder,
+      (CatalogImport, $$CatalogImportsTableReferences),
+      CatalogImport,
+      PrefetchHooks Function({bool bookId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -13530,4 +14408,6 @@ class $AppDatabaseManager {
       $$PodcastsTableTableManager(_db, _db.podcasts);
   $$PodcastEpisodesTableTableManager get podcastEpisodes =>
       $$PodcastEpisodesTableTableManager(_db, _db.podcastEpisodes);
+  $$CatalogImportsTableTableManager get catalogImports =>
+      $$CatalogImportsTableTableManager(_db, _db.catalogImports);
 }

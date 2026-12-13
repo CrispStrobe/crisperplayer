@@ -14,6 +14,7 @@ import '../services/audio/playback_service.dart';
 import '../services/share_intake_service.dart';
 import '../services/radio/radio_catalogue.dart';
 import '../services/radio/radio_directory.dart';
+import '../services/catalog/librivox.dart';
 import '../services/podcast/podcast_service.dart';
 import '../services/server/credential_store.dart';
 import '../services/radio/radio_service.dart';
@@ -72,6 +73,22 @@ final podcastServiceProvider = Provider<PodcastService>(
     ref.watch(appDatabaseProvider),
     ref.watch(libraryServiceProvider),
     privateFeeds: KeychainCredentialStore(key: PodcastService.privateFeedsKey),
+  ),
+);
+
+/// The LibriVox catalog client (paced, cached) and its one-time importer.
+final libriVoxClientProvider = Provider<LibriVoxClient>(
+  (ref) => LibriVoxClient(
+    userAgentResolver: () async =>
+        'CrisperPlayer/${(await PackageInfo.fromPlatform()).version}',
+  ),
+);
+
+final libriVoxImporterProvider = Provider<LibriVoxImporter>(
+  (ref) => LibriVoxImporter(
+    ref.watch(appDatabaseProvider),
+    ref.watch(libraryServiceProvider),
+    ref.watch(libriVoxClientProvider),
   ),
 );
 

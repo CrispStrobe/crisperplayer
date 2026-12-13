@@ -70,6 +70,13 @@ Select one track per PR after the dependencies are available. These use the user
 > public-domain directory data, searched locally by default, rebuilt with
 > `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)
 
+> **CP-05 checkpoint.** LibriVox search (title prefix, author, local
+> language filter, paced and cached), details with authors, translators,
+> readers, catalog link and the territorial rights note, and one-time import
+> of a project's RSS audio as one book in catalog order are implemented in
+> the GUI and CLI, with fixtures in CI and a recorded live smoke check.
+> [LibriVox](docs/LIBRIVOX.md)
+
 > **CP-04a checkpoint.** RSS subscriptions with iTunes fields, per-feed GUID
 > scope with enclosure fallback, conditional refresh that keeps episodes a
 > publisher removed, de-duplicated on-demand downloads into the library and

@@ -237,6 +237,21 @@ class PodcastEpisodes extends Table {
   ];
 }
 
+/// Which public catalogue title (for example a LibriVox project) became
+/// which library book, so a title imports once, with its credits.
+class CatalogImports extends Table {
+  TextColumn get source => text()();
+  TextColumn get sourceId => text()();
+  TextColumn get bookId => text().customConstraint(
+    'NOT NULL REFERENCES books(id) ON DELETE CASCADE',
+  )();
+  TextColumn get catalogUrl => text().withDefault(const Constant(''))();
+  TextColumn get creditsJson => text().withDefault(const Constant('{}'))();
+  IntColumn get importedAtMs => integer()();
+  @override
+  Set<Column> get primaryKey => {source, sourceId};
+}
+
 @DriftDatabase(
   tables: [
     Books,
@@ -252,13 +267,14 @@ class PodcastEpisodes extends Table {
     RadioStations,
     Podcasts,
     PodcastEpisodes,
+    CatalogImports,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'crisperplayer'));
   AppDatabase.forTesting(super.e);
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
@@ -323,6 +339,7 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(podcasts);
         await m.createTable(podcastEpisodes);
       }
+      if (from < 11) await m.createTable(catalogImports);
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
@@ -710,6 +727,9 @@ class AppDatabase extends _$AppDatabase {
       'radioStations': stations.map((station) => station.toJson()).toList(),
       'podcasts': publicPodcasts.map((podcast) => podcast.toJson()).toList(),
       'podcastEpisodes': episodes.map((episode) => episode.toJson()).toList(),
+      'catalogImports': (await select(
+        catalogImports,
+      ).get()).map((row) => row.toJson()).toList(),
       'exportedAt': DateTime.now().toIso8601String(),
       'books': bks
           .map(
@@ -804,6 +824,7 @@ class AppDatabase extends _$AppDatabase {
       'radioStations',
       'podcasts',
       'podcastEpisodes',
+      'catalogImports',
     ]) {
       if (data[key] != null && data[key] is! List) {
         throw FormatException('Invalid $key');
@@ -930,6 +951,22 @@ class AppDatabase extends _$AppDatabase {
         throw const FormatException('Invalid podcast episode');
       }
       episodeRows.add(episode);
+    }
+    final catalogRows = <CatalogImport>[];
+    for (final row in data['catalogImports'] as List? ?? []) {
+      if (row is! Map) throw const FormatException('Invalid catalog import');
+      final CatalogImport entry;
+      try {
+        entry = CatalogImport.fromJson(row.cast<String, dynamic>());
+      } on TypeError {
+        throw const FormatException('Invalid catalog import');
+      }
+      if (entry.source.isEmpty ||
+          entry.sourceId.isEmpty ||
+          (entry.catalogUrl.isNotEmpty && !httpUrl(entry.catalogUrl))) {
+        throw const FormatException('Invalid catalog import');
+      }
+      catalogRows.add(entry);
     }
     await transaction(() async {
       for (final podcast in podcastRows) {
@@ -1109,6 +1146,11 @@ class AppDatabase extends _$AppDatabase {
       }
       for (final entry in journal) {
         await saveJournalEntry(entry, restoring: true);
+      }
+      for (final entry in catalogRows) {
+        if (await getBook(entry.bookId) != null) {
+          await into(catalogImports).insertOnConflictUpdate(entry);
+        }
       }
       // Episodes follow books so a downloaded episode keeps its book link.
       for (final episode in episodeRows) {

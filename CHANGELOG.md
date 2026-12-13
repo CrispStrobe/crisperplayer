@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Added **LibriVox** search and import (CP-05): search public-domain
+  audiobooks by title or author with a language filter, see readers,
+  translators and the catalog link, and add a project as one offline
+  multi-part book in catalog order. A title imports once (database schema
+  11). CLI: `librivox-search`, `librivox-import`.
 - Added a bundled **offline station catalogue**: the 30,000 most played
   stations from the public-domain Radio Browser data, searched locally by
   default (no network, no play reports); **Online directory** and

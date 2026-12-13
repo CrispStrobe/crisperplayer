@@ -220,6 +220,19 @@ void main() {
     expect(refreshed, hasLength(2));
     expect(jsonEncode(refreshed), isNot(contains('SECRET')));
 
+    expect(
+      await client.command('podcast-auto', {
+        'podcastId': public['id'],
+        'on': true,
+      }),
+      containsPair('autoDownload', true),
+    );
+    final listed = await client.command('podcasts', {}) as List;
+    expect(
+      listed.firstWhere((p) => p['id'] == public['id']),
+      containsPair('autoDownload', true),
+    );
+
     final episodes =
         await client.command('podcast-episodes', {'podcastId': public['id']})
             as List;

@@ -221,6 +221,9 @@ class Podcasts extends Table {
   /// Podcasting 2.0 `<podcast:license>` (schema 13), or empty.
   TextColumn get license => text().withDefault(const Constant(''))();
   TextColumn get licenseUrl => text().withDefault(const Constant(''))();
+
+  /// Download new episodes on refresh, within the storage limit (schema 14).
+  BoolColumn get autoDownload => boolean().withDefault(const Constant(false))();
   TextColumn get etag => text().withDefault(const Constant(''))();
   TextColumn get lastModified => text().withDefault(const Constant(''))();
   IntColumn get lastRefreshedAtMs => integer().nullable()();
@@ -249,12 +252,33 @@ class PodcastEpisodes extends Table {
     'NULL REFERENCES books(id) ON DELETE SET NULL',
   )();
   IntColumn get firstSeenAtMs => integer()();
+
+  /// Podcasting 2.0 chapters and transcript links (schema 14); empty when
+  /// absent or when the feed is private (re-read at download).
+  TextColumn get chaptersUrl => text().withDefault(const Constant(''))();
+  TextColumn get transcriptUrl => text().withDefault(const Constant(''))();
+  TextColumn get transcriptType => text().withDefault(const Constant(''))();
+  TextColumn get transcriptLanguage => text().withDefault(const Constant(''))();
   @override
   Set<Column> get primaryKey => {id};
   @override
   List<Set<Column>> get uniqueKeys => [
     {podcastId, episodeKey},
   ];
+}
+
+/// A downloaded episode's timed transcript (schema 14), as JSON cues
+/// `[[startMs, endMs, speaker, text], ...]`. Fetched again if a book is
+/// restored elsewhere, so it is not part of backups.
+class Transcripts extends Table {
+  TextColumn get bookId => text().customConstraint(
+    'NOT NULL REFERENCES books(id) ON DELETE CASCADE',
+  )();
+  TextColumn get language => text().withDefault(const Constant(''))();
+  TextColumn get sourceUrl => text().withDefault(const Constant(''))();
+  TextColumn get cuesJson => text()();
+  @override
+  Set<Column> get primaryKey => {bookId};
 }
 
 /// Which public catalogue title (for example a LibriVox project) became
@@ -288,13 +312,14 @@ class CatalogImports extends Table {
     Podcasts,
     PodcastEpisodes,
     CatalogImports,
+    Transcripts,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'crisperplayer'));
   AppDatabase.forTesting(super.e);
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
@@ -378,6 +403,18 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(podcasts, podcasts.license);
         await m.addColumn(podcasts, podcasts.licenseUrl);
       }
+      if (from >= 10 && from < 14) {
+        await m.addColumn(podcasts, podcasts.autoDownload);
+        for (final column in [
+          podcastEpisodes.chaptersUrl,
+          podcastEpisodes.transcriptUrl,
+          podcastEpisodes.transcriptType,
+          podcastEpisodes.transcriptLanguage,
+        ]) {
+          await m.addColumn(podcastEpisodes, column);
+        }
+      }
+      if (from < 14) await m.createTable(transcripts);
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
@@ -976,6 +1013,7 @@ class AppDatabase extends _$AppDatabase {
         podcast = Podcast.fromJson({
           'license': '',
           'licenseUrl': '',
+          'autoDownload': false,
           ...row.cast<String, dynamic>(),
         });
       } on TypeError {
@@ -994,7 +1032,14 @@ class AppDatabase extends _$AppDatabase {
       if (row is! Map) throw const FormatException('Invalid podcast episode');
       final PodcastEpisode episode;
       try {
-        episode = PodcastEpisode.fromJson(row.cast<String, dynamic>());
+        // Backups from before schema 14 lack the chapter/transcript links.
+        episode = PodcastEpisode.fromJson({
+          'chaptersUrl': '',
+          'transcriptUrl': '',
+          'transcriptType': '',
+          'transcriptLanguage': '',
+          ...row.cast<String, dynamic>(),
+        });
       } on TypeError {
         throw const FormatException('Invalid podcast episode');
       }

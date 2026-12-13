@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:http/http.dart' as http;
@@ -10,6 +11,7 @@ import '../db/app_database.dart';
 import '../library_service.dart';
 import '../server/credential_store.dart';
 import '../transfer/direct_audio_import.dart';
+import 'podcast_extras.dart';
 import 'podcast_feed.dart';
 
 /// The outcome of one feed refresh.
@@ -19,12 +21,21 @@ class PodcastRefresh {
   final int added;
   final int updated;
   final int skipped;
+
+  /// New episodes downloaded automatically, those that failed, and whether
+  /// the storage limit stopped further downloads.
+  final int downloaded;
+  final int downloadFailures;
+  final bool limitReached;
   const PodcastRefresh({
     required this.podcastId,
     required this.changed,
     this.added = 0,
     this.updated = 0,
     this.skipped = 0,
+    this.downloaded = 0,
+    this.downloadFailures = 0,
+    this.limitReached = false,
   });
   Map<String, Object?> toJson() => {
     'podcastId': podcastId,
@@ -32,6 +43,9 @@ class PodcastRefresh {
     'added': added,
     'updated': updated,
     'skipped': skipped,
+    'downloaded': downloaded,
+    'downloadFailures': downloadFailures,
+    'limitReached': limitReached,
   };
 }
 
@@ -60,6 +74,13 @@ class OpmlImport {
 /// messages; its episode enclosures are re-read from the feed when needed.
 class PodcastService {
   static const maxFeedBytes = 10 * 1024 * 1024;
+  static const maxChaptersBytes = 1024 * 1024;
+  static const maxTranscriptBytes = 8 * 1024 * 1024;
+
+  /// At most this many new episodes download per show and refresh, newest
+  /// first, so a feed that adds a back catalog does not fill the device.
+  static const autoDownloadsPerRefresh = 3;
+  static const defaultLimitBytes = 1024 * 1024 * 1024;
   static const privateFeedsKey = 'crisperplayer.podcasts.private';
 
   final AppDatabase db;
@@ -69,6 +90,9 @@ class PodcastService {
   final DateTime Function() now;
   final Duration timeout;
   final String userAgent;
+
+  /// The listener's storage limit for automatic downloads.
+  final int Function() autoDownloadLimitBytes;
 
   /// Builds the downloader for an episode; tests substitute their own.
   final DirectAudioImport Function()? _importer;
@@ -84,7 +108,10 @@ class PodcastService {
     DateTime Function()? now,
     this.timeout = const Duration(seconds: 30),
     this.userAgent = 'CrisperPlayer',
-  }) : _newClient = clientFactory ?? http.Client.new,
+    int Function()? autoDownloadLimitBytes,
+  }) : autoDownloadLimitBytes =
+           autoDownloadLimitBytes ?? (() => defaultLimitBytes),
+       _newClient = clientFactory ?? http.Client.new,
        now = now ?? DateTime.now;
 
   Stream<List<Podcast>> watchPodcasts() =>
@@ -212,7 +239,7 @@ class PodcastService {
               addedAtMs: now().millisecondsSinceEpoch,
             ),
           );
-      await _merge(id, channel, private: private);
+      await _merge(id, channel, private: private, added: []);
     });
     return (await podcast(id))!;
   }
@@ -352,6 +379,7 @@ class PodcastService {
     }
     final channel = PodcastFeed.parse(fetched.body, base: fetched.finalUrl);
     late final (int, int) counts;
+    final newIds = <String>[];
     await db.transaction(() async {
       await (db.update(
         db.podcasts,
@@ -369,15 +397,81 @@ class PodcastService {
           lastRefreshedAtMs: Value(stamp),
         ),
       );
-      counts = await _merge(podcastId, channel, private: podcast.isPrivate);
+      counts = await _merge(
+        podcastId,
+        channel,
+        private: podcast.isPrivate,
+        added: newIds,
+      );
     });
+    final auto = podcast.autoDownload && newIds.isNotEmpty
+        ? await _autoDownload(newIds)
+        : (0, 0, false);
     return PodcastRefresh(
       podcastId: podcastId,
       changed: true,
       added: counts.$1,
       updated: counts.$2,
       skipped: channel.skippedItems,
+      downloaded: auto.$1,
+      downloadFailures: auto.$2,
+      limitReached: auto.$3,
     );
+  }
+
+  Future<void> setAutoDownload(String podcastId, bool value) =>
+      (db.update(db.podcasts)..where((p) => p.id.equals(podcastId))).write(
+        PodcastsCompanion(autoDownload: Value(value)),
+      );
+
+  /// Bytes used by downloaded podcast episodes still in the library.
+  Future<int> downloadedBytes() async {
+    final ids = {
+      for (final e in await (db.select(
+        db.podcastEpisodes,
+      )..where((e) => e.bookId.isNotNull())).get())
+        e.bookId!,
+    };
+    var total = 0;
+    for (final id in ids) {
+      final book = await db.getBook(id);
+      if (book == null) continue;
+      final paths = jsonDecode(book.filePathsJson);
+      if (paths is! List) continue;
+      for (final path in paths) {
+        if (path is! String) continue;
+        try {
+          total += await File(path).length();
+        } on FileSystemException {
+          // A missing file uses no space.
+        }
+      }
+    }
+    return total;
+  }
+
+  /// Downloads new episodes newest first until the storage limit; an
+  /// episode whose size is unknown is assumed to be 60 MB. Nothing already
+  /// downloaded is ever deleted to make room.
+  Future<(int, int, bool)> _autoDownload(List<String> episodeIds) async {
+    final episodes = [for (final id in episodeIds) ?await episode(id)]
+      ..sort((a, b) => (b.publishedAtMs ?? 0).compareTo(a.publishedAtMs ?? 0));
+    var used = await downloadedBytes();
+    final limit = autoDownloadLimitBytes();
+    var done = 0;
+    var failed = 0;
+    for (final e in episodes.take(autoDownloadsPerRefresh)) {
+      final size = e.lengthBytes ?? 60 * 1024 * 1024;
+      if (used + size > limit) return (done, failed, true);
+      try {
+        await download(e.id);
+        done++;
+        used = await downloadedBytes();
+      } catch (_) {
+        failed++;
+      }
+    }
+    return (done, failed, false);
   }
 
   /// Inserts new episodes and updates changed ones. Episodes a publisher
@@ -386,6 +480,7 @@ class PodcastService {
     String podcastId,
     FeedChannel channel, {
     required bool private,
+    required List<String> added,
   }) async {
     final existing = {
       for (final e in await (db.select(
@@ -393,7 +488,6 @@ class PodcastService {
       )..where((e) => e.podcastId.equals(podcastId))).get())
         e.episodeKey: e,
     };
-    var added = 0;
     var updated = 0;
     final stamp = now().millisecondsSinceEpoch;
     for (var i = 0; i < channel.episodes.length; i++) {
@@ -408,25 +502,32 @@ class PodcastService {
         durationMs: Value(item.duration?.inMilliseconds),
         description: Value(item.description),
         feedOrder: Value(i),
+        chaptersUrl: Value(private ? '' : item.chapters?.toString() ?? ''),
+        transcriptUrl: Value(private ? '' : item.transcript?.toString() ?? ''),
+        transcriptType: Value(item.transcriptType),
+        transcriptLanguage: Value(item.transcriptLanguage),
       );
       final known = existing[item.key];
       if (known == null) {
+        final id = const Uuid().v4();
         await db
             .into(db.podcastEpisodes)
             .insert(
               values.copyWith(
-                id: Value(const Uuid().v4()),
+                id: Value(id),
                 podcastId: Value(podcastId),
                 episodeKey: Value(item.key),
                 firstSeenAtMs: Value(stamp),
               ),
             );
-        added++;
+        added.add(id);
       } else if (known.title != item.title ||
           known.enclosureUrl != enclosure ||
           known.publishedAtMs != item.published?.millisecondsSinceEpoch ||
           known.durationMs != item.duration?.inMilliseconds ||
           known.description != item.description ||
+          known.chaptersUrl != values.chaptersUrl.value ||
+          known.transcriptUrl != values.transcriptUrl.value ||
           known.feedOrder != i) {
         await (db.update(
           db.podcastEpisodes,
@@ -434,7 +535,7 @@ class PodcastService {
         updated++;
       }
     }
-    return (added, updated);
+    return (added.length, updated);
   }
 
   /// Downloads an episode as an offline book, or returns the existing book.
@@ -463,19 +564,20 @@ class PodcastService {
     }
     final podcast = (await this.podcast(episode.podcastId))!;
     var enclosure = episode.enclosureUrl;
+    var chaptersUrl = episode.chaptersUrl;
+    var transcriptUrl = episode.transcriptUrl;
     if (podcast.isPrivate) {
       // Re-read the private feed for the current, possibly signed, locator.
       final fetched = await _fetch(await _feedUrl(podcast), private: true);
       final channel = fetched == null
           ? null
           : PodcastFeed.parse(fetched.body, base: fetched.finalUrl);
-      enclosure =
-          channel?.episodes
-              .where((e) => e.key == episode.episodeKey)
-              .firstOrNull
-              ?.enclosure
-              .toString() ??
-          '';
+      final item = channel?.episodes
+          .where((e) => e.key == episode.episodeKey)
+          .firstOrNull;
+      enclosure = item?.enclosure.toString() ?? '';
+      chaptersUrl = item?.chapters?.toString() ?? '';
+      transcriptUrl = item?.transcript?.toString() ?? '';
       if (enclosure.isEmpty) {
         throw const PodcastFeedException(
           'The publisher no longer offers this episode in the feed',
@@ -497,7 +599,113 @@ class PodcastService {
     await library.editBook(bookId, {'author': podcast.title});
     await (db.update(db.podcastEpisodes)..where((e) => e.id.equals(episodeId)))
         .write(PodcastEpisodesCompanion(bookId: Value(bookId)));
+    // Auxiliary files are optional: any failure leaves the episode playable.
+    await _attachChapters(bookId, chaptersUrl);
+    await _attachTranscript(
+      bookId,
+      transcriptUrl,
+      episode.transcriptType,
+      episode.transcriptLanguage,
+    );
     return bookId;
+  }
+
+  /// Replaces the book's chapters with the publisher's JSON chapters, when
+  /// they give at least one usable chapter.
+  Future<bool> _attachChapters(String bookId, String link) async {
+    if (link.isEmpty) return false;
+    final text = await _fetchText(link, maxChaptersBytes);
+    if (text == null) return false;
+    final parsed = PodcastExtras.parseChapters(text);
+    final book = await db.getBook(bookId);
+    if (parsed.isEmpty || book == null) return false;
+    final paths = jsonDecode(book.filePathsJson);
+    final file = paths is List && paths.isNotEmpty ? '${paths.first}' : null;
+    final total = book.totalDurationMs;
+    final usable = [
+      for (final c in parsed)
+        if (total <= 0 || c.start.inMilliseconds < total) c,
+    ];
+    if (usable.isEmpty) return false;
+    await db.replaceChapters(bookId, [
+      for (var i = 0; i < usable.length; i++)
+        ChaptersCompanion.insert(
+          id: const Uuid().v4(),
+          bookId: bookId,
+          title: usable[i].title,
+          startMs: usable[i].start.inMilliseconds,
+          endMs: i + 1 < usable.length
+              ? usable[i + 1].start.inMilliseconds
+              : (total > 0 ? total : usable[i].start.inMilliseconds),
+          filePath: Value(file),
+          trackIndex: const Value(0),
+        ),
+    ]);
+    return true;
+  }
+
+  Future<bool> _attachTranscript(
+    String bookId,
+    String link,
+    String type,
+    String language,
+  ) async {
+    if (link.isEmpty) return false;
+    final text = await _fetchText(link, maxTranscriptBytes);
+    if (text == null) return false;
+    final cues = PodcastExtras.parseTranscript(text, type);
+    if (cues.isEmpty) return false;
+    await db
+        .into(db.transcripts)
+        .insertOnConflictUpdate(
+          TranscriptsCompanion.insert(
+            bookId: bookId,
+            language: Value(language),
+            sourceUrl: Value(link),
+            cuesJson: jsonEncode([for (final c in cues) c.toJson()]),
+          ),
+        );
+    return true;
+  }
+
+  /// The transcript of a downloaded episode's book, or empty.
+  Future<List<TranscriptCue>> transcriptFor(String bookId) async {
+    final row = await (db.select(
+      db.transcripts,
+    )..where((t) => t.bookId.equals(bookId))).getSingleOrNull();
+    if (row == null) return const [];
+    final decoded = jsonDecode(row.cuesJson);
+    return [
+      if (decoded is List)
+        for (final c in decoded) ?TranscriptCue.fromJson(c),
+    ];
+  }
+
+  /// A small auxiliary file over HTTPS (http links are upgraded), or null on
+  /// any failure.
+  Future<String?> _fetchText(String link, int maxBytes) async {
+    var url = Uri.tryParse(link);
+    if (url == null || !{'http', 'https'}.contains(url.scheme)) return null;
+    if (url.scheme == 'http') url = url.replace(scheme: 'https');
+    final client = _newClient();
+    try {
+      final request = http.Request('GET', url)
+        ..followRedirects = true
+        ..maxRedirects = 5
+        ..headers['User-Agent'] = userAgent;
+      final response = await client.send(request).timeout(timeout);
+      if (response.statusCode != 200) return null;
+      final bytes = <int>[];
+      await for (final chunk in response.stream.timeout(timeout)) {
+        bytes.addAll(chunk);
+        if (bytes.length > maxBytes) return null;
+      }
+      return utf8.decode(bytes, allowMalformed: true);
+    } catch (_) {
+      return null;
+    } finally {
+      client.close();
+    }
   }
 
   /// Removes the subscription and its episode list. Downloaded episodes stay

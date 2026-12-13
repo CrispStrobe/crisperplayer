@@ -855,8 +855,19 @@ class DesktopControlService {
               // A private feed's link is a credential and is never shown.
               if (!p.isPrivate) 'feedUrl': p.feedUrl,
               'lastRefreshedAtMs': p.lastRefreshedAtMs,
+              'autoDownload': p.autoDownload,
+              if (p.license.isNotEmpty) 'license': p.license,
             },
         ];
+      case 'podcast-auto':
+        final id = _string(args, 'podcastId');
+        if (await _podcasts.podcast(id) == null) {
+          throw StateError('Podcast not found');
+        }
+        final on = args['on'];
+        if (on is! bool) throw const FormatException('on must be true/false');
+        await _podcasts.setAutoDownload(id, on);
+        return {'podcastId': id, 'autoDownload': on};
       case 'podcast-subscribe':
         final podcast = await _podcasts.subscribe(
           _string(args, 'link'),

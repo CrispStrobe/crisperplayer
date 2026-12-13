@@ -1,5 +1,7 @@
 import 'package:xml/xml.dart';
 
+import 'podcast_extras.dart';
+
 /// One audio episode from a publisher's RSS feed.
 class FeedEpisode {
   /// Identity within this feed: the GUID when present, otherwise the
@@ -13,6 +15,14 @@ class FeedEpisode {
   final Duration? duration;
   final String description;
 
+  /// Podcasting 2.0 `podcast:chapters` (JSON chapters), if linked.
+  final Uri? chapters;
+
+  /// The best timed `podcast:transcript` (WebVTT, SRT or JSON), if linked.
+  final Uri? transcript;
+  final String transcriptType;
+  final String transcriptLanguage;
+
   const FeedEpisode({
     required this.key,
     required this.title,
@@ -22,6 +32,10 @@ class FeedEpisode {
     this.published,
     this.duration,
     this.description = '',
+    this.chapters,
+    this.transcript,
+    this.transcriptType = '',
+    this.transcriptLanguage = '',
   });
 }
 
@@ -144,6 +158,19 @@ abstract final class PodcastFeed {
       _text(item, 'title', namespace: _itunes),
     ]);
     final length = int.tryParse(enclosure.getAttribute('length') ?? '');
+    final chapters = item.getElement('chapters', namespace: _podcast);
+    // Timed formats only, in order of preference; captions before others.
+    XmlElement? transcript;
+    var rank = PodcastExtras.transcriptTypes.length;
+    for (final t in item.findElements('transcript', namespace: _podcast)) {
+      final type = (t.getAttribute('type') ?? '').trim().toLowerCase();
+      final r = PodcastExtras.transcriptTypes.indexOf(type);
+      if (r < 0 || _http(t.getAttribute('url') ?? '', base) == null) continue;
+      if (r < rank) {
+        rank = r;
+        transcript = t;
+      }
+    }
     return FeedEpisode(
       key: guid.isNotEmpty ? 'guid:$guid' : 'url:$url',
       title: title.isEmpty ? url.pathSegments.lastOrNull ?? 'Episode' : title,
@@ -156,6 +183,15 @@ abstract final class PodcastFeed {
         _text(item, 'summary', namespace: _itunes),
         _text(item, 'description'),
       ]),
+      chapters: chapters == null
+          ? null
+          : _http(chapters.getAttribute('url') ?? '', base),
+      transcript: transcript == null
+          ? null
+          : _http(transcript.getAttribute('url') ?? '', base),
+      transcriptType:
+          transcript?.getAttribute('type')?.trim().toLowerCase() ?? '',
+      transcriptLanguage: transcript?.getAttribute('language')?.trim() ?? '',
     );
   }
 

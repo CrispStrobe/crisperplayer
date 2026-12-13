@@ -161,6 +161,8 @@ Future<void> main() async {
         key: PodcastService.privateFeedsKey,
       ),
       userAgent: 'CrisperPlayer/${(await PackageInfo.fromPlatform()).version}',
+      autoDownloadLimitBytes: () =>
+          settings.podcastStorageLimitMb * 1024 * 1024,
     );
     if ((Platform.isMacOS || Platform.isLinux || Platform.isWindows) &&
         (kDebugMode || const bool.fromEnvironment('CRISPERPLAYER_CLI'))) {

@@ -32,6 +32,7 @@ void main() {
     isPrivate: private,
     license: '',
     licenseUrl: '',
+    autoDownload: false,
     homepage: '',
     imageUrl: '',
     etag: '',
@@ -53,6 +54,10 @@ void main() {
         feedOrder: 0,
         bookId: bookId,
         firstSeenAtMs: 1,
+        chaptersUrl: '',
+        transcriptUrl: '',
+        transcriptType: '',
+        transcriptLanguage: '',
       );
 
   Widget app(Widget home, {List<Podcast> podcasts = const []}) => ProviderScope(

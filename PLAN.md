@@ -86,9 +86,10 @@ Select one track per PR after the dependencies are available. These use the user
 > other hosts (measurement prefixes, CDNs); http:// enclosures are fetched
 > over https. Parsing was smoke-checked against two large public feeds, and
 > a real enclosure's four cross-host HTTPS redirects were traced. CP-04b
-> has started: OPML import/export of public subscriptions is done (private
-> feeds never exported); automatic downloads with a storage limit and
-> publisher chapters/transcripts remain.
+> is implemented: OPML import/export of public subscriptions (private feeds
+> never exported), per-show automatic downloads within a storage limit that
+> never deletes, and publisher JSON chapters and timed transcripts that open
+> at the right moment; a missing auxiliary file leaves the episode playable.
 > [Podcasts](docs/PODCASTS.md)
 
 ## Release and validation work

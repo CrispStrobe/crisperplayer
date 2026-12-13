@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Podcast automatic downloads** per show, on refresh, newest first (three
+  per show and refresh), within a storage limit set in Settings (default
+  1 GB, usage shown); nothing is deleted automatically. CLI: `podcast-auto`.
+- **Podcast chapters and transcripts** (Podcasting 2.0): publisher JSON
+  chapters replace embedded ones on download; timed transcripts (WebVTT, SRT,
+  JSON) open from the player, follow playback and seek on tap. A missing or
+  broken extra file never blocks the episode. Database schema 14.
 - **Find podcasts**: search Apple Podcasts (no account) or Podcast Index
   (with your own free API key, kept in secure storage; trending shows when
   nothing is typed), see details and subscribe to the publisher's RSS feed.

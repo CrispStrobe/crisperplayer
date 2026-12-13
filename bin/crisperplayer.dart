@@ -93,6 +93,8 @@ Usage: crisperplayer [--control-file PATH] COMMAND [ARG]
   podcast-subscribe - --private  Read a private feed link from stdin; it is
                          kept in secure storage and never printed
   podcast-refresh [ID]   Check one or all feeds for new episodes
+  podcast-auto ID on|off Download new episodes on refresh (storage limit
+                         from Settings; nothing is deleted)
   podcast-episodes ID    List a podcast's episodes, newest first
   podcast-download EPISODE_ID  Download an episode as an offline book
   podcast-unsubscribe ID Remove a subscription (downloads stay)
@@ -568,6 +570,14 @@ Future<void> main(List<String> arguments) async {
         }
         result = await client.command(command, {
           if (args.isNotEmpty) 'podcastId': args.single,
+        });
+      case 'podcast-auto':
+        if (args.length != 2 || !{'on', 'off'}.contains(args[1])) {
+          throw const FormatException('podcast-auto requires ID on|off');
+        }
+        result = await client.command(command, {
+          'podcastId': args[0],
+          'on': args[1] == 'on',
         });
       case 'podcast-episodes' || 'podcast-unsubscribe':
         if (args.length != 1) {

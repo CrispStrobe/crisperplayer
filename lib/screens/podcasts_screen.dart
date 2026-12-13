@@ -14,6 +14,19 @@ import '../services/podcast/podcast_feed.dart';
 import '../services/podcast/podcast_service.dart';
 import 'podcast_search_screen.dart';
 
+/// "3 new episodes · 2 downloaded · storage limit reached".
+String describeRefresh(List<PodcastRefresh> results) {
+  final added = results.fold(0, (n, r) => n + r.added);
+  final downloaded = results.fold(0, (n, r) => n + r.downloaded);
+  final failed = results.fold(0, (n, r) => n + r.downloadFailures);
+  return [
+    added == 1 ? '1 new episode' : '$added new episodes',
+    if (downloaded > 0) '$downloaded downloaded',
+    if (failed > 0) '$failed could not be downloaded',
+    if (results.any((r) => r.limitReached)) 'storage limit reached',
+  ].join(' · ');
+}
+
 final podcastsProvider = StreamProvider<List<Podcast>>(
   (ref) => ref.watch(podcastServiceProvider).watchPodcasts(),
 );
@@ -39,12 +52,12 @@ class _PodcastsScreenState extends ConsumerState<PodcastsScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final service = ref.read(podcastServiceProvider);
     setState(() => _refreshing = true);
-    var added = 0;
+    final results = <PodcastRefresh>[];
     final failed = <String>[];
     try {
       for (final podcast in await service.podcasts()) {
         try {
-          added += (await service.refresh(podcast.id)).added;
+          results.add(await service.refresh(podcast.id));
         } catch (_) {
           failed.add(podcast.title);
         }
@@ -56,7 +69,7 @@ class _PodcastsScreenState extends ConsumerState<PodcastsScreen> {
       SnackBar(
         content: Text(
           [
-            added == 1 ? '1 new episode' : '$added new episodes',
+            describeRefresh(results),
             if (failed.isNotEmpty) 'not reachable: ${failed.join(', ')}',
           ].join(' · '),
         ),
@@ -367,11 +380,7 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            !result.changed
-                ? 'No changes'
-                : result.added == 1
-                ? '1 new episode'
-                : '${result.added} new episodes',
+            !result.changed ? 'No changes' : describeRefresh([result]),
           ),
         ),
       );
@@ -380,6 +389,22 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
     } finally {
       if (mounted) setState(() => _refreshing = false);
     }
+  }
+
+  Future<void> _toggleAuto(Podcast podcast) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final on = !podcast.autoDownload;
+    await ref.read(podcastServiceProvider).setAutoDownload(podcast.id, on);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          on
+              ? 'New episodes download when you check for them, up to the '
+                    'storage limit in Settings'
+              : 'Automatic downloads off',
+        ),
+      ),
+    );
   }
 
   Future<void> _download(PodcastEpisode episode) async {
@@ -465,6 +490,19 @@ class _PodcastScreenState extends ConsumerState<PodcastScreen> {
             tooltip: 'Check for new episodes',
             onPressed: _refreshing ? null : _refresh,
           ),
+          if (podcast != null)
+            IconButton(
+              icon: Icon(
+                podcast.autoDownload
+                    ? Icons.download_for_offline
+                    : Icons.download_for_offline_outlined,
+              ),
+              tooltip: podcast.autoDownload
+                  ? 'Automatic downloads on'
+                  : 'Automatic downloads off',
+              isSelected: podcast.autoDownload,
+              onPressed: () => _toggleAuto(podcast),
+            ),
           if (podcast != null)
             IconButton(
               icon: const Icon(Icons.delete_outline),

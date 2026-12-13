@@ -11,6 +11,7 @@ import '../providers/providers.dart';
 import '../services/audio/playback_service.dart';
 import '../services/audio/speed_processing.dart';
 import '../services/db/app_database.dart';
+import '../services/settings_service.dart';
 import '../utils/platform_utils.dart';
 import '../widgets/about_app_dialog.dart';
 import '../widgets/credential_storage_sheet.dart';
@@ -211,6 +212,7 @@ class SettingsScreen extends ConsumerWidget {
               settings.resumeOnLaunch = v;
             },
           ),
+          _PodcastStorageTile(settings: settings),
           SwitchListTile(
             key: const ValueKey('show-station-logos'),
             secondary: const Icon(Icons.image_outlined),
@@ -611,5 +613,65 @@ class SettingsScreen extends ConsumerWidget {
         );
       }
     }
+  }
+}
+
+/// The storage limit for automatic podcast downloads, with current usage.
+class _PodcastStorageTile extends ConsumerStatefulWidget {
+  final SettingsService settings;
+  const _PodcastStorageTile({required this.settings});
+  @override
+  ConsumerState<_PodcastStorageTile> createState() =>
+      _PodcastStorageTileState();
+}
+
+class _PodcastStorageTileState extends ConsumerState<_PodcastStorageTile> {
+  static const _limits = [250, 500, 1024, 2048, 5120, 10240];
+  int? _usedBytes;
+
+  @override
+  void initState() {
+    super.initState();
+    Future(() async {
+      try {
+        final used = await ref.read(podcastServiceProvider).downloadedBytes();
+        if (mounted) setState(() => _usedBytes = used);
+      } catch (_) {
+        // Usage is informative only.
+      }
+    });
+  }
+
+  static String _size(int mb) => mb >= 1024
+      ? '${(mb / 1024).toStringAsFixed(mb % 1024 == 0 ? 0 : 1)} GB'
+      : '$mb MB';
+
+  @override
+  Widget build(BuildContext context) {
+    final limit = widget.settings.podcastStorageLimitMb;
+    final used = _usedBytes;
+    return ListTile(
+      key: const ValueKey('podcast-storage-limit'),
+      leading: const Icon(Icons.download_for_offline_outlined),
+      title: const Text('Podcast download limit'),
+      subtitle: Text(
+        'Automatic downloads stop at this size'
+        '${used == null ? '' : ' · ${_size((used / (1024 * 1024)).round())} used'}. '
+        'Nothing is deleted automatically.',
+      ),
+      trailing: DropdownButton<int>(
+        value: _limits.contains(limit) ? limit : null,
+        hint: Text(_size(limit)),
+        onChanged: (v) {
+          if (v != null) {
+            setState(() => widget.settings.podcastStorageLimitMb = v);
+          }
+        },
+        items: [
+          for (final l in _limits)
+            DropdownMenuItem(value: l, child: Text(_size(l))),
+        ],
+      ),
+    );
   }
 }

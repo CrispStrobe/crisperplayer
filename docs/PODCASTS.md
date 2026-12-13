@@ -96,8 +96,38 @@ crisperplayer podcast-import-opml subscriptions.opml
 crisperplayer podcast-export-opml [FILE]
 ```
 
-## Next (CP-04b)
+## Automatic downloads
 
-User-selected automatic downloads
-with a storage limit, and publisher chapters and transcripts from the
-Podcasting 2.0 namespace.
+The download icon on a show turns on **automatic downloads** (CLI:
+`podcast-auto ID on|off`). When you check for new episodes (refresh, or
+refresh all), up to three new episodes per show download, newest first.
+Subscribing never downloads anything, and shows are off by default.
+**Settings → Podcast download limit** (250 MB to 10 GB, default 1 GB, with
+current usage) caps the space used by downloaded episodes still in the
+library; an episode of unknown size counts as 60 MB. When the next episode
+would exceed the limit, downloading stops and the refresh says "storage limit
+reached". Nothing is deleted to make room: removing played episodes stays
+your decision. The app still checks feeds only when you ask.
+
+## Chapters and transcripts
+
+Episodes can link Podcasting 2.0 extras, read from the feed and stored per
+episode (schema 14; left empty for private feeds, whose links are re-read at
+download):
+
+- **`podcast:chapters`** (JSON chapters): on download, the publisher's
+  chapters replace any embedded ones. Entries marked `"toc": false` are
+  skipped; chapters past the end of the audio are dropped.
+- **`podcast:transcript`**: the best *timed* format is chosen, WebVTT first,
+  then SRT, then JSON. HTML and plain text are skipped because they carry no
+  timing. Cues keep speakers (`<v Name>`, `Name:`, JSON `speaker`), and
+  word-level JSON segments are joined into readable lines. The transcript is
+  stored with the book (`transcripts` table). It is not in backups; it is
+  fetched again when the episode is downloaded on another device.
+
+The player shows a **Transcript** button for such books. The sheet follows
+playback and highlights the current line; scrolling pauses following, and
+tapping a line plays from there. Auxiliary files are fetched over HTTPS
+(http links are upgraded) with size limits (1 MB chapters, 8 MB transcript).
+Any failure (missing, unreadable, too large) is ignored: the episode
+downloads and plays without it.

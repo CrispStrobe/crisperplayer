@@ -70,6 +70,12 @@ Select one track per PR after the dependencies are available. These use the user
 > public-domain directory data, searched locally by default, rebuilt with
 > `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)
 
+> **CP-14 checkpoint.** The browser player reads DRM-free EPUB and text
+> aloud with on-device Web Speech voices, keeping the place per file
+> without storing the text. No-voice, vanished-voice, denied-storage and
+> local-only cases are covered by Playwright; the docs now list what the
+> browser and the apps each provide. [Browser player](docs/WEB_PLAYER.md)
+
 > **CP-10 checkpoint.** DRM-free EPUB and plain text read aloud with the
 > system voice (AVSpeechSynthesizer, Android TextToSpeech) through the
 > app's own channels. The place is kept by chapter/paragraph/sentence

@@ -14,6 +14,49 @@ Linked audio uses the browser's decoder. A finite recording can be paused and so
 
 A linked session stays out of IndexedDB and progress backups. Browser and server HTTP caching still follow their own policies. Choose **Return to book** to reopen the previous offline book at its saved position, or **Close audio link** if you started with an empty library. Reloading the page discards the session. If the host refuses a request, a signed link expires or the browser cannot decode the audio, open another link or return to the library.
 
+## Read a book aloud
+
+Under **Read a book aloud**, choose **Open EPUB or text** and pick a DRM-free
+EPUB (2 or 3) or a plain-text file (`.txt`, `.md`). The browser reads it with
+a voice installed on this device, using the Web Speech API:
+
+- **Parsing:** the EPUB is read in spine order and non-linear items are
+  skipped. A book with `encryption.xml` or `rights.xml` is refused as
+  protected. Deflated entries need `DecompressionStream('deflate-raw')`
+  (Chrome 103+, Firefox 113+, Safari 16.4+). Plain text splits into
+  paragraphs at blank lines.
+- **On-device voices only:** voices that send text to a network service
+  (`localService: false`) are not offered. The text is never uploaded, and
+  it is not stored either; open the file again to continue.
+- **Your place:** a chapter/paragraph/sentence triple, plus the voice and
+  speed, saved in `localStorage` under a SHA-256 of the file's bytes. The
+  same file resumes in the same place; an edited file starts over.
+- **A voice that is gone:** the default voice is used and you are told.
+- **No voice at all:** the text and its place still work; reading aloud is
+  disabled with an explanation.
+- **Storage blocked:** reading still works, and the page says that your
+  place will not be saved.
+
+The installed apps do the same with the system voices
+([Read aloud](READ_ALOUD.md)) and also keep a library of texts.
+
+## What the browser player can and cannot do
+
+| Capability | Browser | Installed apps |
+|---|---|---|
+| Local audio files, tracks, speed, resume, bookmarks | yes (IndexedDB) | yes |
+| Direct HTTPS audio links | yes, for the session | yes |
+| Progress backup and restore | yes (browser format) | yes (library export) |
+| Read EPUB/text aloud | yes, on-device Web Speech voices, place only | yes, system voices, with a text library |
+| Embedded M4B chapters, gapless and speed processing | browser decoder only | yes |
+| NAS, WebDAV, SMB, Audiobookshelf, Jellyfin, Subsonic, Plex | no (no credentials leave the apps; cross-origin servers rarely allow it) | yes |
+| Progress and bookmark sync | no | yes |
+| Background and lock-screen playback | depends on the browser | yes |
+
+Capabilities are detected, not assumed. A missing Web Speech API, a missing
+decompressor, refused storage or a blocked origin each show a message and leave
+the rest of the page working.
+
 ## Back up and restore
 
 1. Select a book and choose **Export progress**. Keep that JSON file and the original audio.
@@ -66,6 +109,10 @@ The browser player is deployed independently of native binary releases. Changes 
 `site/` run real-browser checks before the Pages deployment. Tests cover playback,
 backup round trips, reimports, mute restoration, invalid input, wrong audio, failed
 storage writes, interrupted restores, bookmark editing and small-screen layout.
+`tests/web/read-aloud.spec.js` covers read-aloud with scripted speech: spine order,
+a deflated entry, DRM and wrong-type refusal, voice and speed, pause, tapping a
+paragraph, resuming after a reload, no voices, a vanished voice, denied storage and
+no outside requests.
 
 For local browser checks, use the pinned dependencies from `package-lock.json`:
 

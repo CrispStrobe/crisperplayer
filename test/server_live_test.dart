@@ -141,6 +141,42 @@ void main() {
     );
   });
 
+  group('Jellyfin', () {
+    final configured = _env('CRISPER_LIVE_JELLYFIN_URL') != null;
+    test(
+      'browse, durations, seekable stream, download and position',
+      () async {
+        final client = _client('jellyfin', 'CRISPER_LIVE_JELLYFIN');
+        addTearDown(client.close);
+        final book = await _firstBook(client);
+        final streams = await client.streamTracks(book);
+        expect(streams, isNotEmpty);
+        expect(streams.every((t) => t.duration != null), isTrue);
+        expect(
+          await _rangeStatus(await client.streamUrl(streams.first.path)),
+          206,
+        );
+        final out = File(
+          '${(await Directory.systemTemp.createTemp('jf_live_')).path}/a',
+        );
+        addTearDown(() => out.parent.delete(recursive: true));
+        await client.download(streams.first.path, out);
+        expect(await out.length(), greaterThan(0));
+        final jf = client.jellyfin!;
+        await jf.setUserData(
+          streams.first.path,
+          position: const Duration(seconds: 7),
+          played: false,
+        );
+        expect(
+          (await jf.userData(streams.first.path))!.position,
+          const Duration(seconds: 7),
+        );
+      },
+      skip: configured ? false : 'Set CRISPER_LIVE_JELLYFIN_* to run',
+    );
+  });
+
   group('Subsonic', () {
     final configured = _env('CRISPER_LIVE_SUBSONIC_URL') != null;
     test(

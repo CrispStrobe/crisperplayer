@@ -70,6 +70,11 @@ Select one track per PR after the dependencies are available. These use the user
 > public-domain directory data, searched locally by default, rebuilt with
 > `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)
 
+> **CP-07 checkpoint.** Jellyfin book and music libraries browse, stream
+> (original file, range-seekable) and download per the account's download
+> permission; revoked sessions sign in again once. Live-checked on Jellyfin
+> 12.4.0 with a restricted user. Two-device resume remains. [Jellyfin](docs/JELLYFIN.md)
+
 > **CP-13 checkpoint.** Manual bookmarks sync through encrypted folder sync
 > with stable ids, vector clocks and deletion records. Offline edit/delete and
 > edit/edit conflicts converge on both devices without losing a note, and

@@ -99,6 +99,7 @@ class _ServerConnectionDialogState extends State<ServerConnectionDialog> {
                     value: 'subsonic',
                     child: Text('Navidrome / Subsonic'),
                   ),
+                  DropdownMenuItem(value: 'jellyfin', child: Text('Jellyfin')),
                   DropdownMenuItem(value: 'filen', child: Text('Filen')),
                   DropdownMenuItem(value: 'internxt', child: Text('Internxt')),
                   DropdownMenuItem(
@@ -230,6 +231,13 @@ class _ServerConnectionDialogState extends State<ServerConnectionDialog> {
                   'The password or key stays in this device\'s secure '
                   'storage.',
                 ),
+              if (_kind == 'jellyfin')
+                const Text(
+                  'Sign in as a normal Jellyfin user to stream or download '
+                  'from its book and music libraries. Downloads follow the '
+                  'account\'s download permission. The password stays in '
+                  'this device\'s secure storage.',
+                ),
               if (_kind == 'subsonic')
                 const Text(
                   'Navidrome, Gonic, Airsonic and other Subsonic-compatible '
@@ -239,6 +247,7 @@ class _ServerConnectionDialogState extends State<ServerConnectionDialog> {
                 ),
               if (_kind == 'plex' ||
                   _kind == 'subsonic' ||
+                  _kind == 'jellyfin' ||
                   _kind == 'webdav' ||
                   _kind == 'nextcloud' ||
                   _kind == 'audiobookshelf')

@@ -10,6 +10,7 @@ import 'package:crypto/crypto.dart';
 
 import '../../utils/folder_import.dart';
 import 'audiobookshelf_client.dart';
+import 'jellyfin_client.dart';
 import 'stream_locator.dart';
 import 'subsonic_client.dart';
 
@@ -54,7 +55,7 @@ class RemoteConnection implements shared.RemoteConnection {
   static const cloudKinds = {'filen', 'internxt'};
 
   /// Kinds this app speaks itself over HTTPS (validated like WebDAV).
-  static const appKinds = {'audiobookshelf', 'subsonic'};
+  static const appKinds = {'audiobookshelf', 'subsonic', 'jellyfin'};
   RemoteConnection({
     required String id,
     required String name,
@@ -175,6 +176,12 @@ class RemoteClient {
   }) : clock = clock ?? DateTime.now {
     if (connection.kind == 'subsonic') {
       _abs = SubsonicClient(
+        base: connection.url,
+        username: connection.username,
+        secret: connection.secret,
+      );
+    } else if (connection.kind == 'jellyfin') {
+      _abs = JellyfinClient(
         base: connection.url,
         username: connection.username,
         secret: connection.secret,
@@ -333,6 +340,10 @@ class RemoteClient {
   /// Title, author and chapters from an Audiobookshelf or Subsonic server;
   /// null for every other kind of connection.
   Future<ServerBook?> serverBook(String path) async => _abs?.book(path);
+
+  /// The Jellyfin client behind a `jellyfin` connection.
+  JellyfinClient? get jellyfin =>
+      _abs is JellyfinClient ? _abs as JellyfinClient : null;
 
   /// The Subsonic client behind a `subsonic` connection.
   SubsonicClient? get subsonic =>

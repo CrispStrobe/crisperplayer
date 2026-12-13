@@ -1,6 +1,7 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:crisperplayer/services/audio/companion_service.dart';
 import 'package:crisperplayer/services/audio/media_library.dart';
+import 'package:crisperplayer/services/radio/radio_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'support/playback_harness.dart';
 
@@ -21,7 +22,7 @@ void main() {
     () async {
       expect(
         (await library.children(AudioService.browsableRootId)).map((e) => e.id),
-        ['continue', 'library', 'up-next'],
+        ['continue', 'library', 'up-next', 'radio'],
       );
       expect((await library.children('library')).map((e) => e.id), [
         'book/Alpha',
@@ -81,4 +82,40 @@ void main() {
       await expectLater(service.command({'action': 'play'}), throwsStateError);
     },
   );
+  test('car and watch surfaces browse, play and describe radio', () async {
+    final radio = RadioService(h.db);
+    await radio.save(
+      name: 'Zeta FM',
+      streamUrl: Uri.parse('https://zeta.example/live'),
+      favorite: false,
+    );
+    final alpha = await radio.save(
+      name: 'Alpha Radio',
+      streamUrl: Uri.parse('https://alpha.example/live'),
+    );
+    final stations = await library.children('radio');
+    expect(stations.map((e) => e.title), ['Alpha Radio', 'Zeta FM']);
+    expect(
+      stations.every((e) => e.playable == true && e.isLive == true),
+      isTrue,
+    );
+    // Search finds books and stations by name.
+    expect((await library.search('alpha')).map((e) => e.id), [
+      'book/Alpha',
+      'station/${alpha.id}',
+    ]);
+
+    final service = CompanionService(h.db, h.playback);
+    final snapshot = await service.command({
+      'action': 'play',
+      'mediaId': 'station/${alpha.id}',
+    });
+    expect(h.playback.currentStation?.id, alpha.id);
+    expect(h.backend.liveUrl, Uri.parse('https://alpha.example/live'));
+    expect(snapshot['title'], 'Alpha Radio');
+    expect(snapshot['author'], 'Live radio');
+    expect(snapshot['live'], isTrue);
+    await expectLater(library.play('station/missing'), throwsFormatException);
+    await service.dispose();
+  });
 }

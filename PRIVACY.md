@@ -1,6 +1,6 @@
 # CrisperPlayer privacy policy
 
-Last updated: 10 November 2026.
+Last updated: 13 December 2026.
 
 CrisperPlayer plays audiobooks you choose and keeps its library, bookmarks,
 listening history and settings on your device. There are no advertising,
@@ -35,6 +35,19 @@ Temporary decrypted downloads are removed after completion or handled failure;
 an abrupt system/process termination can leave disposable staging files until
 OS cleanup. The app's persistent library and JSON metadata backups are not
 separately encrypted by CrisperPlayer and rely on device/OS protection.
+
+## Internet radio
+
+Playing a station connects to that station's stream server, which receives
+your IP address and the usual request headers and may log them. The app
+records no listening history for stations; saved stations, their names and
+links stay on your device and in your library backups.
+
+**Find stations** sends what you type to the community Radio Browser directory
+(radio-browser.info), together with your IP address. Playing a search result
+also tells the directory which station was played, which it uses to rank
+popular stations. Nothing from your library is sent. Saved stations do not
+contact the directory.
 
 ## Direct audio links
 

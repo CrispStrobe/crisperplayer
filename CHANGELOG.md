@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Added **station search** in the community Radio Browser directory (by name,
+  genre, country or language, with an https-only filter). Results can be
+  tried without saving or added to your stations. Server discovery, failover,
+  a versioned User-Agent and play counting follow the directory's client
+  guidance; searches are cached briefly and answers are size-bounded. See the
+  privacy policy for what is sent.
+- Added **AirPlay**: the audio session now uses the long-form route-sharing
+  policy, so iOS offers AirPlay 2 destinations, and the player and radio card
+  show the system AirPlay button (iOS). macOS uses the system Sound output.
+- Radio now plays on Apple devices with a portable speed processor selected.
+  A separate standard player takes the live stream, because portable
+  processors read downloaded files only. System controls follow whichever
+  player is active and offer no skip/seek for live media.
+- Android Auto/CarPlay browsing and search include saved stations, and the
+  Watch/widget snapshot shows the station and its now-playing text.
 - Added **internet radio** (CP-06, first step). Save stations from a stream link
   or a broadcaster's M3U/PLS playlist link, import M3U/PLS files, star
   favorites and export them as M3U. A station plays as live media: the player

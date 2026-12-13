@@ -61,10 +61,13 @@ Select one track per PR after the dependencies are available. These use the user
 > **CP-06 first checkpoint.** User-supplied station links, single-station
 > M3U/PLS resolution and file import, favorites with M3U export, live status,
 > ICY now-playing text, bounded automatic reconnect and duration sleep timers
-> are implemented on the just_audio backends (Android, iOS, macOS). Remaining:
-> directory search (Radio Browser), live fixtures exercised on device,
-> Windows/Linux playback after CP-02d, a seekable live window, Android Auto
-> station browsing and CLI commands. [Radio](docs/RADIO.md)
+> are implemented on the just_audio backends (Android, iOS, macOS), together
+> with Radio Browser directory search, AirPlay (long-form session and an iOS
+> route picker), car/watch station access and a separate live player for
+> Apple portable processors. Remaining: live fixtures and AirPlay exercised on
+> device, Windows/Linux playback after CP-02d, a seekable live window, CLI
+> commands and confirming the directory data license before featuring
+> stations. [Radio](docs/RADIO.md)
 
 ## Release and validation work
 

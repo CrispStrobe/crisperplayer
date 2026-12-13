@@ -48,22 +48,80 @@ abstract interface class LiveStreamBackend {
   Stream<String?> get liveTitles;
 }
 
+/// just_audio on Android, iOS and macOS.
+///
+/// Books and albums use [player], built with the selected speed processor.
+/// Apple's portable processors read downloaded files only, so when one is
+/// active a live stream plays through a second, standard AVPlayer-backed
+/// player created by `livePlayer`. Its streams are forwarded through the
+/// same backend streams, so the coordinator never sees the swap.
 class JustAudioBackend
     implements AudioBackend, AudioEffectsBackend, LiveStreamBackend {
+  /// The long-form player for books and albums.
   final AudioPlayer player;
+  final AudioPlayer Function()? _livePlayerFactory;
+  AudioPlayer? _livePlayer;
+  bool _liveActive = false;
+
+  /// Called whenever another native player starts producing audio, so system
+  /// controls can follow it.
+  void Function(AudioPlayer player)? onActivePlayerChanged;
+
   final _effects = AndroidAudioEffects();
   StreamSubscription<int?>? _sessionSubscription;
+  final List<StreamSubscription<dynamic>> _forwarding = [];
+  final _positions = StreamController<Duration>.broadcast(sync: true);
+  final _states = StreamController<PlayerState>.broadcast(sync: true);
+  final _durations = StreamController<Duration?>.broadcast(sync: true);
+  final _indices = StreamController<int?>.broadcast(sync: true);
+  final _titles = StreamController<String?>.broadcast(sync: true);
   double _boostDb = 0;
   String _equalizer = 'off';
   final bool _supportsSkipSilence;
-  JustAudioBackend(this.player)
-    : _supportsSkipSilence = SpeedProcessing.supportsSkipSilence() {
+
+  JustAudioBackend(this.player, {AudioPlayer Function()? livePlayer})
+    : _livePlayerFactory = livePlayer,
+      _supportsSkipSilence = SpeedProcessing.supportsSkipSilence() {
     if (supportsAudioEffects) {
       _sessionSubscription = player.androidAudioSessionIdStream.listen((id) {
         unawaited(_effects.configure(id, _boostDb, _equalizer));
       });
     }
+    _bind(player);
   }
+
+  /// The native player currently producing audio.
+  AudioPlayer get activePlayer => _liveActive ? _livePlayer! : player;
+
+  /// True while a live stream plays through the separate live player.
+  bool get usesSeparateLivePlayer => _liveActive;
+
+  void _bind(AudioPlayer source) {
+    for (final subscription in _forwarding) {
+      unawaited(subscription.cancel());
+    }
+    _forwarding
+      ..clear()
+      ..addAll([
+        source.positionStream.listen(_positions.add),
+        source.playerStateStream.listen(_states.add, onError: _states.addError),
+        source.durationStream.listen(_durations.add),
+        source.currentIndexStream.listen(_indices.add),
+        source.icyMetadataStream.listen((metadata) {
+          final title = metadata?.info?.title?.trim();
+          _titles.add(title == null || title.isEmpty ? null : title);
+        }),
+      ]);
+    onActivePlayerChanged?.call(source);
+  }
+
+  Future<void> _useLongFormPlayer() async {
+    if (!_liveActive) return;
+    _liveActive = false;
+    await _livePlayer!.stop();
+    _bind(player);
+  }
+
   @override
   bool get supportsAudioEffects =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -89,39 +147,51 @@ class JustAudioBackend
   bool get supportsLiveStreams => !kIsWeb;
   @override
   Future<void> loadLive(Uri url) async {
-    await player.setAudioSource(AudioSource.uri(url));
+    final factory = _livePlayerFactory;
+    if (factory == null) {
+      await player.setAudioSource(AudioSource.uri(url));
+      return;
+    }
+    final live = _livePlayer ??= factory();
+    if (!_liveActive) {
+      // Release the long-form source; the coordinator reloads it at its saved
+      // place when a book or album is opened again.
+      await player.stop();
+      _liveActive = true;
+      await live.setVolume(player.volume);
+      _bind(live);
+    }
+    await live.setAudioSource(AudioSource.uri(url));
   }
 
   @override
-  Stream<String?> get liveTitles => player.icyMetadataStream.map((metadata) {
-    final title = metadata?.info?.title?.trim();
-    return title == null || title.isEmpty ? null : title;
-  });
+  Stream<String?> get liveTitles => _titles.stream;
 
   @override
   bool get supportsSkipSilence => _supportsSkipSilence;
   @override
-  Duration get position => player.position;
+  Duration get position => activePlayer.position;
   @override
-  Duration? get duration => player.duration;
+  Duration? get duration => activePlayer.duration;
   @override
-  int get currentIndex => player.currentIndex ?? 0;
+  int get currentIndex => activePlayer.currentIndex ?? 0;
   @override
-  bool get playing => player.playing;
+  bool get playing => activePlayer.playing;
   @override
-  Stream<Duration> get positions => player.positionStream;
+  Stream<Duration> get positions => _positions.stream;
   @override
-  Stream<PlayerState> get states => player.playerStateStream;
+  Stream<PlayerState> get states => _states.stream;
   @override
-  Stream<Duration?> get durations => player.durationStream;
+  Stream<Duration?> get durations => _durations.stream;
   @override
-  Stream<int?> get indices => player.currentIndexStream;
+  Stream<int?> get indices => _indices.stream;
   @override
   Future<void> load(
     List<String> paths, {
     required int index,
     required Duration position,
   }) async {
+    await _useLongFormPlayer();
     await player.setAudioSources(
       paths.map((path) => AudioSource.uri(Uri.file(path))).toList(),
       initialIndex: index,
@@ -130,37 +200,53 @@ class JustAudioBackend
   }
 
   @override
-  Future<void> play() => player.play();
+  Future<void> play() => activePlayer.play();
   @override
-  Future<void> pause() => player.pause();
+  Future<void> pause() => activePlayer.pause();
   @override
-  Future<void> stop() => player.stop();
+  Future<void> stop() => activePlayer.stop();
   @override
   Future<void> seek(Duration position, {int? index}) =>
-      player.seek(position, index: index);
+      activePlayer.seek(position, index: index);
   @override
-  Future<void> setSpeed(double speed) => player.setSpeed(speed);
+  Future<void> setSpeed(double speed) => activePlayer.setSpeed(speed);
   @override
-  Future<void> setVolume(double volume) => player.setVolume(volume);
+  Future<void> setVolume(double volume) async {
+    await player.setVolume(volume);
+    await _livePlayer?.setVolume(volume);
+  }
+
   @override
   Future<void> setSkipSilence(bool enabled) async {
     // Experimental processors cannot skip silence. Keep the saved preference
     // intact and leave the native player at its disabled default in this mode.
+    if (_liveActive) return;
     if (supportsSkipSilence) await player.setSkipSilenceEnabled(enabled);
   }
 
   @override
-  bool get shuffleModeEnabled => player.shuffleModeEnabled;
+  bool get shuffleModeEnabled => activePlayer.shuffleModeEnabled;
   @override
   Future<void> setShuffleMode(bool enabled) =>
-      player.setShuffleModeEnabled(enabled);
+      activePlayer.setShuffleModeEnabled(enabled);
   @override
-  Future<void> setLoopMode(LoopMode mode) => player.setLoopMode(mode);
+  Future<void> setLoopMode(LoopMode mode) => activePlayer.setLoopMode(mode);
 
   @override
   Future<void> dispose() async {
     await _sessionSubscription?.cancel();
+    for (final subscription in _forwarding) {
+      await subscription.cancel();
+    }
     if (supportsAudioEffects) await _effects.dispose();
+    await _livePlayer?.dispose();
     await player.dispose();
+    await Future.wait([
+      _positions.close(),
+      _states.close(),
+      _durations.close(),
+      _indices.close(),
+      _titles.close(),
+    ]);
   }
 }

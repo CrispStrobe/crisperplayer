@@ -78,7 +78,8 @@ smart rewind and automatic bookmarks remain audiobook-only. See
 
 ## Internet radio
 
-Open **Radio** from the library to keep a list of live stations. **Add station**
+Open **Radio** from the library to keep a list of live stations. **Find
+stations** searches the community Radio Browser directory. **Add station**
 accepts a stream link or a broadcaster's M3U/PLS playlist link; the toolbar
 imports a playlist file and exports starred stations as M3U. Playing a station
 saves the current book's place first and records no progress, history or
@@ -87,7 +88,9 @@ now-playing text when it sends one, and reconnects automatically after a
 dropped stream. Pausing releases the stream and Play rejoins the live
 broadcast. Duration sleep timers stop the station. Playback is available on
 Android, iOS and macOS; Windows and Linux can manage stations but not play them
-yet. See [internet radio behavior and limits](docs/RADIO.md).
+yet. Stations also appear in Android Auto and CarPlay. On iOS the player shows
+the AirPlay button, and all audio can go to AirPlay 2 speakers. See
+[internet radio behavior and limits](docs/RADIO.md).
 
 ## Precise speed controls
 

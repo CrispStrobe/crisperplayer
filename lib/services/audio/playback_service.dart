@@ -195,7 +195,14 @@ class PlaybackService with WidgetsBindingObserver {
             handleInterruptions: false,
             audioLoadConfiguration: SpeedProcessing.audioLoadConfiguration,
           ),
+      livePlayer: SpeedProcessing.needsSeparateLivePlayer
+          ? () => AudioPlayer(
+              handleInterruptions: false,
+              audioLoadConfiguration: SpeedProcessing.liveLoadConfiguration,
+            )
+          : null,
     );
+    _followActivePlayer();
     _subscriptions.add(
       _backend!.positions.listen((_) {
         _capturePlayedPosition();
@@ -328,7 +335,14 @@ class PlaybackService with WidgetsBindingObserver {
     if (_backend is JustAudioBackend) {
       final session = await AudioSession.instance;
       _audioSession = session;
-      await session.configure(const AudioSessionConfiguration.speech());
+      // Long-form audio routing lets iOS offer AirPlay 2 destinations
+      // (buffered, multi-room, HomePod) for books, albums and radio alike.
+      await session.configure(
+        const AudioSessionConfiguration.speech().copyWith(
+          avAudioSessionRouteSharingPolicy:
+              AVAudioSessionRouteSharingPolicy.longFormAudio,
+        ),
+      );
       _subscriptions.add(
         session.interruptionEventStream.listen((event) {
           if (event.begin) {
@@ -462,8 +476,18 @@ class PlaybackService with WidgetsBindingObserver {
       ? (_backend as AudioEffectsBackend).audioEffectsError
       : null;
 
+  /// System controls follow whichever native player is producing audio.
+  void _followActivePlayer() {
+    final backend = _backend;
+    final handler = _audioHandler;
+    if (backend is! JustAudioBackend || handler == null) return;
+    backend.onActivePlayerChanged = handler.bindPlayer;
+    handler.bindPlayer(backend.activePlayer);
+  }
+
   void attachAudioHandler(CrisperAudioHandler handler) {
     _audioHandler = handler;
+    _followActivePlayer();
     handler.setDelegates(
       onPlay: play,
       onPause: pause,
@@ -702,7 +726,7 @@ class PlaybackService with WidgetsBindingObserver {
         title: _liveTitle ?? station.name,
         artist: _liveTitle == null ? 'Live radio' : station.name,
         album: station.name,
-        extras: const {'live': true},
+        isLive: true,
       ),
     ]);
   }

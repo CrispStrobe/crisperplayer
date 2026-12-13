@@ -14,7 +14,8 @@ Usage: crisperplayer [--control-file PATH] COMMAND [ARG]
   connect KIND URL --name NAME [--user U] [--secret -] [--2fa -|CODE]
                          [--smb-backend libsmb2|rust|auto] [--no-encryption]
                          [--allow-local-http] [--host-key FINGERPRINT]
-                         KIND: plex, webdav, nextcloud, sftp, smb, filen, internxt.
+                         KIND: plex, audiobookshelf, webdav, nextcloud, sftp, smb,
+                         filen, internxt.
                          Secrets only via stdin ("-"); with --2fa - the second
                          stdin line is the 2FA code.
   disconnect ID          Remove a saved connection

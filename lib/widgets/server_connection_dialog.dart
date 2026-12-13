@@ -91,6 +91,10 @@ class _ServerConnectionDialogState extends State<ServerConnectionDialog> {
                 decoration: const InputDecoration(labelText: 'Source'),
                 items: const [
                   DropdownMenuItem(value: 'plex', child: Text('Plex')),
+                  DropdownMenuItem(
+                    value: 'audiobookshelf',
+                    child: Text('Audiobookshelf'),
+                  ),
                   DropdownMenuItem(value: 'filen', child: Text('Filen')),
                   DropdownMenuItem(value: 'internxt', child: Text('Internxt')),
                   DropdownMenuItem(
@@ -139,6 +143,8 @@ class _ServerConnectionDialogState extends State<ServerConnectionDialog> {
                   decoration: InputDecoration(
                     labelText: _kind == 'smb'
                         ? r'Username (or DOMAIN\user)'
+                        : _kind == 'audiobookshelf'
+                        ? 'Username (empty when using an API key)'
                         : _cloud
                         ? 'Email'
                         : 'Username',
@@ -153,6 +159,8 @@ class _ServerConnectionDialogState extends State<ServerConnectionDialog> {
                 decoration: InputDecoration(
                   labelText: _kind == 'plex'
                       ? 'X-Plex-Token'
+                      : _kind == 'audiobookshelf'
+                      ? 'Password, or API key'
                       : 'Password / app password',
                 ),
               ),
@@ -211,7 +219,17 @@ class _ServerConnectionDialogState extends State<ServerConnectionDialog> {
                     'Turn off only for an older NAS on a trusted network. Connections always require signing.',
                   ),
                 ),
-              if (_kind == 'plex' || _kind == 'webdav' || _kind == 'nextcloud')
+              if (_kind == 'audiobookshelf')
+                const Text(
+                  'Sign in as a normal Audiobookshelf user. Books download '
+                  'only if the server allows downloads for this account. '
+                  'The password or key stays in this device\'s secure '
+                  'storage.',
+                ),
+              if (_kind == 'plex' ||
+                  _kind == 'webdav' ||
+                  _kind == 'nextcloud' ||
+                  _kind == 'audiobookshelf')
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   value: _localHttp,

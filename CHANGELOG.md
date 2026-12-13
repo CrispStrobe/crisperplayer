@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Audiobookshelf** (CP-03a): connect as a normal user (password, or API
+  key), browse book libraries page by page, and download a book's tracks in
+  server order with its title, authors and chapters. Downloads happen once;
+  listen-only accounts get a clear refusal. Shared with the CLI.
 - **Podcast automatic downloads** per show, on refresh, newest first (three
   per show and refresh), within a storage limit set in Settings (default
   1 GB, usage shown); nothing is deleted automatically. CLI: `podcast-auto`.

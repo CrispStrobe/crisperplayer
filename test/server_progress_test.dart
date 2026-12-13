@@ -39,7 +39,11 @@ class _Device {
       probeDuration: (_) async => const Duration(seconds: 12),
     );
     remote = RemoteLibraryService(library, credentials: _Credentials());
-    sync = ServerProgressService(library, remote, isBookOpen: (id) => id == open);
+    sync = ServerProgressService(
+      library,
+      remote,
+      isBookOpen: (id) => id == open,
+    );
     await remote.connect(
       name: 'Shelf',
       kind: 'audiobookshelf',

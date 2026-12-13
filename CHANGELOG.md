@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **On-device transcription** (desktop): transcribe your downloaded books
+  with CrispASR, search the text and jump to any line.
 - **A–B replay**: mark a passage and have it repeat.
 - **Notes as Markdown**: export a book's bookmarks and notes by chapter,
   with timestamps.

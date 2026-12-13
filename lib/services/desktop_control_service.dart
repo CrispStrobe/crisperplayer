@@ -25,6 +25,8 @@ import 'dart:typed_data';
 
 import 'listening_stats.dart';
 import 'notes_export.dart';
+import 'podcast/podcast_extras.dart' show TranscriptCue;
+import 'transcription/transcription_service.dart';
 import 'listening_journal_service.dart';
 
 import 'package:path/path.dart' as p;
@@ -54,6 +56,8 @@ class DesktopControlService {
   final RadioDirectory directory;
   final RadioCatalogue catalogue;
   final PodcastService? podcasts;
+  final TranscriptionService? transcriber;
+  Map<String, Object?>? _asrResult;
   final LibriVoxImporter? libriVox;
   final _libriVoxResults = <String, LibriVoxBook>{};
   final String _token = base64Url.encode(
@@ -81,6 +85,7 @@ class DesktopControlService {
     RadioDirectory? directory,
     RadioCatalogue? catalogue,
     this.podcasts,
+    this.transcriber,
     this.libriVox,
   }) : waveforms = waveforms ?? WaveformService.shared,
        smbCheck = smbCheck ?? SmbCheck(),
@@ -1160,6 +1165,70 @@ class DesktopControlService {
         if (id is! String) throw StateError('No book loaded');
         final notes = await bookNotesMarkdown(library.db, id);
         return {'count': notes.count, 'markdown': notes.markdown};
+      case 'transcribe':
+        final asr =
+            transcriber ?? (throw StateError('Transcription is not available'));
+        final id = bookId ?? playback.currentBookId;
+        if (id is! String) throw StateError('No book loaded');
+        if (asr.isRunning) {
+          throw StateError('A transcription is already running');
+        }
+        _asrResult = null;
+        // Long work: start it and report through transcribe-status.
+        unawaited(
+          asr
+              .transcribe(id)
+              .then(
+                (n) => _asrResult = {'bookId': id, 'cues': n},
+                onError: (Object e) =>
+                    _asrResult = {'bookId': id, 'error': '$e'},
+              ),
+        );
+        return {'started': id};
+      case 'transcribe-status':
+        final job = transcriber?.job;
+        return {
+          'running': job != null,
+          if (job != null) ...{
+            'bookId': job.bookId,
+            'track': job.track,
+            'tracks': job.tracks,
+          },
+          'last': _asrResult,
+        };
+      case 'transcribe-cancel':
+        transcriber?.cancel();
+        return {'cancelled': true};
+      case 'transcript-delete':
+        final asr =
+            transcriber ?? (throw StateError('Transcription is not available'));
+        final id = bookId ?? playback.currentBookId;
+        if (id is! String) throw StateError('No book loaded');
+        return {'deleted': await asr.deleteGenerated(id)};
+      case 'transcript':
+        final id = bookId ?? playback.currentBookId;
+        if (id is! String) throw StateError('No book loaded');
+        final query = (args['search'] as String?)?.trim().toLowerCase() ?? '';
+        final row = await (library.db.select(
+          library.db.transcripts,
+        )..where((t) => t.bookId.equals(id))).getSingleOrNull();
+        final cues = <TranscriptCue>[
+          if (row != null)
+            for (final c in jsonDecode(row.cuesJson) as List)
+              ?TranscriptCue.fromJson(c),
+        ];
+        return {
+          'source': row?.sourceUrl,
+          'cues': [
+            for (final c in cues)
+              if (query.isEmpty || c.text.toLowerCase().contains(query))
+                {
+                  'startMs': c.start.inMilliseconds,
+                  'endMs': c.end.inMilliseconds,
+                  'text': c.text,
+                },
+          ],
+        };
       case 'bookmarks':
         final id = bookId ?? playback.currentBookId;
         if (id is! String) throw StateError('No book loaded');

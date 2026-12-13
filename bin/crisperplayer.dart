@@ -129,6 +129,13 @@ ${DirectServerCommand.usage}
                          station catalogue; --online queries the live
                          Radio Browser directory (sends QUERY to it)
   bookmarks [BOOK_ID]    List bookmarks
+  transcribe [BOOK_ID] [--wait]
+                         Transcribe a downloaded book on this device with
+                         the CrispASR program and model chosen in Settings
+  transcribe-status / transcribe-cancel
+  transcript [BOOK_ID] [--search TEXT]
+                         Print timed transcript lines (optionally matching)
+  transcript-delete [BOOK_ID]  Delete a generated transcript
   notes [BOOK_ID]        Print your bookmarks and notes as Markdown,
                          by chapter, with timestamps
   loop-a / loop-b / loop-clear
@@ -323,6 +330,8 @@ Future<void> main(List<String> arguments) async {
           'loop-a' ||
           'loop-b' ||
           'loop-clear' ||
+          'transcribe-status' ||
+          'transcribe-cancel' ||
           'previous-chapter':
         if (args.isNotEmpty) {
           throw FormatException('$command takes no arguments');
@@ -350,6 +359,7 @@ Future<void> main(List<String> arguments) async {
           'journal' ||
           'bookmarks' ||
           'notes' ||
+          'transcript-delete' ||
           'chapters' ||
           'history' ||
           'refresh-chapters' ||
@@ -749,6 +759,53 @@ Future<void> main(List<String> arguments) async {
                 (throw const FormatException('--offset must be a number')),
           'httpsOnly': https,
           'online': online,
+        });
+      case 'transcribe':
+        final wait = args.remove('--wait');
+        if (args.length > 1) {
+          throw const FormatException('transcribe accepts one book ID');
+        }
+        result = await client.command(command, {
+          if (args.isNotEmpty) 'bookId': args.single,
+        });
+        if (wait) {
+          // Poll, so the app stays free to take transcribe-cancel meanwhile.
+          var shown = -1;
+          while (true) {
+            await Future<void>.delayed(const Duration(milliseconds: 500));
+            final status = await client.command('transcribe-status') as Map;
+            if (status['running'] != true) {
+              result = status['last'];
+              break;
+            }
+            if (status['track'] != shown) {
+              shown = status['track'] as int;
+              stderr.writeln(
+                'Transcribing track ${shown + 1} of '
+                '${status['tracks']}…',
+              );
+            }
+          }
+          if (result is Map && result['error'] != null) {
+            throw StateError(result['error'] as String);
+          }
+        }
+      case 'transcript':
+        final at = args.indexOf('--search');
+        String? search;
+        if (at >= 0) {
+          if (at + 1 >= args.length) {
+            throw const FormatException('--search needs text');
+          }
+          search = args[at + 1];
+          args.removeRange(at, at + 2);
+        }
+        if (args.length > 1) {
+          throw const FormatException('transcript accepts one book ID');
+        }
+        result = await client.command(command, {
+          if (args.isNotEmpty) 'bookId': args.single,
+          'search': ?search,
         });
       case 'bookmark':
         result = await client.command(command, {

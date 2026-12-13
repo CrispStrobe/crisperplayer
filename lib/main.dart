@@ -1,3 +1,4 @@
+import 'services/transcription/transcription_service.dart';
 import 'screens/browser_upload_screen.dart';
 import 'services/catalog/librivox.dart';
 import 'services/podcast/podcast_directory.dart';
@@ -183,6 +184,10 @@ Future<void> main() async {
       autoDownloadLimitBytes: () =>
           settings.podcastStorageLimitMb * 1024 * 1024,
     );
+    final transcriber = TranscriptionService(
+      db: database,
+      setup: () => settings.transcriberSetup,
+    );
     if ((Platform.isMacOS || Platform.isLinux || Platform.isWindows) &&
         (kDebugMode || const bool.fromEnvironment('CRISPERPLAYER_CLI'))) {
       try {
@@ -197,6 +202,7 @@ Future<void> main() async {
           playReports: playReports,
           folderSync: folderSync,
           podcasts: podcasts,
+          transcriber: transcriber,
           libriVox: LibriVoxImporter(
             database,
             library,
@@ -248,6 +254,7 @@ Future<void> main() async {
           folderProgressProvider.overrideWith((ref) => folderSync),
           shareIntakeProvider.overrideWithValue(shareIntake),
           podcastServiceProvider.overrideWithValue(podcasts),
+          transcriptionProvider.overrideWith((ref) => transcriber),
           podcastIndexCredentialStoreProvider.overrideWithValue(
             KeychainCredentialStore(
               backend: credentialBackend,

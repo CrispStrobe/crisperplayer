@@ -70,6 +70,14 @@ Select one track per PR after the dependencies are available. These use the user
 > public-domain directory data, searched locally by default, rebuilt with
 > `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)
 
+> **CP-11 desktop checkpoint.** The user's own CrispASR program and model
+> transcribe downloaded books on the computer, track by track into book
+> time, with cancellation that stores nothing, deletion of generated
+> transcripts, literal search and jump-to-time, in the app and CLI. The
+> live test with two spoken passages passed with CrispASR 0.8.55 and
+> Whisper tiny. Mobile (embedded library) remains.
+> [Transcription](docs/TRANSCRIPTION.md)
+
 > **CP-12 partial checkpoint.** A–B replay in book time, across files;
 > it jumps back only when playback itself crosses B, and clears when the
 > book changes. Personal notes export as Markdown by chapter with

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'transcription/transcription_service.dart' show TranscriberSetup;
+
 class SettingsService extends ChangeNotifier {
   final SharedPreferences _p;
   SettingsService(this._p);
@@ -192,5 +194,18 @@ class SettingsService extends ChangeNotifier {
   set onboardingDone(bool v) {
     _p.setBool('onboarding_completed', v);
     _changed(_p.setBool('onboarding_done', v));
+  }
+
+  /// On-device transcription (CP-11): the user's own CrispASR program and
+  /// model, by path. Paths only; nothing is downloaded or bundled.
+  TranscriberSetup get transcriberSetup => TranscriberSetup(
+    executable: _p.getString('transcriber_executable') ?? '',
+    model: _p.getString('transcriber_model') ?? '',
+    language: _p.getString('transcriber_language') ?? 'auto',
+  );
+  set transcriberSetup(TranscriberSetup value) {
+    _p.setString('transcriber_executable', value.executable);
+    _p.setString('transcriber_model', value.model);
+    _changed(_p.setString('transcriber_language', value.language));
   }
 }

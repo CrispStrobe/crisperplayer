@@ -196,6 +196,20 @@ abstract final class SpeedProcessing {
     return appleLoadConfiguration;
   }
 
+  /// Apple's portable processors read downloaded files only. With one of them
+  /// active, live streams need a separate standard player.
+  static bool get needsSeparateLivePlayer =>
+      supportsAppleChoice() && activeAppleMode.isPortable;
+
+  /// The standard Apple configuration for that separate live player. Live
+  /// radio always plays at 1.0x, so the time-pitch algorithm is never heard.
+  static AudioLoadConfiguration get liveLoadConfiguration =>
+      AudioLoadConfiguration(
+        darwinLoadControl: DarwinLoadControl(
+          audioTimePitchAlgorithm: DarwinTimePitchAlgorithm.timeDomain,
+        ),
+      );
+
   /// Pass this immutable configuration when creating the shared audio player.
   /// Other platforms keep their existing native configuration.
   static AudioLoadConfiguration? get appleLoadConfiguration =>

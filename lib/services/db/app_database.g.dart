@@ -5393,6 +5393,475 @@ class RemoteLinksCompanion extends UpdateCompanion<RemoteLink> {
   }
 }
 
+class $RadioStationsTable extends RadioStations
+    with TableInfo<$RadioStationsTable, RadioStation> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RadioStationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _streamUrlMeta = const VerificationMeta(
+    'streamUrl',
+  );
+  @override
+  late final GeneratedColumn<String> streamUrl = GeneratedColumn<String>(
+    'stream_url',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _homepageMeta = const VerificationMeta(
+    'homepage',
+  );
+  @override
+  late final GeneratedColumn<String> homepage = GeneratedColumn<String>(
+    'homepage',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _favoriteMeta = const VerificationMeta(
+    'favorite',
+  );
+  @override
+  late final GeneratedColumn<bool> favorite = GeneratedColumn<bool>(
+    'favorite',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("favorite" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _addedAtMsMeta = const VerificationMeta(
+    'addedAtMs',
+  );
+  @override
+  late final GeneratedColumn<int> addedAtMs = GeneratedColumn<int>(
+    'added_at_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastPlayedAtMsMeta = const VerificationMeta(
+    'lastPlayedAtMs',
+  );
+  @override
+  late final GeneratedColumn<int> lastPlayedAtMs = GeneratedColumn<int>(
+    'last_played_at_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    streamUrl,
+    homepage,
+    favorite,
+    addedAtMs,
+    lastPlayedAtMs,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'radio_stations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RadioStation> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('stream_url')) {
+      context.handle(
+        _streamUrlMeta,
+        streamUrl.isAcceptableOrUnknown(data['stream_url']!, _streamUrlMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_streamUrlMeta);
+    }
+    if (data.containsKey('homepage')) {
+      context.handle(
+        _homepageMeta,
+        homepage.isAcceptableOrUnknown(data['homepage']!, _homepageMeta),
+      );
+    }
+    if (data.containsKey('favorite')) {
+      context.handle(
+        _favoriteMeta,
+        favorite.isAcceptableOrUnknown(data['favorite']!, _favoriteMeta),
+      );
+    }
+    if (data.containsKey('added_at_ms')) {
+      context.handle(
+        _addedAtMsMeta,
+        addedAtMs.isAcceptableOrUnknown(data['added_at_ms']!, _addedAtMsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_addedAtMsMeta);
+    }
+    if (data.containsKey('last_played_at_ms')) {
+      context.handle(
+        _lastPlayedAtMsMeta,
+        lastPlayedAtMs.isAcceptableOrUnknown(
+          data['last_played_at_ms']!,
+          _lastPlayedAtMsMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  RadioStation map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RadioStation(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      streamUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}stream_url'],
+      )!,
+      homepage: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}homepage'],
+      )!,
+      favorite: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}favorite'],
+      )!,
+      addedAtMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}added_at_ms'],
+      )!,
+      lastPlayedAtMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_played_at_ms'],
+      ),
+    );
+  }
+
+  @override
+  $RadioStationsTable createAlias(String alias) {
+    return $RadioStationsTable(attachedDatabase, alias);
+  }
+}
+
+class RadioStation extends DataClass implements Insertable<RadioStation> {
+  final String id;
+  final String name;
+  final String streamUrl;
+  final String homepage;
+  final bool favorite;
+  final int addedAtMs;
+  final int? lastPlayedAtMs;
+  const RadioStation({
+    required this.id,
+    required this.name,
+    required this.streamUrl,
+    required this.homepage,
+    required this.favorite,
+    required this.addedAtMs,
+    this.lastPlayedAtMs,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['stream_url'] = Variable<String>(streamUrl);
+    map['homepage'] = Variable<String>(homepage);
+    map['favorite'] = Variable<bool>(favorite);
+    map['added_at_ms'] = Variable<int>(addedAtMs);
+    if (!nullToAbsent || lastPlayedAtMs != null) {
+      map['last_played_at_ms'] = Variable<int>(lastPlayedAtMs);
+    }
+    return map;
+  }
+
+  RadioStationsCompanion toCompanion(bool nullToAbsent) {
+    return RadioStationsCompanion(
+      id: Value(id),
+      name: Value(name),
+      streamUrl: Value(streamUrl),
+      homepage: Value(homepage),
+      favorite: Value(favorite),
+      addedAtMs: Value(addedAtMs),
+      lastPlayedAtMs: lastPlayedAtMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastPlayedAtMs),
+    );
+  }
+
+  factory RadioStation.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RadioStation(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      streamUrl: serializer.fromJson<String>(json['streamUrl']),
+      homepage: serializer.fromJson<String>(json['homepage']),
+      favorite: serializer.fromJson<bool>(json['favorite']),
+      addedAtMs: serializer.fromJson<int>(json['addedAtMs']),
+      lastPlayedAtMs: serializer.fromJson<int?>(json['lastPlayedAtMs']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'streamUrl': serializer.toJson<String>(streamUrl),
+      'homepage': serializer.toJson<String>(homepage),
+      'favorite': serializer.toJson<bool>(favorite),
+      'addedAtMs': serializer.toJson<int>(addedAtMs),
+      'lastPlayedAtMs': serializer.toJson<int?>(lastPlayedAtMs),
+    };
+  }
+
+  RadioStation copyWith({
+    String? id,
+    String? name,
+    String? streamUrl,
+    String? homepage,
+    bool? favorite,
+    int? addedAtMs,
+    Value<int?> lastPlayedAtMs = const Value.absent(),
+  }) => RadioStation(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    streamUrl: streamUrl ?? this.streamUrl,
+    homepage: homepage ?? this.homepage,
+    favorite: favorite ?? this.favorite,
+    addedAtMs: addedAtMs ?? this.addedAtMs,
+    lastPlayedAtMs: lastPlayedAtMs.present
+        ? lastPlayedAtMs.value
+        : this.lastPlayedAtMs,
+  );
+  RadioStation copyWithCompanion(RadioStationsCompanion data) {
+    return RadioStation(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      streamUrl: data.streamUrl.present ? data.streamUrl.value : this.streamUrl,
+      homepage: data.homepage.present ? data.homepage.value : this.homepage,
+      favorite: data.favorite.present ? data.favorite.value : this.favorite,
+      addedAtMs: data.addedAtMs.present ? data.addedAtMs.value : this.addedAtMs,
+      lastPlayedAtMs: data.lastPlayedAtMs.present
+          ? data.lastPlayedAtMs.value
+          : this.lastPlayedAtMs,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RadioStation(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('streamUrl: $streamUrl, ')
+          ..write('homepage: $homepage, ')
+          ..write('favorite: $favorite, ')
+          ..write('addedAtMs: $addedAtMs, ')
+          ..write('lastPlayedAtMs: $lastPlayedAtMs')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    streamUrl,
+    homepage,
+    favorite,
+    addedAtMs,
+    lastPlayedAtMs,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RadioStation &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.streamUrl == this.streamUrl &&
+          other.homepage == this.homepage &&
+          other.favorite == this.favorite &&
+          other.addedAtMs == this.addedAtMs &&
+          other.lastPlayedAtMs == this.lastPlayedAtMs);
+}
+
+class RadioStationsCompanion extends UpdateCompanion<RadioStation> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> streamUrl;
+  final Value<String> homepage;
+  final Value<bool> favorite;
+  final Value<int> addedAtMs;
+  final Value<int?> lastPlayedAtMs;
+  final Value<int> rowid;
+  const RadioStationsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.streamUrl = const Value.absent(),
+    this.homepage = const Value.absent(),
+    this.favorite = const Value.absent(),
+    this.addedAtMs = const Value.absent(),
+    this.lastPlayedAtMs = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RadioStationsCompanion.insert({
+    required String id,
+    required String name,
+    required String streamUrl,
+    this.homepage = const Value.absent(),
+    this.favorite = const Value.absent(),
+    required int addedAtMs,
+    this.lastPlayedAtMs = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       streamUrl = Value(streamUrl),
+       addedAtMs = Value(addedAtMs);
+  static Insertable<RadioStation> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? streamUrl,
+    Expression<String>? homepage,
+    Expression<bool>? favorite,
+    Expression<int>? addedAtMs,
+    Expression<int>? lastPlayedAtMs,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (streamUrl != null) 'stream_url': streamUrl,
+      if (homepage != null) 'homepage': homepage,
+      if (favorite != null) 'favorite': favorite,
+      if (addedAtMs != null) 'added_at_ms': addedAtMs,
+      if (lastPlayedAtMs != null) 'last_played_at_ms': lastPlayedAtMs,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RadioStationsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? streamUrl,
+    Value<String>? homepage,
+    Value<bool>? favorite,
+    Value<int>? addedAtMs,
+    Value<int?>? lastPlayedAtMs,
+    Value<int>? rowid,
+  }) {
+    return RadioStationsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      streamUrl: streamUrl ?? this.streamUrl,
+      homepage: homepage ?? this.homepage,
+      favorite: favorite ?? this.favorite,
+      addedAtMs: addedAtMs ?? this.addedAtMs,
+      lastPlayedAtMs: lastPlayedAtMs ?? this.lastPlayedAtMs,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (streamUrl.present) {
+      map['stream_url'] = Variable<String>(streamUrl.value);
+    }
+    if (homepage.present) {
+      map['homepage'] = Variable<String>(homepage.value);
+    }
+    if (favorite.present) {
+      map['favorite'] = Variable<bool>(favorite.value);
+    }
+    if (addedAtMs.present) {
+      map['added_at_ms'] = Variable<int>(addedAtMs.value);
+    }
+    if (lastPlayedAtMs.present) {
+      map['last_played_at_ms'] = Variable<int>(lastPlayedAtMs.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RadioStationsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('streamUrl: $streamUrl, ')
+          ..write('homepage: $homepage, ')
+          ..write('favorite: $favorite, ')
+          ..write('addedAtMs: $addedAtMs, ')
+          ..write('lastPlayedAtMs: $lastPlayedAtMs, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5412,6 +5881,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $PlaybackQueueTable playbackQueue = $PlaybackQueueTable(this);
   late final $RemoteLinksTable remoteLinks = $RemoteLinksTable(this);
+  late final $RadioStationsTable radioStations = $RadioStationsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -5427,6 +5897,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     listeningJournal,
     playbackQueue,
     remoteLinks,
+    radioStations,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -10160,6 +10631,246 @@ typedef $$RemoteLinksTableProcessedTableManager =
       RemoteLink,
       PrefetchHooks Function({bool bookId})
     >;
+typedef $$RadioStationsTableCreateCompanionBuilder =
+    RadioStationsCompanion Function({
+      required String id,
+      required String name,
+      required String streamUrl,
+      Value<String> homepage,
+      Value<bool> favorite,
+      required int addedAtMs,
+      Value<int?> lastPlayedAtMs,
+      Value<int> rowid,
+    });
+typedef $$RadioStationsTableUpdateCompanionBuilder =
+    RadioStationsCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> streamUrl,
+      Value<String> homepage,
+      Value<bool> favorite,
+      Value<int> addedAtMs,
+      Value<int?> lastPlayedAtMs,
+      Value<int> rowid,
+    });
+
+class $$RadioStationsTableFilterComposer
+    extends Composer<_$AppDatabase, $RadioStationsTable> {
+  $$RadioStationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get streamUrl => $composableBuilder(
+    column: $table.streamUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get homepage => $composableBuilder(
+    column: $table.homepage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get favorite => $composableBuilder(
+    column: $table.favorite,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get addedAtMs => $composableBuilder(
+    column: $table.addedAtMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastPlayedAtMs => $composableBuilder(
+    column: $table.lastPlayedAtMs,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RadioStationsTableOrderingComposer
+    extends Composer<_$AppDatabase, $RadioStationsTable> {
+  $$RadioStationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get streamUrl => $composableBuilder(
+    column: $table.streamUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get homepage => $composableBuilder(
+    column: $table.homepage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get favorite => $composableBuilder(
+    column: $table.favorite,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get addedAtMs => $composableBuilder(
+    column: $table.addedAtMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastPlayedAtMs => $composableBuilder(
+    column: $table.lastPlayedAtMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RadioStationsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RadioStationsTable> {
+  $$RadioStationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get streamUrl =>
+      $composableBuilder(column: $table.streamUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get homepage =>
+      $composableBuilder(column: $table.homepage, builder: (column) => column);
+
+  GeneratedColumn<bool> get favorite =>
+      $composableBuilder(column: $table.favorite, builder: (column) => column);
+
+  GeneratedColumn<int> get addedAtMs =>
+      $composableBuilder(column: $table.addedAtMs, builder: (column) => column);
+
+  GeneratedColumn<int> get lastPlayedAtMs => $composableBuilder(
+    column: $table.lastPlayedAtMs,
+    builder: (column) => column,
+  );
+}
+
+class $$RadioStationsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RadioStationsTable,
+          RadioStation,
+          $$RadioStationsTableFilterComposer,
+          $$RadioStationsTableOrderingComposer,
+          $$RadioStationsTableAnnotationComposer,
+          $$RadioStationsTableCreateCompanionBuilder,
+          $$RadioStationsTableUpdateCompanionBuilder,
+          (
+            RadioStation,
+            BaseReferences<_$AppDatabase, $RadioStationsTable, RadioStation>,
+          ),
+          RadioStation,
+          PrefetchHooks Function()
+        > {
+  $$RadioStationsTableTableManager(_$AppDatabase db, $RadioStationsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RadioStationsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RadioStationsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RadioStationsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> streamUrl = const Value.absent(),
+                Value<String> homepage = const Value.absent(),
+                Value<bool> favorite = const Value.absent(),
+                Value<int> addedAtMs = const Value.absent(),
+                Value<int?> lastPlayedAtMs = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RadioStationsCompanion(
+                id: id,
+                name: name,
+                streamUrl: streamUrl,
+                homepage: homepage,
+                favorite: favorite,
+                addedAtMs: addedAtMs,
+                lastPlayedAtMs: lastPlayedAtMs,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String streamUrl,
+                Value<String> homepage = const Value.absent(),
+                Value<bool> favorite = const Value.absent(),
+                required int addedAtMs,
+                Value<int?> lastPlayedAtMs = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RadioStationsCompanion.insert(
+                id: id,
+                name: name,
+                streamUrl: streamUrl,
+                homepage: homepage,
+                favorite: favorite,
+                addedAtMs: addedAtMs,
+                lastPlayedAtMs: lastPlayedAtMs,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RadioStationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RadioStationsTable,
+      RadioStation,
+      $$RadioStationsTableFilterComposer,
+      $$RadioStationsTableOrderingComposer,
+      $$RadioStationsTableAnnotationComposer,
+      $$RadioStationsTableCreateCompanionBuilder,
+      $$RadioStationsTableUpdateCompanionBuilder,
+      (
+        RadioStation,
+        BaseReferences<_$AppDatabase, $RadioStationsTable, RadioStation>,
+      ),
+      RadioStation,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -10184,4 +10895,6 @@ class $AppDatabaseManager {
       $$PlaybackQueueTableTableManager(_db, _db.playbackQueue);
   $$RemoteLinksTableTableManager get remoteLinks =>
       $$RemoteLinksTableTableManager(_db, _db.remoteLinks);
+  $$RadioStationsTableTableManager get radioStations =>
+      $$RadioStationsTableTableManager(_db, _db.radioStations);
 }

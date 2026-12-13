@@ -28,6 +28,7 @@ class MediaLibrary {
           ('continue', 'Continue listening'),
           ('library', 'Library'),
           ('up-next', 'Up next'),
+          ('radio', 'Radio'),
         ])
           MediaItem(id: item.$1, title: item.$2, playable: false),
       ];
@@ -49,6 +50,9 @@ class MediaLibrary {
         );
       }
       return books.take(limit).map(_book).toList();
+    }
+    if (parent == 'radio') {
+      return (await _stations()).take(limit).map(_station).toList();
     }
     if (parent.startsWith('book/')) {
       final book = await db.getBook(parent.substring(5));
@@ -89,17 +93,47 @@ class MediaLibrary {
   Future<List<MediaItem>> search(String query) async {
     final needle = query.trim().toLowerCase();
     if (needle.isEmpty) return [];
-    return (await db.allBooks)
-        .where((b) => '${b.title} ${b.author}'.toLowerCase().contains(needle))
-        .take(limit)
-        .map((b) => _book(b, playable: true))
-        .toList();
+    return [
+      ...(await db.allBooks)
+          .where((b) => '${b.title} ${b.author}'.toLowerCase().contains(needle))
+          .map((b) => _book(b, playable: true)),
+      ...(await _stations())
+          .where((s) => s.name.toLowerCase().contains(needle))
+          .map(_station),
+    ].take(limit).toList();
   }
+
+  /// Favorites first, then the most recently played.
+  Future<List<RadioStation>> _stations() async {
+    final stations = await db.select(db.radioStations).get();
+    stations.sort((a, b) {
+      if (a.favorite != b.favorite) return a.favorite ? -1 : 1;
+      final played = (b.lastPlayedAtMs ?? 0).compareTo(a.lastPlayedAtMs ?? 0);
+      return played != 0
+          ? played
+          : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+    return stations;
+  }
+
+  MediaItem _station(RadioStation station) => MediaItem(
+    id: 'station/${station.id}',
+    title: station.name,
+    artist: 'Live radio',
+    playable: true,
+    isLive: true,
+  );
 
   Future<void> play(String mediaId) async {
     final segments = mediaId.split('/');
     if (segments.length == 2 && {'book', 'resume'}.contains(segments[0])) {
       await playback.loadBook(segments[1], autoPlay: true);
+    } else if (segments.length == 2 && segments[0] == 'station') {
+      final station = await (db.select(
+        db.radioStations,
+      )..where((s) => s.id.equals(segments[1]))).getSingleOrNull();
+      if (station == null) throw const FormatException('Station not found');
+      await playback.playStation(station);
     } else if (segments.length == 3 && segments[0] == 'chapter') {
       final chapters = await db.chaptersFor(segments[1]);
       final index = int.tryParse(segments[2]);

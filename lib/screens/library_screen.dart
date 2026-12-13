@@ -87,6 +87,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
             onPressed: () => context.push('/music'),
           ),
           IconButton(
+            icon: const Icon(Icons.radio),
+            tooltip: 'Radio',
+            onPressed: () => context.push('/radio'),
+          ),
+          IconButton(
             icon: const Icon(Icons.queue_music),
             tooltip: 'Up next',
             onPressed: () => showQueue(context),

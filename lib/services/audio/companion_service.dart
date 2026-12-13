@@ -83,9 +83,13 @@ class CompanionService {
     final book = playback.currentBookId == null
         ? null
         : await library.db.getBook(playback.currentBookId!);
+    final station = playback.currentStation;
     _snapshot = {
-      'title': book?.title ?? 'CrisperPlayer',
-      'author': book?.author ?? '',
+      'title': station?.name ?? book?.title ?? 'CrisperPlayer',
+      'author': station == null
+          ? book?.author ?? ''
+          : playback.liveTitle ?? 'Live radio',
+      'live': station != null,
       'playing': playback.state.isPlaying,
       'position': playback.state.position.inSeconds,
       'duration': playback.state.duration.inSeconds,

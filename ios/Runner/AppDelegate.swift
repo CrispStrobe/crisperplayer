@@ -1,3 +1,4 @@
+import AVKit
 import Flutter
 import UIKit
 
@@ -34,6 +35,42 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "CompanionBridge") {
       CompanionBridge.shared.install(messenger: registrar.messenger())
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AirPlayRoutePicker") {
+      registrar.register(AirPlayRoutePickerFactory(),
+        withId: "com.crispstrobe.crisperplayer/airplay-route-picker")
+    }
+  }
+}
+
+// The system AirPlay picker. Routing is app-wide through the shared audio
+// session (long-form policy), so books, albums and radio all follow it.
+final class AirPlayRoutePickerFactory: NSObject, FlutterPlatformViewFactory {
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64,
+              arguments args: Any?) -> FlutterPlatformView {
+    AirPlayRoutePicker(frame: frame, arguments: args as? [String: Any] ?? [:])
+  }
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol {
+    FlutterStandardMessageCodec.sharedInstance()
+  }
+}
+
+final class AirPlayRoutePicker: NSObject, FlutterPlatformView {
+  private let picker: AVRoutePickerView
+  init(frame: CGRect, arguments: [String: Any]) {
+    picker = AVRoutePickerView(frame: frame)
+    picker.backgroundColor = .clear
+    picker.prioritizesVideoDevices = false
+    if let tint = (arguments["tint"] as? NSNumber)?.uint32Value { picker.tintColor = UIColor(argb: tint) }
+    if let active = (arguments["activeTint"] as? NSNumber)?.uint32Value { picker.activeTintColor = UIColor(argb: active) }
+    super.init()
+  }
+  func view() -> UIView { picker }
+}
+
+private extension UIColor {
+  convenience init(argb: UInt32) {
+    self.init(red: CGFloat((argb >> 16) & 0xFF) / 255, green: CGFloat((argb >> 8) & 0xFF) / 255,
+              blue: CGFloat(argb & 0xFF) / 255, alpha: CGFloat((argb >> 24) & 0xFF) / 255)
   }
 }
 

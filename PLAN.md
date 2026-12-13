@@ -58,6 +58,17 @@ Select one track per PR after the dependencies are available. These use the user
 > playback is not advertised while backend qualification remains open, and
 > CP-08 provider-backed browsing is not included in this checkpoint.
 
+> **CP-06 first checkpoint.** User-supplied station links, single-station
+> M3U/PLS resolution and file import, favorites with M3U export, live status,
+> ICY now-playing text, bounded automatic reconnect and duration sleep timers
+> are implemented on the just_audio backends (Android, iOS, macOS), together
+> with Radio Browser directory search, AirPlay (long-form session and an iOS
+> route picker), car/watch station access and a separate live player for
+> Apple portable processors. Remaining: live fixtures and AirPlay exercised on
+> device, Windows/Linux playback after CP-02d, a seekable live window and an
+> optional bundled offline catalogue built from the
+> public-domain directory data. [Radio](docs/RADIO.md)
+
 ## Release and validation work
 
 - **Desktop AAC.** The project's license audit records unresolved patent coverage for its bundled Windows/Linux Glint AAC-LC path. Qualify the proposed Windows OS decoder and select a distributable Linux configuration before promoting affected binaries. Independent MP3/WAV work can use existing supported paths. Record source and actual artifact evidence separately. [Codec assessment](docs/AUDIO_PATENTS.md) · [Dependency policy](docs/LICENSE_POLICY.md)

@@ -6,9 +6,9 @@ import 'package:just_audio/just_audio.dart';
 /// Publishes native media controls. Every command delegates to PlaybackService.
 class CrisperAudioHandler extends BaseAudioHandler
     with QueueHandler, SeekHandler {
-  final AudioPlayer player;
+  AudioPlayer player;
   MediaLibrary? library;
-  late final StreamSubscription<PlaybackEvent> _events;
+  StreamSubscription<PlaybackEvent>? _events;
   Future<void> Function()? _play,
       _pause,
       _stop,
@@ -20,22 +20,39 @@ class CrisperAudioHandler extends BaseAudioHandler
   Future<void> Function(int, [Duration])? _seekIndex;
   Future<void> Function(double)? _speed;
   CrisperAudioHandler(this.player) {
+    _listen();
+  }
+
+  /// Follows another native player, such as the separate live-radio player.
+  void bindPlayer(AudioPlayer next) {
+    if (identical(next, player) && _events != null) return;
+    player = next;
+    _listen();
+  }
+
+  void _listen() {
+    unawaited(_events?.cancel());
+    final player = this.player;
     _events = player.playbackEventStream.listen(
       (event) {
+        // A live station has nothing to seek or skip through.
+        final live = mediaItem.value?.isLive == true;
         playbackState.add(
           PlaybackState(
             controls: [
-              MediaControl.rewind,
+              if (!live) MediaControl.rewind,
               if (player.playing) MediaControl.pause else MediaControl.play,
-              MediaControl.fastForward,
+              if (!live) MediaControl.fastForward,
               MediaControl.stop,
             ],
-            systemActions: const {
-              MediaAction.seek,
-              MediaAction.seekForward,
-              MediaAction.seekBackward,
-            },
-            androidCompactActionIndices: const [0, 1, 2],
+            systemActions: live
+                ? const {}
+                : const {
+                    MediaAction.seek,
+                    MediaAction.seekForward,
+                    MediaAction.seekBackward,
+                  },
+            androidCompactActionIndices: live ? const [0, 1] : const [0, 1, 2],
             processingState: const {
               ProcessingState.idle: AudioProcessingState.idle,
               ProcessingState.loading: AudioProcessingState.loading,
@@ -62,6 +79,7 @@ class CrisperAudioHandler extends BaseAudioHandler
       },
     );
   }
+
   void setDelegates({
     required Future<void> Function() onPlay,
     required Future<void> Function() onPause,
@@ -185,7 +203,7 @@ class CrisperAudioHandler extends BaseAudioHandler
   }
 
   Future<void> dispose() async {
-    await _events.cancel();
+    await _events?.cancel();
     await super.stop();
   }
 }

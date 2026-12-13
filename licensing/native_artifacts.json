@@ -368,7 +368,7 @@
         },
         {
           "path": "packages/just_audio/darwin/just_audio/Sources/just_audio/CrisperPortableAudioPlayer.m",
-          "sha256": "2acbb33718a94ddf02bff4a128581a166e424c140193dc62066c05d43222082c",
+          "sha256": "2716e4f32a00601e8db3e29b1ef7a30dcafb9348b0ef1d4603f764c509ae16cc",
           "note": "Independent MIT AVAudioFile/AVAudioEngine local-file adapter; source-time, queue, decoder and output behavior still require target validation."
         },
         {
@@ -462,7 +462,7 @@
         },
         {
           "path": ".github/workflows/release.yml",
-          "sha256": "b2965a8b5fe9f8536a3fe846dccb343896e0d0b29ed90914a2d8144c67265b35",
+          "sha256": "ccf625fbb225f209bebe0f6b858088ec256db9862544b1fca62dce6c3a1f5887",
           "note": "Source policy enforcement precedes generated notices. The final staged signed three-ABI APK is audited before release artifacts are published; signing and release authority remain unchanged."
         }
       ],

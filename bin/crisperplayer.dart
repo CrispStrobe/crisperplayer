@@ -88,6 +88,16 @@ Usage: crisperplayer [--control-file PATH] COMMAND [ARG]
   trail-return           Return to your saved place, paused
   trail-continue         Keep the reviewed position and continue playing
   bookmark [TITLE]       Bookmark the current position
+  radio                  List saved radio stations (favorites first)
+  radio-add LINK [--name NAME] [--not-favorite]
+                         Save a stream or M3U/PLS playlist link
+  radio-import FILE      Add every station of an M3U/PLS file
+  radio-export [FILE]    Write starred stations as M3U (stdout without FILE)
+  radio-play ID / radio-stop / radio-delete ID
+  radio-favorite ID on|off / radio-rename ID NAME
+  radio-search QUERY [--field name|tag|countryCode|language] [--offset N]
+                         [--https]  Search the community Radio Browser
+                         directory (sends QUERY to radio-browser.info)
   bookmarks [BOOK_ID]    List bookmarks
 
 The desktop app must be running with CLI enabled. Output is JSON.
@@ -517,6 +527,80 @@ Future<void> main(List<String> arguments) async {
             }
             result = report;
         }
+      case 'radio':
+        if (args.isNotEmpty) {
+          throw const FormatException('radio takes no arguments');
+        }
+        result = await client.command('radio-list', {});
+      case 'radio-add':
+        final options = _Options(args);
+        final link = options.positional(0, 'LINK')!;
+        final name = options.value('--name');
+        final notFavorite = options.flag('--not-favorite');
+        options.done();
+        result = await client.command(command, {
+          'link': link,
+          'name': ?name,
+          'favorite': !notFavorite,
+        });
+      case 'radio-import':
+        if (args.length != 1) {
+          throw const FormatException('radio-import requires one FILE');
+        }
+        result = await client.command(command, {
+          'text': await File(args.single).readAsString(),
+        });
+      case 'radio-export':
+        if (args.length > 1) {
+          throw const FormatException('radio-export takes an optional FILE');
+        }
+        final exported = await client.command(command, {}) as Map;
+        if (args.isEmpty) {
+          stdout.write(exported['m3u']);
+          return;
+        }
+        final file = File(args.single);
+        await file.writeAsString(exported['m3u'] as String);
+        result = {'exported': file.absolute.path};
+      case 'radio-play' || 'radio-delete':
+        if (args.length != 1) {
+          throw FormatException('$command requires one station ID');
+        }
+        result = await client.command(command, {'stationId': args.single});
+      case 'radio-stop':
+        result = await client.command(command, {});
+      case 'radio-favorite':
+        if (args.length != 2 || !{'on', 'off'}.contains(args[1])) {
+          throw const FormatException('Use radio-favorite ID on|off');
+        }
+        result = await client.command(command, {
+          'stationId': args[0],
+          'favorite': args[1] == 'on',
+        });
+      case 'radio-rename':
+        if (args.length < 2) {
+          throw const FormatException('Use radio-rename ID NAME');
+        }
+        result = await client.command(command, {
+          'stationId': args.first,
+          'name': args.skip(1).join(' '),
+        });
+      case 'radio-search':
+        final options = _Options(args);
+        final query = options.positional(0, 'QUERY')!;
+        final field = options.value('--field');
+        final offset = options.value('--offset');
+        final https = options.flag('--https');
+        options.done();
+        result = await client.command(command, {
+          'query': query,
+          'field': ?field,
+          if (offset != null)
+            'offset':
+                int.tryParse(offset) ??
+                (throw const FormatException('--offset must be a number')),
+          'httpsOnly': https,
+        });
       case 'bookmark':
         result = await client.command(command, {
           if (args.isNotEmpty) 'title': args.join(' '),
@@ -590,6 +674,8 @@ class _Options {
   }
 
   static const _valueOptions = {
+    '--field',
+    '--offset',
     '--name',
     '--user',
     '--secret',

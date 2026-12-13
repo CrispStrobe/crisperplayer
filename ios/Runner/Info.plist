@@ -170,6 +170,8 @@
 	<string>Connect to your Plex media server and NAS, and receive audiobook uploads from a browser on your local network.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
+		<key>NSAllowsArbitraryLoadsForMedia</key>
+		<true/>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>

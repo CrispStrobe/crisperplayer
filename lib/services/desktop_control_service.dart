@@ -2,6 +2,9 @@ import 'package:crisp_storage/crisp_storage.dart'
     show SmbBackend, parseSmbBackend;
 
 import '../cli/control_protocol.dart';
+import 'radio/radio_directory.dart';
+import 'radio/radio_service.dart';
+import 'radio/station_playlist.dart';
 import '../models/listening_journal.dart';
 import 'sync/folder_progress_service.dart';
 import 'sync/plex_progress_service.dart';
@@ -37,6 +40,8 @@ class DesktopControlService {
   final FolderProgressService? folderSync;
   final WaveformService waveforms;
   final SmbCheck smbCheck;
+  final RadioService radio;
+  final RadioDirectory directory;
   final String _token = base64Url.encode(
     List<int>.generate(32, (_) => Random.secure().nextInt(256)),
   );
@@ -56,8 +61,12 @@ class DesktopControlService {
     this.folderSync,
     WaveformService? waveforms,
     SmbCheck? smbCheck,
+    RadioService? radio,
+    RadioDirectory? directory,
   }) : waveforms = waveforms ?? WaveformService.shared,
-       smbCheck = smbCheck ?? SmbCheck();
+       smbCheck = smbCheck ?? SmbCheck(),
+       radio = radio ?? RadioService(library.db),
+       directory = directory ?? RadioDirectory();
 
   Future<void> start() async {
     if (_server != null) throw StateError('Desktop control is already running');
@@ -119,8 +128,16 @@ class DesktopControlService {
 
   Map<String, Object?> _status() {
     final state = playback.state;
+    final station = playback.currentStation;
     return {
       'bookId': playback.currentBookId,
+      if (station != null)
+        'station': {
+          'id': station.id,
+          'name': station.name,
+          'nowPlaying': playback.liveTitle,
+          'reconnecting': playback.isReconnecting,
+        },
       'status': state.status.name,
       'positionMs': playback.bookPosition.inMilliseconds,
       'durationMs': playback.bookDuration?.inMilliseconds,
@@ -626,8 +643,8 @@ class DesktopControlService {
           );
         } else {
           final seconds = _number(args, 'seconds', 0, 86400);
-          if (playback.currentBookId == null) {
-            throw StateError('No book loaded');
+          if (playback.currentBookId == null && !playback.isLive) {
+            throw StateError('No book or station loaded');
           }
           playback.setSleepTimer(
             Duration(milliseconds: (seconds * 1000).round()),
@@ -772,6 +789,87 @@ class DesktopControlService {
         };
       case 'status':
         return _status();
+      case 'radio-list':
+        return [for (final s in await radio.stations()) _stationJson(s)];
+      case 'radio-add':
+        final station = await radio.addFromLink(
+          _string(args, 'link'),
+          name: args['name'] is String ? args['name'] as String : null,
+          favorite: args['favorite'] != false,
+        );
+        return _stationJson(station);
+      case 'radio-import':
+        final text = _string(args, 'text');
+        if (text.length > StationPlaylist.maxPlaylistBytes) {
+          throw const FormatException('The playlist is too large');
+        }
+        return [
+          for (final s in await radio.importPlaylist(text)) _stationJson(s),
+        ];
+      case 'radio-export':
+        final favorites = (await radio.stations()).where((s) => s.favorite);
+        return {'m3u': RadioService.exportM3u(favorites)};
+      case 'radio-play':
+        final station = await radio.station(_string(args, 'stationId'));
+        if (station == null) throw StateError('Station not found');
+        await playback.playStation(station);
+      case 'radio-stop':
+        await playback.stopStation();
+      case 'radio-favorite':
+        final id = _string(args, 'stationId');
+        if (await radio.station(id) == null) {
+          throw StateError('Station not found');
+        }
+        if (args['favorite'] is! bool) {
+          throw const FormatException('favorite must be true or false');
+        }
+        await radio.setFavorite(id, args['favorite'] as bool);
+        return _stationJson((await radio.station(id))!);
+      case 'radio-rename':
+        final id = _string(args, 'stationId');
+        if (await radio.station(id) == null) {
+          throw StateError('Station not found');
+        }
+        await radio.rename(id, _string(args, 'name'));
+        return _stationJson((await radio.station(id))!);
+      case 'radio-delete':
+        final id = _string(args, 'stationId');
+        if (playback.currentStation?.id == id) await playback.stopStation();
+        await radio.delete(id);
+        return {'deleted': id};
+      case 'radio-search':
+        final fieldName = args['field'] ?? 'name';
+        final field = DirectoryField.values
+            .where((f) => f.name == fieldName)
+            .firstOrNull;
+        if (field == null) {
+          throw const FormatException(
+            'field must be name, tag, countryCode or language',
+          );
+        }
+        final offset = args['offset'] ?? 0;
+        if (offset is! int || offset < 0) {
+          throw const FormatException('offset must be a whole number');
+        }
+        final results = await directory.search(
+          _string(args, 'query'),
+          field: field,
+          offset: offset,
+          httpsOnly: args['httpsOnly'] == true,
+        );
+        return [
+          for (final s in results)
+            {
+              'uuid': s.uuid,
+              'name': s.name,
+              'streamUrl': s.streamUrl.toString(),
+              'homepage': s.homepage,
+              'tags': s.tags,
+              'countryCode': s.countryCode,
+              'language': s.language,
+              'format': s.format,
+            },
+        ];
       case 'coverage':
         final requestedBook = args['bookId'];
         if (requestedBook != null && requestedBook is! String) {
@@ -881,6 +979,15 @@ class DesktopControlService {
     }
     return _status();
   }
+
+  Map<String, Object?> _stationJson(RadioStation station) => {
+    'id': station.id,
+    'name': station.name,
+    'streamUrl': station.streamUrl,
+    'homepage': station.homepage,
+    'favorite': station.favorite,
+    'lastPlayedAtMs': station.lastPlayedAtMs,
+  };
 
   Future<List<Map<String, dynamic>>> _listBooks(
     Map<String, dynamic> args,

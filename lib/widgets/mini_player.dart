@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 
 import '../providers/providers.dart';
 import '../utils/format.dart';
+import '../services/audio/playback_service.dart';
+import 'live_mini_player.dart';
 import 'waveform_view.dart';
 
 class MiniPlayer extends ConsumerWidget {
@@ -14,9 +16,25 @@ class MiniPlayer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final svc = ref.watch(playbackProvider);
-    final bookId = svc.currentBookId;
-    if (bookId == null) return const SizedBox.shrink();
+    // Rebuild when a station replaces the book (or the reverse) elsewhere.
+    return StreamBuilder(
+      stream: svc.stateStream,
+      initialData: svc.state,
+      builder: (context, _) {
+        if (svc.currentStation != null) return LiveMiniPlayer(svc: svc);
+        final bookId = svc.currentBookId;
+        if (bookId == null) return const SizedBox.shrink();
+        return _bookPlayer(context, ref, svc, bookId);
+      },
+    );
+  }
 
+  Widget _bookPlayer(
+    BuildContext context,
+    WidgetRef ref,
+    PlaybackService svc,
+    String bookId,
+  ) {
     return StreamBuilder(
       stream: svc.stateStream,
       initialData: svc.state,

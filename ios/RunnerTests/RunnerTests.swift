@@ -68,12 +68,17 @@ final class RunnerTests: XCTestCase {
           let buffer = try XCTUnwrap(stream.read(frames: 127))
           XCTAssertLessThanOrEqual(buffer.frameLength, 127)
           let channels = try XCTUnwrap(buffer.floatChannelData)
+          // Signalsmith (2) estimates phase per channel, which leaves
+          // differences near -62 dB between identical channels at non-unity
+          // rates. That is inaudible; a swap or interleave bug is not.
+          let channelTolerance: Float = engine == 2 ? 0.001 : 0.00001
           for index in 0..<Int(buffer.frameLength) {
             XCTAssertTrue(channels[0][index].isFinite)
             XCTAssertTrue(channels[1][index].isFinite)
             // Both channels of the file are identical; transport must preserve
             // the channel relationship through interleave/deinterleave.
-            XCTAssertEqual(channels[0][index], channels[1][index], accuracy: 0.00001)
+            XCTAssertEqual(channels[0][index], channels[1][index], accuracy: channelTolerance,
+                           "engine \(engine) rate \(rate)")
             peak = max(peak, abs(channels[0][index]))
           }
           frames += Int64(buffer.frameLength)

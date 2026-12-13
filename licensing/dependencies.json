@@ -1383,7 +1383,7 @@
           "sha256": "63ce4443e916b27424700d7fe970003add9f54944daf732f2dbcc1d8caf1bbad"
         }
       ],
-      "source_tree_sha256": "37fc46db0c56c4d093de0fee1de6063f271d6e4cd9ddd125ecf2bf8936d3b008",
+      "source_tree_sha256": "273616a1b4b53930f82ea72675aa156e146cf7b97ed9ca21a23c915cb426bcec",
       "notes": [
         "Local MIT just_audio adapter with platform defaults retained and separately licensed optional shared native speed processing. Original 0.10.6 archive SHA-256 e60aa97b233ddea025e13dfac59195207f528fa5e9e4a4a49a8c0766701e5fe6; original-file hashes, complete upstream patch and local additions are retained in UPSTREAM_SHA256.json, UPSTREAM.patch and LOCAL_ADDITIONS.json.",
         "The MIT package declaration covers the just_audio wrapper and independent adapters. It does not relabel the seven native source components or the derived WSOLA implementation/fixtures: their MIT/Apache/BSD/MPL/custom permissive grants, exact 258-file original closure and pending per-platform artifact review are recorded in portable-native-speed-processors. NDK libc++, Gradle runtime and the direct desktop Glint/miniaudio host remain separate native components."
@@ -3939,7 +3939,7 @@
     {
       "package": "crisperplayer",
       "path": ".github/workflows/native-audio.yml",
-      "sha256": "5b93ab90ff3da0e41ffbab81749bfa034c0fe9c45ac1123545e290c6ca89d78c",
+      "sha256": "e5ef7cdd3f65afca7c67f03576fb4f98214662da7f4385cad5b394bac4886651",
       "platforms": [
         "linux",
         "windows"
@@ -3960,7 +3960,7 @@
     {
       "package": "crisperplayer",
       "path": ".github/workflows/release.yml",
-      "sha256": "b2965a8b5fe9f8536a3fe846dccb343896e0d0b29ed90914a2d8144c67265b35",
+      "sha256": "ccf625fbb225f209bebe0f6b858088ec256db9862544b1fca62dce6c3a1f5887",
       "platforms": [
         "android"
       ]
@@ -3968,7 +3968,7 @@
     {
       "package": "crisperplayer",
       "path": "android/app/build.gradle.kts",
-      "sha256": "ff44dfabbfa3e68a7ae10e02eb88ad78751856877ebc8cd4c90332efbcdb2f1c",
+      "sha256": "1eb5b67770f78f8f176ca78ce68dea4e69bf3c0b72763710d5a2de4163b2e7c4",
       "platforms": [
         "android"
       ]
@@ -4029,7 +4029,7 @@
     {
       "package": "crisperplayer",
       "path": "ios/RunnerTests/RunnerTests.swift",
-      "sha256": "acc017cacec30a96f8d243817f0930733ab1516f895906f3977050cd5a520aab",
+      "sha256": "e2ac3865d17fcfdbd82e534680fb935a53ff68e9344f19cd5d4daf2202b6e936",
       "platforms": [
         "ios"
       ]
@@ -4065,7 +4065,7 @@
     {
       "package": "crisperplayer",
       "path": "macos/RunnerTests/RunnerTests.swift",
-      "sha256": "ae04a5615312e8fbc8d990b1865a8757684a3557756d178e3f468f5653e50721",
+      "sha256": "dcb83153543df3930ef651a756fb22ec09e84d36191c90aadf603b31c1fab07a",
       "platforms": [
         "macos"
       ]
@@ -4449,7 +4449,7 @@
     {
       "package": "just_audio",
       "path": "darwin/just_audio/Sources/just_audio/CrisperPortableAudioPlayer.m",
-      "sha256": "2acbb33718a94ddf02bff4a128581a166e424c140193dc62066c05d43222082c",
+      "sha256": "2716e4f32a00601e8db3e29b1ef7a30dcafb9348b0ef1d4603f764c509ae16cc",
       "platforms": [
         "ios",
         "macos"

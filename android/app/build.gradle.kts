@@ -35,6 +35,34 @@ android {
         versionName = flutter.versionName
     }
 
+    // `flutter build --target-platform` limits Flutter's own libraries, and
+    // the Flutter Gradle plugin resets defaultConfig abiFilters to every ABI
+    // it supports, so plugin libraries (sqlite3, the DSP library, jni,
+    // datastore) were still packaged for armeabi-v7a. Exclude the ABIs that
+    // were not requested at packaging time, which the plugin does not touch.
+    // Without the property (IDE builds) nothing is excluded.
+    val requestedAbis = (project.findProperty("target-platform") as String?)
+        ?.split(",")
+        ?.mapNotNull {
+            when (it.trim()) {
+                "android-arm" -> "armeabi-v7a"
+                "android-arm64" -> "arm64-v8a"
+                "android-x64" -> "x86_64"
+                "android-x86" -> "x86"
+                else -> null
+            }
+        }
+        .orEmpty()
+    if (requestedAbis.isNotEmpty()) {
+        packaging {
+            jniLibs {
+                for (abi in listOf("armeabi-v7a", "arm64-v8a", "x86_64", "x86")) {
+                    if (abi !in requestedAbis) excludes += "lib/$abi/**"
+                }
+            }
+        }
+    }
+
     signingConfigs {
         if (hasReleaseKey) {
             create("release") {

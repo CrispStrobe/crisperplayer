@@ -265,43 +265,48 @@ class _SleepSheetState extends State<_SleepSheet> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  'End of $boundary',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelLarge?.copyWith(color: cs.onSurfaceVariant),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    _PresetChip(
-                      icon: widget.svc.isMusic
-                          ? Icons.music_note
-                          : Icons.menu_book,
-                      label: 'End of $boundary',
-                      selected: _waiting,
-                      onTap: () => _set(Duration.zero, eoc: true),
+                // A live stream has no chapter or track boundary to stop at.
+                if (!widget.svc.isLive) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'End of $boundary',
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: cs.onSurfaceVariant,
                     ),
-                    _PresetChip(
-                      icon: Icons.schedule,
-                      label: '15 min → EOF',
-                      selected:
-                          _remaining == const Duration(minutes: 15) &&
-                          _endOfChapter,
-                      onTap: () => _set(const Duration(minutes: 15), eoc: true),
-                    ),
-                    _PresetChip(
-                      icon: Icons.schedule_outlined,
-                      label: '30 min → EOF',
-                      selected:
-                          _remaining == const Duration(minutes: 30) &&
-                          _endOfChapter,
-                      onTap: () => _set(const Duration(minutes: 30), eoc: true),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      _PresetChip(
+                        icon: widget.svc.isMusic
+                            ? Icons.music_note
+                            : Icons.menu_book,
+                        label: 'End of $boundary',
+                        selected: _waiting,
+                        onTap: () => _set(Duration.zero, eoc: true),
+                      ),
+                      _PresetChip(
+                        icon: Icons.schedule,
+                        label: '15 min → EOF',
+                        selected:
+                            _remaining == const Duration(minutes: 15) &&
+                            _endOfChapter,
+                        onTap: () =>
+                            _set(const Duration(minutes: 15), eoc: true),
+                      ),
+                      _PresetChip(
+                        icon: Icons.schedule_outlined,
+                        label: '30 min → EOF',
+                        selected:
+                            _remaining == const Duration(minutes: 30) &&
+                            _endOfChapter,
+                        onTap: () =>
+                            _set(const Duration(minutes: 30), eoc: true),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Form(
                   key: _customForm,

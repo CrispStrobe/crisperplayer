@@ -176,6 +176,20 @@ class RemoteLinks extends Table {
   Set<Column> get primaryKey => {bookId};
 }
 
+/// Saved internet radio stations. Only the public stream locator is stored;
+/// links carrying credentials are refused before they reach this table.
+class RadioStations extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get streamUrl => text()();
+  TextColumn get homepage => text().withDefault(const Constant(''))();
+  BoolColumn get favorite => boolean().withDefault(const Constant(false))();
+  IntColumn get addedAtMs => integer()();
+  IntColumn get lastPlayedAtMs => integer().nullable()();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DriftDatabase(
   tables: [
     Books,
@@ -188,13 +202,14 @@ class RemoteLinks extends Table {
     ListeningJournal,
     PlaybackQueue,
     RemoteLinks,
+    RadioStations,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'crisperplayer'));
   AppDatabase.forTesting(super.e);
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
@@ -254,6 +269,7 @@ class AppDatabase extends _$AppDatabase {
         }
         // Every earlier import was long-form; mediaType defaults to audiobook.
       }
+      if (from < 9) await m.createTable(radioStations);
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
@@ -619,6 +635,7 @@ class AppDatabase extends _$AppDatabase {
     final passages = await select(playedPassages).get();
     final coverage = await select(playbackCoverage).get();
     final journal = await select(listeningJournal).get();
+    final stations = await select(radioStations).get();
     return {
       'version': schemaVersion,
       'queue': (await queue()).map((e) => e.toJson()).toList(),
@@ -629,6 +646,7 @@ class AppDatabase extends _$AppDatabase {
       'playedPassages': passages.map((p) => p.toJson()).toList(),
       'playbackCoverage': coverage.map((range) => range.toJson()).toList(),
       'listeningJournal': journal.map((entry) => entry.toJson()).toList(),
+      'radioStations': stations.map((station) => station.toJson()).toList(),
       'exportedAt': DateTime.now().toIso8601String(),
       'books': bks
           .map(
@@ -720,6 +738,7 @@ class AppDatabase extends _$AppDatabase {
       'playedPassages',
       'playbackCoverage',
       'listeningJournal',
+      'radioStations',
     ]) {
       if (data[key] != null && data[key] is! List) {
         throw FormatException('Invalid $key');
@@ -785,7 +804,30 @@ class AppDatabase extends _$AppDatabase {
         throw const FormatException('Invalid listening journal');
       }
     }
+    final stations = <RadioStation>[];
+    for (final row in data['radioStations'] as List? ?? []) {
+      if (row is! Map) throw const FormatException('Invalid radio station');
+      final RadioStation station;
+      try {
+        station = RadioStation.fromJson(row.cast<String, dynamic>());
+      } on TypeError {
+        throw const FormatException('Invalid radio station');
+      }
+      final uri = Uri.tryParse(station.streamUrl);
+      if (station.id.isEmpty ||
+          station.name.trim().isEmpty ||
+          uri == null ||
+          !{'http', 'https'}.contains(uri.scheme) ||
+          uri.host.isEmpty ||
+          uri.userInfo.isNotEmpty) {
+        throw const FormatException('Invalid radio station');
+      }
+      stations.add(station);
+    }
     await transaction(() async {
+      for (final station in stations) {
+        await into(radioStations).insertOnConflictUpdate(station);
+      }
       final booksJson = (data['books'] as List?) ?? [];
       for (final m in booksJson) {
         final mm = (m as Map).cast<String, dynamic>();

@@ -14,6 +14,7 @@ import '../widgets/playback_seek_slider.dart';
 import '../widgets/audio_waveform_panel.dart';
 import '../widgets/jump_to_time_dialog.dart';
 import '../widgets/volume_control.dart';
+import '../widgets/airplay_button.dart';
 import '../widgets/sleep_timer_sheet.dart';
 import '../widgets/speed_sheet.dart';
 import '../widgets/chapter_list_sheet.dart';
@@ -178,6 +179,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   actions: [
+                    const AirPlayButton(),
                     IconButton(
                       icon: const Icon(Icons.bedtime_outlined),
                       tooltip: 'Sleep timer',

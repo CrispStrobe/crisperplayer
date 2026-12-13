@@ -16,7 +16,40 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Implements the native player's completion semantics: play stays pending until
 /// paused or stopped. Tests exercise the real coordinator and database above it.
-class FakeAudioBackend implements AudioBackend, AudioEffectsBackend {
+class FakeAudioBackend
+    implements AudioBackend, AudioEffectsBackend, LiveStreamBackend {
+  @override
+  bool supportsLiveStreams = true;
+  final _liveTitles = StreamController<String?>.broadcast(sync: true);
+  @override
+  Stream<String?> get liveTitles => _liveTitles.stream;
+  Uri? liveUrl;
+  int liveLoads = 0;
+  bool failLive = false;
+  @override
+  Future<void> loadLive(Uri url) async {
+    liveLoads++;
+    if (failLive) throw StateError('Connection refused');
+    liveUrl = url;
+    paths = [];
+    currentIndex = 0;
+    position = Duration.zero;
+    duration = null;
+    playing = false;
+    _states.add(PlayerState(false, ProcessingState.ready));
+  }
+
+  /// The station publishes a new ICY StreamTitle.
+  void title(String? value) => _liveTitles.add(value);
+
+  /// The server closes the live stream while it plays.
+  void drop() {
+    playing = false;
+    _playback?.complete();
+    _playback = null;
+    _states.add(PlayerState(false, ProcessingState.completed));
+  }
+
   @override
   bool get supportsAudioEffects => true;
   @override
@@ -162,6 +195,7 @@ class FakeAudioBackend implements AudioBackend, AudioEffectsBackend {
     await _states.close();
     await _durations.close();
     await _indices.close();
+    await _liveTitles.close();
   }
 }
 

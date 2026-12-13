@@ -187,10 +187,9 @@ final class RunnerTests: XCTestCase {
         XCTAssertFalse(result is FlutterError)
         ended.fulfill()
       }
-      for _ in 0..<128 {
-        if events.last?["processingState"] as? Int == 4 { break }
-        _ = try portableRender(player, frames: 4096)
-      }
+      // Yield between renders so the refill worker can drain the finite
+      // node; a tight render loop can outrun it on a busy runner.
+      XCTAssertTrue(try portableRenderUntil(player, events: { events }, state: 4))
       wait(for: [ended], timeout: 3)
       XCTAssertEqual(events.last?["processingState"] as? Int, 4)
       XCTAssertEqual(events.last?["updatePosition"] as? Int, 2_000_000)

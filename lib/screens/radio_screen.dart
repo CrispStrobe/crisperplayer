@@ -37,9 +37,9 @@ class RadioScreen extends ConsumerWidget {
         title: const Text('Radio'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.travel_explore),
-            tooltip: 'Find stations',
-            onPressed: () => context.push('/radio/search'),
+            icon: const Icon(Icons.add_link),
+            tooltip: 'Add station by link',
+            onPressed: () => showAddStationDialog(context, radio),
           ),
           IconButton(
             icon: const Icon(Icons.file_open_outlined),
@@ -54,9 +54,9 @@ class RadioScreen extends ConsumerWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        icon: const Icon(Icons.add),
-        label: const Text('Add station'),
-        onPressed: () => showAddStationDialog(context, radio),
+        icon: const Icon(Icons.travel_explore),
+        label: const Text('Browse stations'),
+        onPressed: () => context.push('/radio/search'),
       ),
       body: StreamBuilder<PlaybackState>(
         stream: svc.stateStream,
@@ -204,10 +204,16 @@ class _EmptyStations extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Find stations in the community directory, add one by its '
-              'stream link, or import an M3U or PLS playlist file.',
+              'Browse thousands of popular stations by genre or country, '
+              'add one by its stream link, or import an M3U or PLS playlist.',
               textAlign: TextAlign.center,
               style: TextStyle(color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              icon: const Icon(Icons.travel_explore),
+              label: const Text('Browse stations'),
+              onPressed: () => context.push('/radio/search'),
             ),
           ],
         ),

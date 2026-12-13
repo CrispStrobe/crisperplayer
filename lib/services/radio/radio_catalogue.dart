@@ -87,6 +87,29 @@ class RadioCatalogue {
     );
   }
 
+  /// Most played stations, optionally narrowed to a genre tag (exact,
+  /// case-insensitive) and/or a country code. No query needed: this is the
+  /// browse view.
+  Future<List<DirectoryStation>> browse({
+    String? tag,
+    String? countryCode,
+    int offset = 0,
+    bool httpsOnly = false,
+  }) async {
+    final t = tag?.toLowerCase();
+    final c = countryCode?.toUpperCase();
+    return (await data).stations
+        .where(
+          (s) =>
+              (!httpsOnly || s.streamUrl.scheme == 'https') &&
+              (c == null || s.countryCode == c) &&
+              (t == null || s.tags.any((x) => x.toLowerCase() == t)),
+        )
+        .skip(offset < 0 ? 0 : offset)
+        .take(RadioDirectory.pageSize)
+        .toList();
+  }
+
   /// Same contract as [RadioDirectory.search]: pages of
   /// [RadioDirectory.pageSize], most played first.
   Future<List<DirectoryStation>> search(
@@ -120,12 +143,40 @@ class RadioCatalogue {
 }
 
 class CatalogueData {
+  /// The most common genre tags, most frequent first. Computed once.
+  late final List<String> topTags = () {
+    final counts = <String, int>{};
+    for (final s in stations) {
+      for (final tag in s.tags) {
+        final t = tag.trim().toLowerCase();
+        if (t.length < 3 || t.length > 20 || t == 'music') continue;
+        counts[t] = (counts[t] ?? 0) + 1;
+      }
+    }
+    final sorted = counts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return [for (final e in sorted.take(24)) e.key];
+  }();
+
+  /// Country codes with stations, most stations first.
+  late final List<String> countries = () {
+    final counts = <String, int>{};
+    for (final s in stations) {
+      if (s.countryCode.length == 2) {
+        counts[s.countryCode] = (counts[s.countryCode] ?? 0) + 1;
+      }
+    }
+    final sorted = counts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return [for (final e in sorted) e.key];
+  }();
+
   final List<DirectoryStation> stations;
 
   /// ISO date the snapshot was built.
   final String snapshot;
   final String source;
-  const CatalogueData({
+  CatalogueData({
     required this.stations,
     required this.snapshot,
     required this.source,

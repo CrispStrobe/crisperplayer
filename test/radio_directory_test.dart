@@ -248,8 +248,20 @@ void main() {
         child: const MaterialApp(home: RadioSearchScreen()),
       ),
     );
+    // The screen opens by browsing the catalogue, decoded in real time.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
     await tester.pumpAndSettle();
-    expect(find.textContaining('Searching sends nothing'), findsOneWidget);
+    await tester.tap(find.text('Online directory'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('IP address are sent'), findsOneWidget);
+    await tester.tap(find.text('Offline catalogue'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Offline Jazz'), findsOneWidget, reason: 'browse view');
     await tester.tap(find.text('Online directory'));
     await tester.pumpAndSettle();
     expect(find.textContaining('IP address are sent'), findsOneWidget);
@@ -335,6 +347,65 @@ void main() {
       throwsA(isA<RadioDirectoryException>()),
     );
   });
+
+  testWidgets('browsing shows popular stations without typing; chips filter', (
+    tester,
+  ) async {
+    final h = PlaybackHarness();
+    await tester.runAsync(h.init);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          playbackProvider.overrideWithValue(h.playback),
+          radioServiceProvider.overrideWithValue(RadioService(h.db)),
+          radioCatalogueProvider.overrideWithValue(_catalogue()),
+          radioStationsProvider.overrideWith((ref) => Stream.value(const [])),
+        ],
+        child: const MaterialApp(home: RadioSearchScreen()),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    // Most played first, no query typed.
+    expect(find.text('Offline Jazz'), findsOneWidget);
+    expect(find.text('Deutsche Welle'), findsOneWidget);
+    expect(find.text('Plain Jazz'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'news'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Deutsche Welle'), findsOneWidget);
+    expect(find.text('Offline Jazz'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(h.dispose);
+  });
+
+  test(
+    'browse filters by exact tag and country; top tags are counted',
+    () async {
+      final catalogue = _catalogue();
+      expect((await catalogue.data).topTags.first, 'jazz');
+      expect((await catalogue.browse(tag: 'JAZZ')).map((s) => s.name), [
+        'Offline Jazz',
+        'Plain Jazz',
+      ]);
+      expect(
+        (await catalogue.browse(tag: 'smooth')).map((s) => s.name),
+        isEmpty,
+        reason: 'browse matches whole tags',
+      );
+      expect(
+        (await catalogue.browse(countryCode: 'fr')).single.name,
+        'Plain Jazz',
+      );
+      expect((await catalogue.data).countries, containsAll(['US', 'DE', 'FR']));
+    },
+  );
 
   test('the bundled catalogue asset is valid', () async {
     final data = RadioCatalogue.parse(

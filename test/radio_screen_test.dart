@@ -32,7 +32,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('No stations yet'), findsOneWidget);
 
-      await tester.tap(find.text('Add station'));
+      await tester.tap(find.byTooltip('Add station by link'));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('station-link')),

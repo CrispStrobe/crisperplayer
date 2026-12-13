@@ -198,6 +198,8 @@ class _RemoteLibraryState extends ConsumerState<SyncSettingsScreen> {
                     const PlexSyncPanel(),
                   if (remote.connections.any((c) => c.kind == 'audiobookshelf'))
                     const PlexSyncPanel(kind: 'audiobookshelf'),
+                  if (remote.connections.any((c) => c.kind == 'jellyfin'))
+                    const PlexSyncPanel(kind: 'jellyfin'),
                   if (remote.connections.any((c) => c.kind == 'subsonic'))
                     const PlayReportingPanel(),
                   if (remote.connections.any(

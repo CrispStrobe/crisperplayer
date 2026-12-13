@@ -199,6 +199,7 @@ class JellyfinClient implements AppServerClient {
         'parentId': parent,
         'sortBy': 'ParentIndexNumber,IndexNumber,SortName',
         'fields': 'MediaSources',
+        'enableUserData': 'true',
         'startIndex': '${all.length}',
         'limit': '$pageSize',
       });
@@ -359,6 +360,31 @@ class JellyfinClient implements AppServerClient {
       played: data['Played'] == true,
       at: at,
     );
+  }
+
+  /// The account's saved place in every audio item of a book or album, by
+  /// item id, read with the children in one paged request.
+  Future<Map<String, ({Duration position, bool played, DateTime? at})>>
+  positions(String path) async {
+    final parts = _segments(path);
+    if (parts.isEmpty) throw const FormatException('Not a book path.');
+    if (_userId == null) await _login();
+    return {
+      for (final item in await _children(parts.last))
+        if (_isAudio(item) && item['UserData'] is Map)
+          _text(item['Id']): (
+            position: Duration(
+              microseconds:
+                  ((item['UserData'] as Map)['PlaybackPositionTicks'] as int? ??
+                      0) ~/
+                  10,
+            ),
+            played: (item['UserData'] as Map)['Played'] == true,
+            at: DateTime.tryParse(
+              _text((item['UserData'] as Map)['LastPlayedDate']),
+            ),
+          ),
+    };
   }
 
   /// Saves the account's position in one audio item.

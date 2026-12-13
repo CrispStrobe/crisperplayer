@@ -54,10 +54,27 @@ user without download permission. Checked live:
 - range streaming (206);
 - wrong password;
 - sign-out from the device list (401, then sign-in);
-- saving a track position through `UserItems/{id}/UserData`.
+- saving a track position through `UserItems/{id}/UserData`, and reading
+  it back from the book's track listing.
 
 `test/jellyfin_test.dart` repeats these against a strict fake server, and
 `test/server_live_test.dart` runs them against a real one when
 `CRISPER_LIVE_JELLYFIN_URL`, `_USER` and `_PASSWORD` are set.
 
-Still open: two-device resume through the server's per-track positions.
+## Progress sync
+
+**Cloud, servers & NAS → Jellyfin progress sync** (CLI: `sync-enable ID
+true`, `sync-now`, `sync-resolve BOOK local|remote`) shares your place with
+the server for books and albums streamed or downloaded from it, so another
+device resumes in the right track. Jellyfin keeps a place per audio item:
+
+- **Reading:** the most recently played track (with a saved position, or
+  played to the end) is the book's place. One paged request reads all
+  tracks.
+- **Writing:** the agreed place goes to its track, with the time it was
+  written.
+
+The same three-way merge as Audiobookshelf and Plex applies. Changes on
+both sides wait for your choice, an open book is never moved, and a
+changed track layout stops sync rather than mapping wrongly. There are no
+listening-time uploads for Jellyfin.

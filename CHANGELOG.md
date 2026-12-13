@@ -5,7 +5,8 @@ All notable changes to this project will be documented in this file.
 ## Unreleased
 
 - **Jellyfin**: stream or download audiobooks and albums from your Jellyfin
-  server, respecting its download permission.
+  server, respecting its download permission, and resume on another
+  device through Jellyfin progress sync.
 - **Bookmarks sync** through your encrypted cloud folder: add, edit and
   delete on one device, see it on the others. Offline edits are never lost.
 - **Shortcuts to other services**: keep a title's share link from another

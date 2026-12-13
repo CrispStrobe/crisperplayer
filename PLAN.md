@@ -73,7 +73,8 @@ Select one track per PR after the dependencies are available. These use the user
 > **CP-07 checkpoint.** Jellyfin book and music libraries browse, stream
 > (original file, range-seekable) and download per the account's download
 > permission; revoked sessions sign in again once. Live-checked on Jellyfin
-> 12.4.0 with a restricted user. Two-device resume remains. [Jellyfin](docs/JELLYFIN.md)
+> 12.4.0 with a restricted user. Two devices resume through the server's
+> per-track places with the shared three-way merge. [Jellyfin](docs/JELLYFIN.md)
 
 > **CP-13 checkpoint.** Manual bookmarks sync through encrypted folder sync
 > with stable ids, vector clocks and deletion records. Offline edit/delete and

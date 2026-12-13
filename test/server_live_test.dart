@@ -172,6 +172,11 @@ void main() {
           (await jf.userData(streams.first.path))!.position,
           const Duration(seconds: 7),
         );
+        // The children listing carries the same place, for book resume.
+        final places = await jf.positions(book);
+        final place = places[streams.first.path.split('/').last]!;
+        expect(place.position, const Duration(seconds: 7));
+        expect(place.at, isNotNull);
       },
       skip: configured ? false : 'Set CRISPER_LIVE_JELLYFIN_* to run',
     );

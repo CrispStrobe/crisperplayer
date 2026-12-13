@@ -6,6 +6,7 @@ import 'package:crisperplayer/services/library_service.dart';
 import 'package:crisperplayer/services/server/credential_store.dart';
 import 'package:crisperplayer/services/server/remote_client.dart';
 import 'package:crisperplayer/services/server/remote_library_service.dart';
+import 'package:crisperplayer/services/sync/server_progress_service.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -150,7 +151,13 @@ class _FakeJellyfin {
             );
       final start = int.parse(q['startIndex'] ?? '0');
       return _json(r, {
-        'Items': children.skip(start).take(1).toList(),
+        'Items': [
+          for (final i in children.skip(start).take(1))
+            {
+              ...i,
+              'UserData': userData[i['Id']] ?? {'PlaybackPositionTicks': 0},
+            },
+        ],
         'TotalRecordCount': children.length,
       });
     }
@@ -354,4 +361,56 @@ void main() {
       expect(urls.first.path, endsWith('/Audio/$t1/stream'));
     },
   );
+
+  test('two devices resume the same book in the right track', () async {
+    Future<(ServerProgressService, LibraryService, String)> device() async {
+      final (remote, library) = await service('listener');
+      final id = await remote.stream(
+        remote.connections.single.id,
+        bookPath,
+        'The Long Book',
+      );
+      final sync = ServerProgressService(library, remote, kind: 'jellyfin');
+      addTearDown(sync.shutdown);
+      await sync.setEnabled(remote.connections.single.id, true);
+      return (sync, library, id);
+    }
+
+    final (a, la, ida) = await device();
+    final (b, lb, idb) = await device();
+    final tracks = await la.db.tracksFor(ida);
+    await la.updateProgress(
+      ida,
+      tracks[1].filePath,
+      const Duration(seconds: 5),
+      const Duration(seconds: 35),
+      const Duration(seconds: 60),
+      isPlaying: false,
+    );
+    await a.synchronize();
+    expect(a.issues, isEmpty);
+    expect(server.userData[t2]!['PlaybackPositionTicks'], 50000000);
+    await b.synchronize();
+    expect(b.issues, isEmpty);
+    final placed = (await lb.getBook(idb))!;
+    final bTracks = await lb.db.tracksFor(idb);
+    expect(placed.lastPositionFilePath, bTracks[1].filePath);
+    expect(placed.lastPositionMs, 5000);
+
+    // Moving back to track one is the newer place for the other device.
+    await lb.updateProgress(
+      idb,
+      bTracks[0].filePath,
+      const Duration(seconds: 3),
+      const Duration(seconds: 3),
+      const Duration(seconds: 60),
+      isPlaying: false,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await b.synchronize();
+    await a.synchronize();
+    final back = (await la.getBook(ida))!;
+    expect(back.lastPositionFilePath, tracks[0].filePath);
+    expect(back.lastPositionMs, 3000);
+  });
 }

@@ -4,7 +4,7 @@ import 'package:crisperplayer/services/db/app_database.dart';
 import 'package:crisperplayer/services/library_service.dart';
 import 'package:crisperplayer/services/server/credential_store.dart';
 import 'package:crisperplayer/services/server/remote_library_service.dart';
-import 'package:crisperplayer/services/sync/abs_progress_service.dart';
+import 'package:crisperplayer/services/sync/server_progress_service.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,7 +27,7 @@ class _Device {
   late final Directory dir;
   late final LibraryService library;
   late final RemoteLibraryService remote;
-  late final AbsProgressService sync;
+  late final ServerProgressService sync;
   String? open;
   late String bookId;
 
@@ -39,7 +39,7 @@ class _Device {
       probeDuration: (_) async => const Duration(seconds: 12),
     );
     remote = RemoteLibraryService(library, credentials: _Credentials());
-    sync = AbsProgressService(library, remote, isBookOpen: (id) => id == open);
+    sync = ServerProgressService(library, remote, isBookOpen: (id) => id == open);
     await remote.connect(
       name: 'Shelf',
       kind: 'audiobookshelf',
@@ -159,7 +159,7 @@ void main() {
     expect(server.listeningSeconds, 10);
 
     // A device that lost its sync record uploads again: still one session.
-    final again = AbsProgressService(a.library, a.remote);
+    final again = ServerProgressService(a.library, a.remote);
     final file = File('${a.dir.path}/abs-progress.json');
     await file.delete();
     await again.setEnabled(a.remote.connections.single.id, true);

@@ -1,6 +1,6 @@
 import '../services/sync/folder_progress_service.dart';
 import '../services/sync/plex_progress_service.dart';
-import '../services/sync/abs_progress_service.dart';
+import '../services/sync/server_progress_service.dart';
 import '../services/sync/play_reporting.dart';
 import '../services/server/remote_library_service.dart';
 
@@ -193,8 +193,23 @@ final playReportingProvider = ChangeNotifierProvider<PlayReportingService>((
   return service;
 });
 
-final absProgressProvider = ChangeNotifierProvider<AbsProgressService>((ref) {
-  final service = AbsProgressService(
+final jellyfinProgressProvider = ChangeNotifierProvider<ServerProgressService>((
+  ref,
+) {
+  final service = ServerProgressService(
+    ref.watch(remoteLibraryProvider).library,
+    ref.watch(remoteLibraryProvider),
+    isBookOpen: (id) => ref.read(playbackProvider).currentBookId == id,
+    kind: 'jellyfin',
+  );
+  ref.onDispose(() => service.shutdown());
+  return service;
+});
+
+final absProgressProvider = ChangeNotifierProvider<ServerProgressService>((
+  ref,
+) {
+  final service = ServerProgressService(
     ref.watch(remoteLibraryProvider).library,
     ref.watch(remoteLibraryProvider),
     isBookOpen: (id) => ref.read(playbackProvider).currentBookId == id,

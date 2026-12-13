@@ -8,12 +8,12 @@ import 'package:uuid/uuid.dart';
 
 import '../db/app_database.dart';
 import '../library_service.dart';
-import '../server/audiobookshelf_client.dart';
 import '../server/remote_client.dart';
 import '../server/remote_library_service.dart';
 import 'progress_sync.dart';
 
-/// Opt-in progress exchange with Audiobookshelf (CP-03b), following the
+/// Opt-in progress exchange with Audiobookshelf (CP-03b) or Jellyfin
+/// (CP-07), following the
 /// Plex conventions: a durable three-way merge in which concurrent changes
 /// need a choice (neither the larger position nor the newer clock wins), and
 /// incoming positions never move a book that is open.
@@ -25,12 +25,20 @@ import 'progress_sync.dart';
 /// the server stores sessions by id and sets their listening time, so a
 /// replayed upload never counts time twice. The agreed position is written
 /// after any sessions, so a session can never override it.
-class AbsProgressService extends ChangeNotifier implements ProgressSync {
+///
+/// Jellyfin keeps a position per audio item rather than per book: the most
+/// recently played track (with a position, or played to the end) is the
+/// book's place, and the agreed place is written to its track. Jellyfin has
+/// no listening sessions to upload here.
+class ServerProgressService extends ChangeNotifier implements ProgressSync {
   static const _uuid = Uuid();
   final LibraryService library;
   final RemoteLibraryService remote;
   final bool Function(String) isBookOpen;
   final DateTime Function() now;
+
+  /// `audiobookshelf` or `jellyfin`.
+  final String kind;
   final Map<String, dynamic> _records = {};
 
   /// Connection id → when sync was enabled (ms). Only listening after that
@@ -46,19 +54,25 @@ class AbsProgressService extends ChangeNotifier implements ProgressSync {
   bool _automaticRunning = false;
   bool _disposed = false;
 
-  AbsProgressService(
+  ServerProgressService(
     this.library,
     this.remote, {
     bool Function(String)? isBookOpen,
     DateTime Function()? now,
-  }) : isBookOpen = isBookOpen ?? ((_) => false),
+    this.kind = 'audiobookshelf',
+  }) : assert(kind == 'audiobookshelf' || kind == 'jellyfin'),
+       isBookOpen = isBookOpen ?? ((_) => false),
        now = now ?? DateTime.now;
 
   @override
   Set<String> get enabled => Set.unmodifiable(_enabled.keys);
 
-  Future<File> _file() async =>
-      File('${(await library.storageDirectory()).path}/abs-progress.json');
+  String get _name => kind == 'jellyfin' ? 'Jellyfin' : 'Audiobookshelf';
+
+  Future<File> _file() async => File(
+    '${(await library.storageDirectory()).path}/'
+    '${kind == 'jellyfin' ? 'jellyfin' : 'abs'}-progress.json',
+  );
 
   @override
   Future<void> init() => _loading ??= _load();
@@ -97,10 +111,10 @@ class AbsProgressService extends ChangeNotifier implements ProgressSync {
       await init();
       await remote.init();
       final connection = remote.connections
-          .where((c) => c.id == connectionId && c.kind == 'audiobookshelf')
+          .where((c) => c.id == connectionId && c.kind == kind)
           .firstOrNull;
       if (connection == null) {
-        throw const FormatException('Choose an Audiobookshelf connection.');
+        throw FormatException('Choose a $_name connection.');
       }
       if (enabled) {
         _enabled.putIfAbsent(connectionId, () => now().millisecondsSinceEpoch);
@@ -137,9 +151,9 @@ class AbsProgressService extends ChangeNotifier implements ProgressSync {
               .where(
                 (c) =>
                     _enabled.containsKey(c.id) &&
-                    c.kind == 'audiobookshelf' &&
+                    c.kind == kind &&
                     c.url.toString() == link.serverUrl &&
-                    'audiobookshelf:${c.username}' == link.userId,
+                    '$kind:${c.username}' == link.userId,
               )
               .firstOrNull;
           if (connection == null) continue;
@@ -151,17 +165,12 @@ class AbsProgressService extends ChangeNotifier implements ProgressSync {
           final client = remote.createClient(connection);
           try {
             issues.remove(link.bookId);
-            await _sync(
-              link,
-              connection,
-              client.audiobookshelf!,
-              choice: choice,
-            );
+            await _sync(link, connection, client, choice: choice);
           } catch (error) {
             // HTTP errors are deliberately not echoed: they can include URLs.
             issues[link.bookId] = error is StateError
                 ? error.message.toString()
-                : 'Audiobookshelf sync failed. Local progress is safe; retry '
+                : '$_name sync failed. Local progress is safe; retry '
                       'when the server is available.';
           } finally {
             client.close();
@@ -203,7 +212,7 @@ class AbsProgressService extends ChangeNotifier implements ProgressSync {
   Future<void> _sync(
     RemoteLink link,
     RemoteConnection connection,
-    AudiobookshelfClient client, {
+    RemoteClient client, {
     String? choice,
   }) async {
     final book = await library.getBook(link.bookId);
@@ -245,9 +254,8 @@ class AbsProgressService extends ChangeNotifier implements ProgressSync {
     // sub-second difference is not a different place.
     final localSeconds = (_bookMs(tracks, index, book.lastPositionMs) / 1000)
         .round();
-    final incoming = await client.progress(link.itemId);
-    final remoteSeconds = ((incoming?.position.inMilliseconds ?? 0) / 1000)
-        .round();
+    final incoming = await _read(client, link.itemId, server);
+    final remoteSeconds = ((incoming?.inMilliseconds ?? 0) / 1000).round();
     final sessions = ((previous?['sessions'] as List?) ?? const [])
         .cast<String>()
         .toSet();
@@ -310,16 +318,19 @@ class AbsProgressService extends ChangeNotifier implements ProgressSync {
     }
 
     // Listening since sync was enabled, once per local history row.
+    final abs = client.audiobookshelf;
     final since = _enabled[connection.id] ?? 0;
-    final history =
-        await (library.db.select(library.db.listeningHistory)..where(
-              (h) =>
-                  h.bookId.equals(book.id) &
-                  h.endedAtMs.isNotNull() &
-                  h.startedAtMs.isBiggerOrEqualValue(since) &
-                  h.listenedMs.isBiggerThanValue(0),
-            ))
-            .get();
+    // Jellyfin has no listening sessions to upload.
+    final history = abs == null
+        ? const <ListeningHistoryData>[]
+        : await (library.db.select(library.db.listeningHistory)..where(
+                (h) =>
+                    h.bookId.equals(book.id) &
+                    h.endedAtMs.isNotNull() &
+                    h.startedAtMs.isBiggerOrEqualValue(since) &
+                    h.listenedMs.isBiggerThanValue(0),
+              ))
+              .get();
     var uploaded = false;
     for (final row in history) {
       final id = _uuid.v5(
@@ -327,7 +338,7 @@ class AbsProgressService extends ChangeNotifier implements ProgressSync {
         'crisperplayer:history:${row.id}',
       );
       if (sessions.contains(id)) continue;
-      await client.syncSession(
+      await abs!.syncSession(
         id: id,
         itemPath: link.itemId,
         title: book.title,
@@ -344,20 +355,83 @@ class AbsProgressService extends ChangeNotifier implements ProgressSync {
     }
 
     if (localChanged || uploaded || (incoming == null && agreed > 0)) {
-      await client.setProgress(
+      await _write(
+        client,
         link.itemId,
-        position: Duration(seconds: agreed),
-        duration: Duration(milliseconds: total),
-        finished: book.isFinished,
+        server,
+        Duration(seconds: agreed),
+        Duration(milliseconds: total),
+        book.isFinished,
       );
-      final confirmed = await client.progress(link.itemId);
+      final confirmed = await _read(client, link.itemId, server);
       if (confirmed == null ||
-          (confirmed.position.inMilliseconds / 1000).round() != agreed) {
-        throw StateError('Audiobookshelf did not keep this position. Retry.');
+          (confirmed.inMilliseconds / 1000).round() != agreed) {
+        throw StateError('$_name did not keep this position. Retry.');
       }
     }
     record(agreed);
     conflicts.remove(book.id);
+  }
+
+  /// The server's place in book time, or null if it has none.
+  Future<Duration?> _read(
+    RemoteClient client,
+    String item,
+    List<StreamTrack> server,
+  ) async {
+    final abs = client.audiobookshelf;
+    if (abs != null) return (await abs.progress(item))?.position;
+    final places = await client.jellyfin!.positions(item);
+    ({int index, Duration at, DateTime when})? latest;
+    for (var i = 0; i < server.length; i++) {
+      final place = places[server[i].path.split('/').last];
+      if (place == null || place.at == null) continue;
+      final at = place.played ? server[i].duration! : place.position;
+      if (latest == null || place.at!.isAfter(latest.when)) {
+        latest = (index: i, at: at, when: place.at!);
+      }
+    }
+    if (latest == null) return null;
+    return server
+            .take(latest.index)
+            .fold<Duration>(Duration.zero, (n, t) => n + t.duration!) +
+        latest.at;
+  }
+
+  Future<void> _write(
+    RemoteClient client,
+    String item,
+    List<StreamTrack> server,
+    Duration position,
+    Duration total,
+    bool finished,
+  ) async {
+    final abs = client.audiobookshelf;
+    if (abs != null) {
+      await abs.setProgress(
+        item,
+        position: position,
+        duration: total,
+        finished: finished,
+      );
+      return;
+    }
+    var start = Duration.zero;
+    for (var i = 0; i < server.length; i++) {
+      final end = start + server[i].duration!;
+      if (position < end || i == server.length - 1) {
+        final offset = position - start;
+        final atEnd = offset >= server[i].duration!;
+        await client.jellyfin!.setUserData(
+          server[i].path,
+          position: atEnd ? Duration.zero : offset,
+          played: atEnd,
+          at: now(),
+        );
+        return;
+      }
+      start = end;
+    }
   }
 
   @override

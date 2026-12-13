@@ -6,7 +6,7 @@ import 'services/sync/folder_progress_service.dart';
 import 'services/audio/companion_service.dart';
 import 'services/audio/media_library.dart';
 import 'services/sync/plex_progress_service.dart';
-import 'services/sync/abs_progress_service.dart';
+import 'services/sync/server_progress_service.dart';
 import 'services/sync/play_reporting.dart';
 import 'dart:async';
 import 'dart:io';
@@ -147,12 +147,18 @@ Future<void> main() async {
       isBookOpen: (id) => service.currentBookId == id,
     );
     progressSync.start();
-    final absSync = AbsProgressService(
+    final absSync = ServerProgressService(
       library,
       remote,
       isBookOpen: (id) => service.currentBookId == id,
     );
     absSync.start();
+    final jellyfinSync = ServerProgressService(
+      library,
+      remote,
+      isBookOpen: (id) => service.currentBookId == id,
+      kind: 'jellyfin',
+    )..start();
     final playReports = PlayReportingService(library, remote)
       ..attach(service.stateStream, () => service.currentBookId);
     final folderSync = FolderProgressService(
@@ -186,7 +192,7 @@ Future<void> main() async {
           descriptor: File('${directory.path}/cli.json'),
           remote: remote,
           progressSync: progressSync,
-          absSync: absSync,
+          serverSyncs: [absSync, jellyfinSync],
           playReports: playReports,
           folderSync: folderSync,
           podcasts: podcasts,
@@ -236,6 +242,7 @@ Future<void> main() async {
           remoteLibraryProvider.overrideWith((ref) => remote),
           plexProgressProvider.overrideWith((ref) => progressSync),
           absProgressProvider.overrideWith((ref) => absSync),
+          jellyfinProgressProvider.overrideWith((ref) => jellyfinSync),
           playReportingProvider.overrideWith((ref) => playReports),
           folderProgressProvider.overrideWith((ref) => folderSync),
           shareIntakeProvider.overrideWithValue(shareIntake),

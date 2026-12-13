@@ -11,7 +11,7 @@ import 'radio/station_playlist.dart';
 import '../models/listening_journal.dart';
 import 'sync/folder_progress_service.dart';
 import 'sync/plex_progress_service.dart';
-import 'sync/abs_progress_service.dart';
+import 'sync/server_progress_service.dart';
 import 'sync/play_reporting.dart';
 import 'server/remote_library_service.dart';
 import 'server/smb_check.dart';
@@ -42,7 +42,9 @@ class DesktopControlService {
   final File descriptor;
   final RemoteLibraryService? remote;
   final PlexProgressService? progressSync;
-  final AbsProgressService? absSync;
+
+  /// Audiobookshelf and Jellyfin progress sync, one service per kind.
+  final List<ServerProgressService> serverSyncs;
   final PlayReportingService? playReports;
   final FolderProgressService? folderSync;
   final WaveformService waveforms;
@@ -69,7 +71,7 @@ class DesktopControlService {
     required this.descriptor,
     this.remote,
     this.progressSync,
-    this.absSync,
+    this.serverSyncs = const [],
     this.playReports,
     this.folderSync,
     WaveformService? waveforms,
@@ -420,15 +422,16 @@ class DesktopControlService {
         }
         return reports.status();
       case 'sync-status' || 'sync-enable' || 'sync-now' || 'sync-resolve':
-        // Plex and Audiobookshelf share these commands; each service only
-        // touches books linked to its own enabled connections.
+        // Plex, Audiobookshelf and Jellyfin share these commands; each
+        // service only touches books linked to its own enabled connections.
         final sync = progressSync;
-        final abs = absSync;
-        if (sync == null && abs == null) {
+        if (sync == null && serverSyncs.isEmpty) {
           throw const FormatException('Progress sync is unavailable');
         }
         await sync?.init();
-        await abs?.init();
+        for (final s in serverSyncs) {
+          await s.init();
+        }
         if (command == 'sync-enable') {
           if (args['enabled'] is! bool) {
             throw const FormatException('enabled must be true or false');
@@ -438,7 +441,7 @@ class DesktopControlService {
               .where((c) => c.id == id)
               .firstOrNull
               ?.kind;
-          final target = kind == 'audiobookshelf' ? abs : null;
+          final target = serverSyncs.where((s) => s.kind == kind).firstOrNull;
           if (target != null) {
             await target.setEnabled(id, args['enabled'] as bool);
           } else {
@@ -456,14 +459,16 @@ class DesktopControlService {
           if (reload) await playback.unload();
           try {
             await sync?.synchronize(bookId: id, choice: choice);
-            await abs?.synchronize(bookId: id, choice: choice);
+            for (final s in serverSyncs) {
+              await s.synchronize(bookId: id, choice: choice);
+            }
           } finally {
             if (reload) await playback.loadBook(id!);
           }
         }
         return {
           ...?sync?.status(),
-          if (abs != null) 'audiobookshelf': abs.status(),
+          for (final s in serverSyncs) s.kind: s.status(),
         };
       case 'server-cancel':
         if (remote == null) {

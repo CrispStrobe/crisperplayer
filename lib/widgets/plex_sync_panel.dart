@@ -33,13 +33,17 @@ class _PlexSyncPanelState extends ConsumerState<PlexSyncPanel> {
   }
 
   ProgressSync _service({bool watch = false}) {
-    final abs = widget.kind == 'audiobookshelf';
-    if (watch) {
-      return abs
-          ? ref.watch(absProgressProvider)
-          : ref.watch(plexProgressProvider);
+    final provider = switch (widget.kind) {
+      'audiobookshelf' => absProgressProvider,
+      'jellyfin' => jellyfinProgressProvider,
+      _ => null,
+    };
+    if (provider == null) {
+      return watch
+          ? ref.watch(plexProgressProvider)
+          : ref.read(plexProgressProvider);
     }
-    return abs ? ref.read(absProgressProvider) : ref.read(plexProgressProvider);
+    return watch ? ref.watch(provider) : ref.read(provider);
   }
 
   @override
@@ -56,17 +60,27 @@ class _PlexSyncPanelState extends ConsumerState<PlexSyncPanel> {
         .where((c) => c.kind == widget.kind)
         .toList();
     if (plex.isEmpty) return const SizedBox.shrink();
-    final abs = widget.kind == 'audiobookshelf';
-    final server = abs ? 'Audiobookshelf' : 'Plex';
+    final (server, about) = switch (widget.kind) {
+      'audiobookshelf' => (
+        'Audiobookshelf',
+        'Optional: share listening positions and listening time with Audiobookshelf, for books you stream or downloaded from it.',
+      ),
+      'jellyfin' => (
+        'Jellyfin',
+        'Optional: share listening positions with Jellyfin, for books and albums you stream or downloaded from it. Jellyfin keeps a place per track; the most recently played one is the book’s place.',
+      ),
+      _ => (
+        'Plex',
+        'Optional: share listening positions with Plex. Enable “Store track progress” in your Plex music library.',
+      ),
+    };
     return ExpansionTile(
       title: Text('$server progress sync'),
       children: [
         Padding(
           padding: const EdgeInsets.all(12),
           child: Text(
-            abs
-                ? 'Optional: share listening positions and listening time with Audiobookshelf, for books you stream or downloaded from it. Concurrent changes require a choice. Incoming positions apply after closing the book.'
-                : 'Optional: share listening positions with Plex. Enable “Store track progress” in your Plex music library. Concurrent changes require a choice. Incoming positions apply after closing the book.',
+            '$about Concurrent changes require a choice. Incoming positions apply after closing the book.',
           ),
         ),
         for (final connection in plex)

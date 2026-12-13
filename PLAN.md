@@ -70,6 +70,11 @@ Select one track per PR after the dependencies are available. These use the user
 > public-domain directory data, searched locally by default, rebuilt with
 > `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)
 
+> **CP-08 (offline part).** Subsonic/OpenSubsonic servers browse and
+> download albums as offline music with token or API-key sign-in and the
+> download role respected. Streaming and play reporting wait for CP-02c.
+> [Subsonic](docs/SUBSONIC.md)
+
 > **CP-03a checkpoint.** Audiobookshelf connects as a normal user
 > (password with session renewal, or API key), pages through book
 > libraries, downloads multi-track books once in server order with server

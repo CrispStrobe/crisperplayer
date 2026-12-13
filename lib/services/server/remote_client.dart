@@ -10,6 +10,7 @@ import 'package:crypto/crypto.dart';
 
 import '../../utils/folder_import.dart';
 import 'audiobookshelf_client.dart';
+import 'subsonic_client.dart';
 import 'internxt_session_client.dart';
 
 export 'package:crisp_storage/crisp_storage.dart'
@@ -50,7 +51,7 @@ class RemoteConnection implements shared.RemoteConnection {
   static const cloudKinds = {'filen', 'internxt'};
 
   /// Kinds this app speaks itself over HTTPS (validated like WebDAV).
-  static const appKinds = {'audiobookshelf'};
+  static const appKinds = {'audiobookshelf', 'subsonic'};
   RemoteConnection({
     required String id,
     required String name,
@@ -157,7 +158,7 @@ class RemoteClient {
   final Future<void> Function(String)? onSessionChanged;
   final DateTime Function() clock;
   shared.RemoteClient? _transport;
-  AudiobookshelfClient? _abs;
+  AppServerClient? _abs;
   filen.FilenClient? _filen;
   internxt.InternxtClient? _internxt;
   Directory? _temporary;
@@ -169,7 +170,13 @@ class RemoteClient {
     this.onSessionChanged,
     DateTime Function()? clock,
   }) : clock = clock ?? DateTime.now {
-    if (connection.kind == 'audiobookshelf') {
+    if (connection.kind == 'subsonic') {
+      _abs = SubsonicClient(
+        base: connection.url,
+        username: connection.username,
+        secret: connection.secret,
+      );
+    } else if (connection.kind == 'audiobookshelf') {
       _abs = AudiobookshelfClient(
         base: connection.url,
         username: connection.username,
@@ -320,9 +327,9 @@ class RemoteClient {
     return name;
   }
 
-  /// Title, author and chapters for an Audiobookshelf book; null for every
-  /// other kind of connection.
-  Future<AudiobookshelfBook?> serverBook(String path) async => _abs?.book(path);
+  /// Title, author and chapters from an Audiobookshelf or Subsonic server;
+  /// null for every other kind of connection.
+  Future<ServerBook?> serverBook(String path) async => _abs?.book(path);
 
   Future<List<shared.RemoteEntry>> browse(String path) async {
     if (_abs != null) return _abs!.browse(path);

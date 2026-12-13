@@ -1,0 +1,303 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crisperplayer/services/db/app_database.dart';
+import 'package:crisperplayer/services/library_service.dart';
+import 'package:crisperplayer/services/server/credential_store.dart';
+import 'package:crisperplayer/services/server/remote_client.dart';
+import 'package:crisperplayer/services/server/remote_library_service.dart';
+import 'package:crypto/crypto.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _Credentials implements ServerCredentialStore {
+  String? value;
+  @override
+  Future<String?> read() async => value;
+  @override
+  Future<void> write(String value) async => this.value = value;
+  @override
+  Future<void> delete() async => value = null;
+}
+
+/// A Navidrome-like OpenSubsonic server answering JSON, with salted token
+/// sign-in, API keys and a per-account download role.
+class _FakeSubsonic {
+  late HttpServer server;
+  String get base => 'http://127.0.0.1:${server.port}';
+  final queries = <Map<String, String>>[];
+  var canDownload = true;
+
+  Future<void> start() async {
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen(_handle);
+  }
+
+  Future<void> stop() => server.close(force: true);
+
+  void _answer(HttpRequest r, Map<String, Object?> body) {
+    r.response
+      ..headers.contentType = ContentType.json
+      ..write(
+        jsonEncode({
+          'subsonic-response': {
+            'status': body.containsKey('error') ? 'failed' : 'ok',
+            'version': '1.16.1',
+            'openSubsonic': true,
+            ...body,
+          },
+        }),
+      );
+    r.response.close();
+  }
+
+  bool _signedIn(Map<String, String> q) {
+    if (q['apiKey'] != null) return q['apiKey'] == 'key-1';
+    final salt = q['s'] ?? '';
+    return q['u'] == 'reader' &&
+        salt.length >= 6 &&
+        q['t'] == md5.convert(utf8.encode('pw$salt')).toString();
+  }
+
+  Future<void> _handle(HttpRequest r) async {
+    final q = r.uri.queryParameters;
+    queries.add(q);
+    final method = r.uri.path.replaceFirst('/music/rest/', '');
+    if (q['f'] != 'json' || q['c'] == null || q['v'] == null) {
+      r.response.statusCode = 400;
+      await r.response.close();
+      return;
+    }
+    if (!_signedIn(q)) {
+      return _answer(r, {
+        'error': {
+          'code': q['apiKey'] != null ? 44 : 40,
+          'message': 'Wrong username or password',
+        },
+      });
+    }
+    switch (method) {
+      case 'getArtists':
+        return _answer(r, {
+          'artists': {
+            'index': [
+              {
+                'name': 'B',
+                'artist': [
+                  {'id': 'ar1', 'name': 'Band One'},
+                ],
+              },
+              // A single artist sent as an object, as some servers do.
+              {
+                'name': 'Z',
+                'artist': {'id': 'ar2', 'name': 'Zed'},
+              },
+            ],
+          },
+        });
+      case 'getArtist':
+        return _answer(r, {
+          'artist': {
+            'id': q['id'],
+            'album': [
+              {'id': 'al2', 'name': 'Later', 'year': 2020},
+              {'id': 'al1', 'name': 'Debut', 'year': 2001},
+            ],
+          },
+        });
+      case 'getAlbum':
+        return _answer(r, {
+          'album': {
+            'id': q['id'],
+            'name': 'Debut',
+            'artist': 'Band One',
+            'song': [
+              {
+                'id': 'so3',
+                'title': 'Disc Two Opener',
+                'track': 1,
+                'discNumber': 2,
+                'suffix': 'flac',
+              },
+              {
+                'id': 'so2',
+                'title': 'Second',
+                'track': 2,
+                'discNumber': 1,
+                'suffix': 'mp3',
+                'size': 3,
+              },
+              {
+                'id': 'so1',
+                'title': 'First/Song',
+                'track': 1,
+                'discNumber': 1,
+                'suffix': 'mp3',
+              },
+            ],
+          },
+        });
+      case 'download':
+        if (!canDownload) {
+          return _answer(r, {
+            'error': {'code': 50, 'message': 'User not authorized'},
+          });
+        }
+        r.response
+          ..headers.contentType = ContentType('audio', 'mpeg')
+          ..add(utf8.encode(q['id']!));
+        await r.response.close();
+        return;
+    }
+    return _answer(r, {
+      'error': {'code': 70, 'message': 'Not found'},
+    });
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = null;
+  late _FakeSubsonic server;
+
+  setUp(() async {
+    server = _FakeSubsonic();
+    await server.start();
+  });
+  tearDown(() => server.stop());
+
+  RemoteConnection connection({String user = 'reader', String secret = 'pw'}) =>
+      RemoteConnection(
+        id: 'sub',
+        name: 'Navidrome',
+        kind: 'subsonic',
+        url: '${server.base}/music/',
+        username: user,
+        secret: secret,
+        allowLocalHttp: true,
+      );
+
+  test('browses artists, albums by year and songs by disc and track', () async {
+    final client = RemoteClient(connection());
+    addTearDown(client.close);
+    final artists = await client.browse('');
+    expect(artists.map((e) => e.name), ['Band One', 'Zed']);
+    final albums = await client.browse(artists.first.path);
+    expect(albums.map((e) => e.name), ['Debut (2001)', 'Later (2020)']);
+    final songs = await client.browse(albums.first.path);
+    expect(songs.map((e) => e.name), [
+      '01 First-Song.mp3',
+      '02 Second.mp3',
+      '01 Disc Two Opener.flac',
+    ]);
+    expect(songs.first.path, '/ar1/al1/so1');
+  });
+
+  test('the password never travels; each request has a fresh salt', () async {
+    final client = RemoteClient(connection());
+    addTearDown(client.close);
+    await client.browse('');
+    await client.browse('/ar1');
+    expect(server.queries.any((q) => q.values.contains('pw')), isFalse);
+    expect(server.queries[0]['s'], isNot(server.queries[1]['s']));
+  });
+
+  test('wrong passwords and API keys are reported; API keys work', () async {
+    final wrong = RemoteClient(connection(secret: 'nope'));
+    addTearDown(wrong.close);
+    await expectLater(
+      wrong.browse(''),
+      throwsA(
+        isA<RemoteException>().having(
+          (e) => e.message,
+          'message',
+          contains('username or password'),
+        ),
+      ),
+    );
+    final key = RemoteClient(connection(user: '', secret: 'key-1'));
+    addTearDown(key.close);
+    expect(await key.browse(''), hasLength(2));
+    final badKey = RemoteClient(connection(user: '', secret: 'key-2'));
+    addTearDown(badKey.close);
+    await expectLater(
+      badKey.browse(''),
+      throwsA(
+        isA<RemoteException>().having(
+          (e) => e.message,
+          'message',
+          contains('API key'),
+        ),
+      ),
+    );
+  });
+
+  Future<(RemoteLibraryService, AppDatabase, LibraryService)> service() async {
+    final dir = await Directory.systemTemp.createTemp('subsonic_import_');
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final library = LibraryService(
+      db,
+      storageDirectory: () async => dir,
+      probeDuration: (_) async => const Duration(seconds: 10),
+    );
+    final remote = RemoteLibraryService(library, credentials: _Credentials());
+    addTearDown(() async {
+      remote.dispose();
+      await db.close();
+      await dir.delete(recursive: true);
+    });
+    await remote.connect(
+      name: 'Navidrome',
+      kind: 'subsonic',
+      url: '${server.base}/music/',
+      username: 'reader',
+      secret: 'pw',
+      allowLocalHttp: true,
+    );
+    return (remote, db, library);
+  }
+
+  test('an album imports once as music in disc and track order', () async {
+    final (remote, db, library) = await service();
+    final id = remote.connections.single.id;
+    final bookId = await remote.download(id, '/ar1/al1', 'Debut (2001)');
+    final book = (await library.getBook(bookId))!;
+    expect(book.mediaType, 'music');
+    expect(book.title, 'Debut', reason: 'server album name, not the label');
+    expect(book.author, 'Band One');
+    final paths = (jsonDecode(book.filePathsJson) as List).cast<String>();
+    expect(
+      [for (final p in paths) await File(p).readAsString()],
+      ['so1', 'so2', 'so3'],
+    );
+    final downloads = server.queries.where((q) => q.containsKey('id')).length;
+    expect(await remote.download(id, '/ar1/al1', 'again'), bookId);
+    expect(server.queries.where((q) => q.containsKey('id')).length, downloads);
+  });
+
+  test('an account without the download role gets a clear refusal', () async {
+    final (remote, db, _) = await service();
+    server.canDownload = false;
+    await expectLater(
+      remote.download(remote.connections.single.id, '/ar1/al1', 'Debut'),
+      throwsA(
+        isA<RemoteException>().having(
+          (e) => e.message,
+          'message',
+          contains('may listen but not download'),
+        ),
+      ),
+    );
+    expect(await db.select(db.books).get(), isEmpty);
+  });
+
+  test('paths are validated before any request', () async {
+    final client = RemoteClient(connection());
+    addTearDown(client.close);
+    await expectLater(
+      client.browse('/ar1/../x'),
+      throwsA(isA<FormatException>()),
+    );
+    expect(server.queries, isEmpty);
+  });
+}

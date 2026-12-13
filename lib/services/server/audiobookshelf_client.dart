@@ -5,17 +5,9 @@ import 'dart:io';
 import 'package:crisp_storage/crisp_storage.dart' as shared;
 import 'package:http/http.dart' as http;
 
-/// What the server knows about one book, applied after its tracks import.
-class AudiobookshelfBook {
-  final String title;
-  final String author;
-  final List<({Duration start, Duration end, String title})> chapters;
-  const AudiobookshelfBook({
-    required this.title,
-    required this.author,
-    required this.chapters,
-  });
-}
+import 'server_book.dart';
+
+export 'server_book.dart';
 
 /// A normal Audiobookshelf user account, browsed like a folder tree:
 /// `/` lists book libraries, `/<library>` its books (fetched in pages),
@@ -26,7 +18,7 @@ class AudiobookshelfBook {
 /// in again. Without a username, the secret is an API key or legacy token
 /// sent as `Authorization: Bearer`. Tokens live only in memory; the password
 /// or key stays in the platform credential store with the connection.
-class AudiobookshelfClient {
+class AudiobookshelfClient implements AppServerClient {
   static const pageSize = 100;
   static final _id = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
 
@@ -50,6 +42,7 @@ class AudiobookshelfClient {
        ),
        _http = client ?? http.Client();
 
+  @override
   void close() {
     _closed = true;
     _http.close();
@@ -193,6 +186,7 @@ class AudiobookshelfClient {
   static String _text(Object? value) =>
       value is String ? value.replaceAll(RegExp(r'\s+'), ' ').trim() : '';
 
+  @override
   Future<List<shared.RemoteEntry>> browse(String path) async {
     final parts = _segments(path);
     switch (parts.length) {
@@ -310,11 +304,13 @@ class AudiobookshelfClient {
     ];
   }
 
+  @override
   Future<List<shared.RemoteEntry>> tracks(String path) async =>
       (await browse(path)).where((e) => e.type == 'file').toList();
 
   /// Title, author and chapters of the book at `/<library>/<item>`.
-  Future<AudiobookshelfBook> book(String path) async {
+  @override
+  Future<ServerBook> book(String path) async {
     final parts = _segments(path);
     if (parts.length < 2) throw const FormatException('Not a book path.');
     final item = await _item(parts[1]);
@@ -340,7 +336,7 @@ class AudiobookshelfClient {
       }
       chapters.sort((a, b) => a.start.compareTo(b.start));
     }
-    return AudiobookshelfBook(
+    return ServerBook(
       title: meta is Map ? _text(meta['title']) : '',
       author: meta is Map
           ? (names(meta['authors']).isNotEmpty
@@ -353,6 +349,7 @@ class AudiobookshelfClient {
 
   /// Downloads one audio file. Accounts without the download permission get
   /// a clear refusal (the server answers 403).
+  @override
   Future<void> download(
     String path,
     File output, {

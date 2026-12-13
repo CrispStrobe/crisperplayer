@@ -544,17 +544,29 @@ class RemoteLibraryService extends ChangeNotifier {
       _checkPaused();
       job.phase = 'importing';
       _changed();
-      importedId = await library.importFiles(
-        files,
-        title: job.file ? p.basenameWithoutExtension(job.title) : job.title,
-        author: job.author.isEmpty ? null : job.author,
-      );
+      final serverBook = job.file ? null : await client.serverBook(job.path);
+      importedId = serverBook?.music == true
+          ? await library.importMusic(
+              files,
+              albumTitle: serverBook!.title.isEmpty
+                  ? job.title
+                  : serverBook.title,
+              artist: serverBook.author.isEmpty
+                  ? (job.author.isEmpty ? null : job.author)
+                  : serverBook.author,
+            )
+          : await library.importFiles(
+              files,
+              title: job.file
+                  ? p.basenameWithoutExtension(job.title)
+                  : job.title,
+              author: job.author.isEmpty ? null : job.author,
+            );
       if (importedId == null) {
         throw const RemoteException('No book was imported.');
       }
-      if (!job.file) {
-        final serverBook = await client.serverBook(job.path);
-        if (serverBook != null) await _applyServerBook(importedId, serverBook);
+      if (serverBook != null && !serverBook.music) {
+        await _applyServerBook(importedId, serverBook);
       }
       await db
           .into(db.remoteLinks)
@@ -584,7 +596,7 @@ class RemoteLibraryService extends ChangeNotifier {
 
   /// Uses the server's title, author and chapters (in book time, mapped to
   /// the downloaded track each one starts in) for an Audiobookshelf book.
-  Future<void> _applyServerBook(String bookId, AudiobookshelfBook info) async {
+  Future<void> _applyServerBook(String bookId, ServerBook info) async {
     final db = library.db;
     await library.editBook(bookId, {
       if (info.title.isNotEmpty) 'title': info.title,

@@ -8,6 +8,9 @@ All notable changes to this project will be documented in this file.
   key), browse book libraries page by page, and download a book's tracks in
   server order with its title, authors and chapters. Downloads happen once;
   listen-only accounts get a clear refusal. Shared with the CLI.
+- **Navidrome / Subsonic** servers: browse artists, albums and songs and
+  download albums as offline music (salted-token or API-key sign-in; the
+  password is never sent). Accounts without the download role are told so.
 - **Podcast automatic downloads** per show, on refresh, newest first (three
   per show and refresh), within a storage limit set in Settings (default
   1 GB, usage shown); nothing is deleted automatically. CLI: `podcast-auto`.

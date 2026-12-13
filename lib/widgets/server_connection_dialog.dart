@@ -95,6 +95,10 @@ class _ServerConnectionDialogState extends State<ServerConnectionDialog> {
                     value: 'audiobookshelf',
                     child: Text('Audiobookshelf'),
                   ),
+                  DropdownMenuItem(
+                    value: 'subsonic',
+                    child: Text('Navidrome / Subsonic'),
+                  ),
                   DropdownMenuItem(value: 'filen', child: Text('Filen')),
                   DropdownMenuItem(value: 'internxt', child: Text('Internxt')),
                   DropdownMenuItem(
@@ -143,7 +147,7 @@ class _ServerConnectionDialogState extends State<ServerConnectionDialog> {
                   decoration: InputDecoration(
                     labelText: _kind == 'smb'
                         ? r'Username (or DOMAIN\user)'
-                        : _kind == 'audiobookshelf'
+                        : _kind == 'audiobookshelf' || _kind == 'subsonic'
                         ? 'Username (empty when using an API key)'
                         : _cloud
                         ? 'Email'
@@ -159,7 +163,7 @@ class _ServerConnectionDialogState extends State<ServerConnectionDialog> {
                 decoration: InputDecoration(
                   labelText: _kind == 'plex'
                       ? 'X-Plex-Token'
-                      : _kind == 'audiobookshelf'
+                      : _kind == 'audiobookshelf' || _kind == 'subsonic'
                       ? 'Password, or API key'
                       : 'Password / app password',
                 ),
@@ -226,7 +230,15 @@ class _ServerConnectionDialogState extends State<ServerConnectionDialog> {
                   'The password or key stays in this device\'s secure '
                   'storage.',
                 ),
+              if (_kind == 'subsonic')
+                const Text(
+                  'Navidrome, Gonic, Airsonic and other Subsonic-compatible '
+                  'music servers. Albums download as offline music if the '
+                  'account may download. The password is never sent: each '
+                  'request carries a salted token.',
+                ),
               if (_kind == 'plex' ||
+                  _kind == 'subsonic' ||
                   _kind == 'webdav' ||
                   _kind == 'nextcloud' ||
                   _kind == 'audiobookshelf')

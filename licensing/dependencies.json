@@ -4029,7 +4029,7 @@
     {
       "package": "crisperplayer",
       "path": "ios/RunnerTests/RunnerTests.swift",
-      "sha256": "718ecb17ce34d5495b16e001cff1ccc8e738aefd2cd3bb93bd8be3c611c4084b",
+      "sha256": "5379f953b1023d3f211f44810ac56fc0b2d9e5cc1b082bd8525e9a37056142b5",
       "platforms": [
         "ios"
       ]
@@ -4065,7 +4065,7 @@
     {
       "package": "crisperplayer",
       "path": "macos/RunnerTests/RunnerTests.swift",
-      "sha256": "7adc72910792bf0b6702fa8803bd099e3f3de0de1d08aae5e79c4223350b7181",
+      "sha256": "689c6214d64f8a59b37e046b13c1065376bc3c0100badc16f97d4a33ad17665b",
       "platforms": [
         "macos"
       ]

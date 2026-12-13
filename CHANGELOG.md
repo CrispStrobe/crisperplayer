@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Radio station gallery**: type to filter instantly by name or genre;
+  filter by region (with flags), language and minimum bitrate; sort by
+  popularity, name or quality; HTTPS only. Stations show badges for country,
+  connection (HTTPS/HTTP), format, bitrate/quality and HLS, and tapping one
+  opens its details. Saved stations keep these details (schema 12); stations
+  added by link record the format and bitrate their stream announces.
+  Optional station logos (Settings, off by default; loaded from the stations'
+  own servers).
+- Fixed stations that stayed on "Connecting…" while already playing: an
+  advancing position now counts as playing.
+- iOS onboarding no longer asks for Android-only notification and audio-file
+  permissions, which iOS could never grant (and which therefore never
+  appeared in Settings). It explains that iOS asks for Local Network access
+  when you first connect to a NAS or Plex server.
 - Added **LibriVox** search and import (CP-05): search public-domain
   audiobooks by title or author with a language filter, see readers,
   translators and the catalog link, and add a project as one offline

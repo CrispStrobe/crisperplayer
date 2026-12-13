@@ -1,6 +1,7 @@
 // Builds assets/radio/stations.tsv.gz, the bundled offline station catalogue,
 // from the Radio Browser directory. Its station data is public domain
-// ("Data license: public domain"); no logos or broadcast content are bundled.
+// ("Data license: public domain"). Only the *address* of each station's own
+// logo is kept (HTTPS only); no logo images or broadcast content are bundled.
 //
 //   dart run tool/build_radio_catalogue.dart [--limit 30000] [--input FILE]
 //
@@ -25,6 +26,7 @@ const columns = [
   'codec',
   'bitrate',
   'hls',
+  'favicon',
 ];
 
 Future<void> main(List<String> args) async {
@@ -106,6 +108,7 @@ Future<void> main(List<String> args) async {
         clean(s['codec']),
         clean(s['bitrate']),
         s['hls'] == 1 ? '1' : '',
+        _logo(clean(s['favicon'])),
       ].join('\t'),
     );
   }
@@ -127,4 +130,17 @@ Future<void> main(List<String> args) async {
     'Wrote ${rows.length} stations (${await file.length() ~/ 1024} KiB) '
     'to $_output, snapshot $today',
   );
+}
+
+/// A station's own logo address, kept only when it is a plain HTTPS URL.
+String _logo(String value) {
+  final uri = Uri.tryParse(value);
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      value.length > 300) {
+    return '';
+  }
+  return value;
 }

@@ -52,6 +52,33 @@ reopens the most recent audiobook.
 - The sleep timer offers its duration presets. End-of-chapter/track modes are
   hidden, because a live stream has no such boundary.
 - Opening a book or album, or **Close radio**, leaves the station.
+- Some streams keep the native player in "buffering" while audio is already
+  audible (seen on iOS with several AAC/ICY stations). When the playback
+  position keeps advancing, the station is shown as playing; if it stops
+  advancing for three seconds, "Connecting…" returns.
+
+## Station details, badges and logos
+
+Every station, in the gallery and in **My stations**, shows compact badges:
+country flag and code, a lock for an encrypted (HTTPS) stream or a red
+**HTTP** badge, the audio format (MP3, AAC, OGG, OPUS, FLAC), the bitrate with
+a quality hint (High, Standard or Low; AAC and Opus count as about 1.5× as
+efficient as MP3), and **HLS** for adaptive streams. Tapping a gallery station,
+or the info button of a saved one, opens its details: connection, format,
+quality, country, languages, genres, the stream link (copyable) and website.
+
+Saved stations keep these details (schema 12 adds `codec`, `bitrate`, `hls`,
+`country_code`, `language`, `tags`, `logo_url` and `directory_uuid`). A station
+added by link records what its stream announces: the format from the
+`Content-Type` and the bitrate from `icy-br`. Saving a known stream again
+fills only what is still unknown. Older backups restore with empty details.
+
+**Logos.** Radio Browser lists the address of each station's own logo, kept
+only when it is HTTPS (about 17,500 of the 30,000 bundled stations). The logos
+themselves are the stations' marks, not openly licensed, so none are bundled
+or cached on disk. **Settings → Show radio station logos** (off by default)
+loads them from the stations' servers, which then see the listener's IP
+address; otherwise a colored initial stands in.
 
 ## AirPlay
 
@@ -111,10 +138,27 @@ Apple builds set `NSAllowsArbitraryLoadsForMedia` so that plain-HTTP stations
 can play. This exception covers AVFoundation media loads only, not other app
 traffic. Android already permits cleartext traffic for local servers.
 
+## Browsing and filters
+
+**Browse stations** opens on the most played stations. Typing narrows the list
+as you go, matching every word against station names and genres (offline,
+about 120 ms after the last key; online, after a 600 ms pause so each
+keystroke is not a request). Filters combine:
+
+- **Region**: your device region first, then every country in the catalogue,
+  by number of stations, with flags;
+- **Language**: languages with at least five stations;
+- **Quality**: at least 64, 128, 192 or 320 kbps;
+- **Sort**: most played, name, or best quality;
+- **HTTPS only**, and a row of the most common genres.
+
+The same filter drives the offline catalogue and the online directory
+(`countrycode`, `language`, `tag`, `bitrateMin`, `is_https`, `order`).
+
 ## Offline catalogue
 
-**Find stations** searches a bundled snapshot by default: the 30,000 most
-played stations that passed the directory's last check (about 2.3 MB,
+**Browse stations** uses a bundled snapshot by default: the 30,000 most
+played stations that passed the directory's last check (about 2.8 MB,
 `assets/radio/stations.tsv.gz`, a gzip TSV with a `#snapshot` date). Searching
 it sends nothing; only a station you play is contacted, and the directory is
 not told about the play. Switch to **Online directory** (CLI: `--online`) for
@@ -177,7 +221,8 @@ concerns the bundled desktop decoder, which radio does not use.
 
 ## Stored data
 
-Schema version 9 adds `radio_stations`: id, name, stream URL, optional
+Schema version 12 adds format, quality, region, language, genre, logo address
+and directory id to stations (see above). Schema version 9 adds `radio_stations`: id, name, stream URL, optional
 homepage, favorite flag, added time and last played time. Metadata backups
 include stations (`radioStations`). A restore validates every row and rejects
 non-HTTP(S) locators and locators with embedded credentials.

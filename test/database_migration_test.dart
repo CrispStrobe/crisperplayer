@@ -6,7 +6,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  for (final prior in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+  for (final prior in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) {
     test(
       'version-$prior library upgrades without losing books or bookmarks',
       () async {
@@ -38,6 +38,22 @@ void main() {
             ),
           );
           // Reconstruct the actual older schema, including pre-coverage v5.
+          if (prior >= 9 && prior < 12) {
+            for (final column in [
+              'codec',
+              'bitrate',
+              'hls',
+              'country_code',
+              'language',
+              'tags',
+              'logo_url',
+              'directory_uuid',
+            ]) {
+              await db.customStatement(
+                'ALTER TABLE radio_stations DROP COLUMN $column',
+              );
+            }
+          }
           if (prior < 11) {
             await db.customStatement('DROP TABLE catalog_imports');
           }
@@ -89,6 +105,13 @@ void main() {
             }
           }
           if (prior == 1) await db.customStatement('DROP TABLE book_tracks');
+          if (prior >= 9) {
+            await db.customStatement(
+              "INSERT INTO radio_stations (id, name, stream_url, homepage, "
+              "favorite, added_at_ms) VALUES "
+              "('s', 'Old FM', 'https://radio.example/live', '', 1, 1)",
+            );
+          }
           await db.customStatement('PRAGMA user_version = $prior');
           await db.close();
           db = AppDatabase.forTesting(NativeDatabase(file));
@@ -103,8 +126,15 @@ void main() {
           final version = await db
               .customSelect('PRAGMA user_version')
               .getSingle();
-          expect(version.read<int>('user_version'), 11);
-          expect(await db.select(db.radioStations).get(), isEmpty);
+          expect(version.read<int>('user_version'), 12);
+          final stations = await db.select(db.radioStations).get();
+          if (prior >= 9) {
+            expect(stations.single.name, 'Old FM');
+            expect(stations.single.codec, '');
+            expect(stations.single.bitrate, 0);
+          } else {
+            expect(stations, isEmpty);
+          }
           expect(migrated.mediaType, 'audiobook');
           expect(migrated.albumArtist, '');
           expect(await db.select(db.listeningJournal).get(), isEmpty);

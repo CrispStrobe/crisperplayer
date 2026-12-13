@@ -5477,6 +5477,99 @@ class $RadioStationsTable extends RadioStations
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _codecMeta = const VerificationMeta('codec');
+  @override
+  late final GeneratedColumn<String> codec = GeneratedColumn<String>(
+    'codec',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _bitrateMeta = const VerificationMeta(
+    'bitrate',
+  );
+  @override
+  late final GeneratedColumn<int> bitrate = GeneratedColumn<int>(
+    'bitrate',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _hlsMeta = const VerificationMeta('hls');
+  @override
+  late final GeneratedColumn<bool> hls = GeneratedColumn<bool>(
+    'hls',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("hls" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _countryCodeMeta = const VerificationMeta(
+    'countryCode',
+  );
+  @override
+  late final GeneratedColumn<String> countryCode = GeneratedColumn<String>(
+    'country_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _languageMeta = const VerificationMeta(
+    'language',
+  );
+  @override
+  late final GeneratedColumn<String> language = GeneratedColumn<String>(
+    'language',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _tagsMeta = const VerificationMeta('tags');
+  @override
+  late final GeneratedColumn<String> tags = GeneratedColumn<String>(
+    'tags',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _logoUrlMeta = const VerificationMeta(
+    'logoUrl',
+  );
+  @override
+  late final GeneratedColumn<String> logoUrl = GeneratedColumn<String>(
+    'logo_url',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _directoryUuidMeta = const VerificationMeta(
+    'directoryUuid',
+  );
+  @override
+  late final GeneratedColumn<String> directoryUuid = GeneratedColumn<String>(
+    'directory_uuid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -5486,6 +5579,14 @@ class $RadioStationsTable extends RadioStations
     favorite,
     addedAtMs,
     lastPlayedAtMs,
+    codec,
+    bitrate,
+    hls,
+    countryCode,
+    language,
+    tags,
+    logoUrl,
+    directoryUuid,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -5549,6 +5650,60 @@ class $RadioStationsTable extends RadioStations
         ),
       );
     }
+    if (data.containsKey('codec')) {
+      context.handle(
+        _codecMeta,
+        codec.isAcceptableOrUnknown(data['codec']!, _codecMeta),
+      );
+    }
+    if (data.containsKey('bitrate')) {
+      context.handle(
+        _bitrateMeta,
+        bitrate.isAcceptableOrUnknown(data['bitrate']!, _bitrateMeta),
+      );
+    }
+    if (data.containsKey('hls')) {
+      context.handle(
+        _hlsMeta,
+        hls.isAcceptableOrUnknown(data['hls']!, _hlsMeta),
+      );
+    }
+    if (data.containsKey('country_code')) {
+      context.handle(
+        _countryCodeMeta,
+        countryCode.isAcceptableOrUnknown(
+          data['country_code']!,
+          _countryCodeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('language')) {
+      context.handle(
+        _languageMeta,
+        language.isAcceptableOrUnknown(data['language']!, _languageMeta),
+      );
+    }
+    if (data.containsKey('tags')) {
+      context.handle(
+        _tagsMeta,
+        tags.isAcceptableOrUnknown(data['tags']!, _tagsMeta),
+      );
+    }
+    if (data.containsKey('logo_url')) {
+      context.handle(
+        _logoUrlMeta,
+        logoUrl.isAcceptableOrUnknown(data['logo_url']!, _logoUrlMeta),
+      );
+    }
+    if (data.containsKey('directory_uuid')) {
+      context.handle(
+        _directoryUuidMeta,
+        directoryUuid.isAcceptableOrUnknown(
+          data['directory_uuid']!,
+          _directoryUuidMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -5586,6 +5741,38 @@ class $RadioStationsTable extends RadioStations
         DriftSqlType.int,
         data['${effectivePrefix}last_played_at_ms'],
       ),
+      codec: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}codec'],
+      )!,
+      bitrate: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bitrate'],
+      )!,
+      hls: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}hls'],
+      )!,
+      countryCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}country_code'],
+      )!,
+      language: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}language'],
+      )!,
+      tags: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tags'],
+      )!,
+      logoUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}logo_url'],
+      )!,
+      directoryUuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}directory_uuid'],
+      )!,
     );
   }
 
@@ -5603,6 +5790,22 @@ class RadioStation extends DataClass implements Insertable<RadioStation> {
   final bool favorite;
   final int addedAtMs;
   final int? lastPlayedAtMs;
+
+  /// What the directory or the stream itself reported (schema 12); empty or
+  /// zero when unknown.
+  final String codec;
+  final int bitrate;
+  final bool hls;
+  final String countryCode;
+  final String language;
+
+  /// Comma-separated genre tags.
+  final String tags;
+
+  /// The station's own logo address (HTTPS only). Loaded only when the
+  /// listener turns on station logos.
+  final String logoUrl;
+  final String directoryUuid;
   const RadioStation({
     required this.id,
     required this.name,
@@ -5611,6 +5814,14 @@ class RadioStation extends DataClass implements Insertable<RadioStation> {
     required this.favorite,
     required this.addedAtMs,
     this.lastPlayedAtMs,
+    required this.codec,
+    required this.bitrate,
+    required this.hls,
+    required this.countryCode,
+    required this.language,
+    required this.tags,
+    required this.logoUrl,
+    required this.directoryUuid,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -5624,6 +5835,14 @@ class RadioStation extends DataClass implements Insertable<RadioStation> {
     if (!nullToAbsent || lastPlayedAtMs != null) {
       map['last_played_at_ms'] = Variable<int>(lastPlayedAtMs);
     }
+    map['codec'] = Variable<String>(codec);
+    map['bitrate'] = Variable<int>(bitrate);
+    map['hls'] = Variable<bool>(hls);
+    map['country_code'] = Variable<String>(countryCode);
+    map['language'] = Variable<String>(language);
+    map['tags'] = Variable<String>(tags);
+    map['logo_url'] = Variable<String>(logoUrl);
+    map['directory_uuid'] = Variable<String>(directoryUuid);
     return map;
   }
 
@@ -5638,6 +5857,14 @@ class RadioStation extends DataClass implements Insertable<RadioStation> {
       lastPlayedAtMs: lastPlayedAtMs == null && nullToAbsent
           ? const Value.absent()
           : Value(lastPlayedAtMs),
+      codec: Value(codec),
+      bitrate: Value(bitrate),
+      hls: Value(hls),
+      countryCode: Value(countryCode),
+      language: Value(language),
+      tags: Value(tags),
+      logoUrl: Value(logoUrl),
+      directoryUuid: Value(directoryUuid),
     );
   }
 
@@ -5654,6 +5881,14 @@ class RadioStation extends DataClass implements Insertable<RadioStation> {
       favorite: serializer.fromJson<bool>(json['favorite']),
       addedAtMs: serializer.fromJson<int>(json['addedAtMs']),
       lastPlayedAtMs: serializer.fromJson<int?>(json['lastPlayedAtMs']),
+      codec: serializer.fromJson<String>(json['codec']),
+      bitrate: serializer.fromJson<int>(json['bitrate']),
+      hls: serializer.fromJson<bool>(json['hls']),
+      countryCode: serializer.fromJson<String>(json['countryCode']),
+      language: serializer.fromJson<String>(json['language']),
+      tags: serializer.fromJson<String>(json['tags']),
+      logoUrl: serializer.fromJson<String>(json['logoUrl']),
+      directoryUuid: serializer.fromJson<String>(json['directoryUuid']),
     );
   }
   @override
@@ -5667,6 +5902,14 @@ class RadioStation extends DataClass implements Insertable<RadioStation> {
       'favorite': serializer.toJson<bool>(favorite),
       'addedAtMs': serializer.toJson<int>(addedAtMs),
       'lastPlayedAtMs': serializer.toJson<int?>(lastPlayedAtMs),
+      'codec': serializer.toJson<String>(codec),
+      'bitrate': serializer.toJson<int>(bitrate),
+      'hls': serializer.toJson<bool>(hls),
+      'countryCode': serializer.toJson<String>(countryCode),
+      'language': serializer.toJson<String>(language),
+      'tags': serializer.toJson<String>(tags),
+      'logoUrl': serializer.toJson<String>(logoUrl),
+      'directoryUuid': serializer.toJson<String>(directoryUuid),
     };
   }
 
@@ -5678,6 +5921,14 @@ class RadioStation extends DataClass implements Insertable<RadioStation> {
     bool? favorite,
     int? addedAtMs,
     Value<int?> lastPlayedAtMs = const Value.absent(),
+    String? codec,
+    int? bitrate,
+    bool? hls,
+    String? countryCode,
+    String? language,
+    String? tags,
+    String? logoUrl,
+    String? directoryUuid,
   }) => RadioStation(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -5688,6 +5939,14 @@ class RadioStation extends DataClass implements Insertable<RadioStation> {
     lastPlayedAtMs: lastPlayedAtMs.present
         ? lastPlayedAtMs.value
         : this.lastPlayedAtMs,
+    codec: codec ?? this.codec,
+    bitrate: bitrate ?? this.bitrate,
+    hls: hls ?? this.hls,
+    countryCode: countryCode ?? this.countryCode,
+    language: language ?? this.language,
+    tags: tags ?? this.tags,
+    logoUrl: logoUrl ?? this.logoUrl,
+    directoryUuid: directoryUuid ?? this.directoryUuid,
   );
   RadioStation copyWithCompanion(RadioStationsCompanion data) {
     return RadioStation(
@@ -5700,6 +5959,18 @@ class RadioStation extends DataClass implements Insertable<RadioStation> {
       lastPlayedAtMs: data.lastPlayedAtMs.present
           ? data.lastPlayedAtMs.value
           : this.lastPlayedAtMs,
+      codec: data.codec.present ? data.codec.value : this.codec,
+      bitrate: data.bitrate.present ? data.bitrate.value : this.bitrate,
+      hls: data.hls.present ? data.hls.value : this.hls,
+      countryCode: data.countryCode.present
+          ? data.countryCode.value
+          : this.countryCode,
+      language: data.language.present ? data.language.value : this.language,
+      tags: data.tags.present ? data.tags.value : this.tags,
+      logoUrl: data.logoUrl.present ? data.logoUrl.value : this.logoUrl,
+      directoryUuid: data.directoryUuid.present
+          ? data.directoryUuid.value
+          : this.directoryUuid,
     );
   }
 
@@ -5712,7 +5983,15 @@ class RadioStation extends DataClass implements Insertable<RadioStation> {
           ..write('homepage: $homepage, ')
           ..write('favorite: $favorite, ')
           ..write('addedAtMs: $addedAtMs, ')
-          ..write('lastPlayedAtMs: $lastPlayedAtMs')
+          ..write('lastPlayedAtMs: $lastPlayedAtMs, ')
+          ..write('codec: $codec, ')
+          ..write('bitrate: $bitrate, ')
+          ..write('hls: $hls, ')
+          ..write('countryCode: $countryCode, ')
+          ..write('language: $language, ')
+          ..write('tags: $tags, ')
+          ..write('logoUrl: $logoUrl, ')
+          ..write('directoryUuid: $directoryUuid')
           ..write(')'))
         .toString();
   }
@@ -5726,6 +6005,14 @@ class RadioStation extends DataClass implements Insertable<RadioStation> {
     favorite,
     addedAtMs,
     lastPlayedAtMs,
+    codec,
+    bitrate,
+    hls,
+    countryCode,
+    language,
+    tags,
+    logoUrl,
+    directoryUuid,
   );
   @override
   bool operator ==(Object other) =>
@@ -5737,7 +6024,15 @@ class RadioStation extends DataClass implements Insertable<RadioStation> {
           other.homepage == this.homepage &&
           other.favorite == this.favorite &&
           other.addedAtMs == this.addedAtMs &&
-          other.lastPlayedAtMs == this.lastPlayedAtMs);
+          other.lastPlayedAtMs == this.lastPlayedAtMs &&
+          other.codec == this.codec &&
+          other.bitrate == this.bitrate &&
+          other.hls == this.hls &&
+          other.countryCode == this.countryCode &&
+          other.language == this.language &&
+          other.tags == this.tags &&
+          other.logoUrl == this.logoUrl &&
+          other.directoryUuid == this.directoryUuid);
 }
 
 class RadioStationsCompanion extends UpdateCompanion<RadioStation> {
@@ -5748,6 +6043,14 @@ class RadioStationsCompanion extends UpdateCompanion<RadioStation> {
   final Value<bool> favorite;
   final Value<int> addedAtMs;
   final Value<int?> lastPlayedAtMs;
+  final Value<String> codec;
+  final Value<int> bitrate;
+  final Value<bool> hls;
+  final Value<String> countryCode;
+  final Value<String> language;
+  final Value<String> tags;
+  final Value<String> logoUrl;
+  final Value<String> directoryUuid;
   final Value<int> rowid;
   const RadioStationsCompanion({
     this.id = const Value.absent(),
@@ -5757,6 +6060,14 @@ class RadioStationsCompanion extends UpdateCompanion<RadioStation> {
     this.favorite = const Value.absent(),
     this.addedAtMs = const Value.absent(),
     this.lastPlayedAtMs = const Value.absent(),
+    this.codec = const Value.absent(),
+    this.bitrate = const Value.absent(),
+    this.hls = const Value.absent(),
+    this.countryCode = const Value.absent(),
+    this.language = const Value.absent(),
+    this.tags = const Value.absent(),
+    this.logoUrl = const Value.absent(),
+    this.directoryUuid = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RadioStationsCompanion.insert({
@@ -5767,6 +6078,14 @@ class RadioStationsCompanion extends UpdateCompanion<RadioStation> {
     this.favorite = const Value.absent(),
     required int addedAtMs,
     this.lastPlayedAtMs = const Value.absent(),
+    this.codec = const Value.absent(),
+    this.bitrate = const Value.absent(),
+    this.hls = const Value.absent(),
+    this.countryCode = const Value.absent(),
+    this.language = const Value.absent(),
+    this.tags = const Value.absent(),
+    this.logoUrl = const Value.absent(),
+    this.directoryUuid = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -5780,6 +6099,14 @@ class RadioStationsCompanion extends UpdateCompanion<RadioStation> {
     Expression<bool>? favorite,
     Expression<int>? addedAtMs,
     Expression<int>? lastPlayedAtMs,
+    Expression<String>? codec,
+    Expression<int>? bitrate,
+    Expression<bool>? hls,
+    Expression<String>? countryCode,
+    Expression<String>? language,
+    Expression<String>? tags,
+    Expression<String>? logoUrl,
+    Expression<String>? directoryUuid,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -5790,6 +6117,14 @@ class RadioStationsCompanion extends UpdateCompanion<RadioStation> {
       if (favorite != null) 'favorite': favorite,
       if (addedAtMs != null) 'added_at_ms': addedAtMs,
       if (lastPlayedAtMs != null) 'last_played_at_ms': lastPlayedAtMs,
+      if (codec != null) 'codec': codec,
+      if (bitrate != null) 'bitrate': bitrate,
+      if (hls != null) 'hls': hls,
+      if (countryCode != null) 'country_code': countryCode,
+      if (language != null) 'language': language,
+      if (tags != null) 'tags': tags,
+      if (logoUrl != null) 'logo_url': logoUrl,
+      if (directoryUuid != null) 'directory_uuid': directoryUuid,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -5802,6 +6137,14 @@ class RadioStationsCompanion extends UpdateCompanion<RadioStation> {
     Value<bool>? favorite,
     Value<int>? addedAtMs,
     Value<int?>? lastPlayedAtMs,
+    Value<String>? codec,
+    Value<int>? bitrate,
+    Value<bool>? hls,
+    Value<String>? countryCode,
+    Value<String>? language,
+    Value<String>? tags,
+    Value<String>? logoUrl,
+    Value<String>? directoryUuid,
     Value<int>? rowid,
   }) {
     return RadioStationsCompanion(
@@ -5812,6 +6155,14 @@ class RadioStationsCompanion extends UpdateCompanion<RadioStation> {
       favorite: favorite ?? this.favorite,
       addedAtMs: addedAtMs ?? this.addedAtMs,
       lastPlayedAtMs: lastPlayedAtMs ?? this.lastPlayedAtMs,
+      codec: codec ?? this.codec,
+      bitrate: bitrate ?? this.bitrate,
+      hls: hls ?? this.hls,
+      countryCode: countryCode ?? this.countryCode,
+      language: language ?? this.language,
+      tags: tags ?? this.tags,
+      logoUrl: logoUrl ?? this.logoUrl,
+      directoryUuid: directoryUuid ?? this.directoryUuid,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -5840,6 +6191,30 @@ class RadioStationsCompanion extends UpdateCompanion<RadioStation> {
     if (lastPlayedAtMs.present) {
       map['last_played_at_ms'] = Variable<int>(lastPlayedAtMs.value);
     }
+    if (codec.present) {
+      map['codec'] = Variable<String>(codec.value);
+    }
+    if (bitrate.present) {
+      map['bitrate'] = Variable<int>(bitrate.value);
+    }
+    if (hls.present) {
+      map['hls'] = Variable<bool>(hls.value);
+    }
+    if (countryCode.present) {
+      map['country_code'] = Variable<String>(countryCode.value);
+    }
+    if (language.present) {
+      map['language'] = Variable<String>(language.value);
+    }
+    if (tags.present) {
+      map['tags'] = Variable<String>(tags.value);
+    }
+    if (logoUrl.present) {
+      map['logo_url'] = Variable<String>(logoUrl.value);
+    }
+    if (directoryUuid.present) {
+      map['directory_uuid'] = Variable<String>(directoryUuid.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -5856,6 +6231,14 @@ class RadioStationsCompanion extends UpdateCompanion<RadioStation> {
           ..write('favorite: $favorite, ')
           ..write('addedAtMs: $addedAtMs, ')
           ..write('lastPlayedAtMs: $lastPlayedAtMs, ')
+          ..write('codec: $codec, ')
+          ..write('bitrate: $bitrate, ')
+          ..write('hls: $hls, ')
+          ..write('countryCode: $countryCode, ')
+          ..write('language: $language, ')
+          ..write('tags: $tags, ')
+          ..write('logoUrl: $logoUrl, ')
+          ..write('directoryUuid: $directoryUuid, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -12768,6 +13151,14 @@ typedef $$RadioStationsTableCreateCompanionBuilder =
       Value<bool> favorite,
       required int addedAtMs,
       Value<int?> lastPlayedAtMs,
+      Value<String> codec,
+      Value<int> bitrate,
+      Value<bool> hls,
+      Value<String> countryCode,
+      Value<String> language,
+      Value<String> tags,
+      Value<String> logoUrl,
+      Value<String> directoryUuid,
       Value<int> rowid,
     });
 typedef $$RadioStationsTableUpdateCompanionBuilder =
@@ -12779,6 +13170,14 @@ typedef $$RadioStationsTableUpdateCompanionBuilder =
       Value<bool> favorite,
       Value<int> addedAtMs,
       Value<int?> lastPlayedAtMs,
+      Value<String> codec,
+      Value<int> bitrate,
+      Value<bool> hls,
+      Value<String> countryCode,
+      Value<String> language,
+      Value<String> tags,
+      Value<String> logoUrl,
+      Value<String> directoryUuid,
       Value<int> rowid,
     });
 
@@ -12823,6 +13222,46 @@ class $$RadioStationsTableFilterComposer
 
   ColumnFilters<int> get lastPlayedAtMs => $composableBuilder(
     column: $table.lastPlayedAtMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get codec => $composableBuilder(
+    column: $table.codec,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get bitrate => $composableBuilder(
+    column: $table.bitrate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get hls => $composableBuilder(
+    column: $table.hls,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get countryCode => $composableBuilder(
+    column: $table.countryCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get language => $composableBuilder(
+    column: $table.language,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tags => $composableBuilder(
+    column: $table.tags,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get logoUrl => $composableBuilder(
+    column: $table.logoUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get directoryUuid => $composableBuilder(
+    column: $table.directoryUuid,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -12870,6 +13309,46 @@ class $$RadioStationsTableOrderingComposer
     column: $table.lastPlayedAtMs,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get codec => $composableBuilder(
+    column: $table.codec,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get bitrate => $composableBuilder(
+    column: $table.bitrate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get hls => $composableBuilder(
+    column: $table.hls,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get countryCode => $composableBuilder(
+    column: $table.countryCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get language => $composableBuilder(
+    column: $table.language,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tags => $composableBuilder(
+    column: $table.tags,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get logoUrl => $composableBuilder(
+    column: $table.logoUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get directoryUuid => $composableBuilder(
+    column: $table.directoryUuid,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RadioStationsTableAnnotationComposer
@@ -12901,6 +13380,34 @@ class $$RadioStationsTableAnnotationComposer
 
   GeneratedColumn<int> get lastPlayedAtMs => $composableBuilder(
     column: $table.lastPlayedAtMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get codec =>
+      $composableBuilder(column: $table.codec, builder: (column) => column);
+
+  GeneratedColumn<int> get bitrate =>
+      $composableBuilder(column: $table.bitrate, builder: (column) => column);
+
+  GeneratedColumn<bool> get hls =>
+      $composableBuilder(column: $table.hls, builder: (column) => column);
+
+  GeneratedColumn<String> get countryCode => $composableBuilder(
+    column: $table.countryCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get language =>
+      $composableBuilder(column: $table.language, builder: (column) => column);
+
+  GeneratedColumn<String> get tags =>
+      $composableBuilder(column: $table.tags, builder: (column) => column);
+
+  GeneratedColumn<String> get logoUrl =>
+      $composableBuilder(column: $table.logoUrl, builder: (column) => column);
+
+  GeneratedColumn<String> get directoryUuid => $composableBuilder(
+    column: $table.directoryUuid,
     builder: (column) => column,
   );
 }
@@ -12943,6 +13450,14 @@ class $$RadioStationsTableTableManager
                 Value<bool> favorite = const Value.absent(),
                 Value<int> addedAtMs = const Value.absent(),
                 Value<int?> lastPlayedAtMs = const Value.absent(),
+                Value<String> codec = const Value.absent(),
+                Value<int> bitrate = const Value.absent(),
+                Value<bool> hls = const Value.absent(),
+                Value<String> countryCode = const Value.absent(),
+                Value<String> language = const Value.absent(),
+                Value<String> tags = const Value.absent(),
+                Value<String> logoUrl = const Value.absent(),
+                Value<String> directoryUuid = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RadioStationsCompanion(
                 id: id,
@@ -12952,6 +13467,14 @@ class $$RadioStationsTableTableManager
                 favorite: favorite,
                 addedAtMs: addedAtMs,
                 lastPlayedAtMs: lastPlayedAtMs,
+                codec: codec,
+                bitrate: bitrate,
+                hls: hls,
+                countryCode: countryCode,
+                language: language,
+                tags: tags,
+                logoUrl: logoUrl,
+                directoryUuid: directoryUuid,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -12963,6 +13486,14 @@ class $$RadioStationsTableTableManager
                 Value<bool> favorite = const Value.absent(),
                 required int addedAtMs,
                 Value<int?> lastPlayedAtMs = const Value.absent(),
+                Value<String> codec = const Value.absent(),
+                Value<int> bitrate = const Value.absent(),
+                Value<bool> hls = const Value.absent(),
+                Value<String> countryCode = const Value.absent(),
+                Value<String> language = const Value.absent(),
+                Value<String> tags = const Value.absent(),
+                Value<String> logoUrl = const Value.absent(),
+                Value<String> directoryUuid = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RadioStationsCompanion.insert(
                 id: id,
@@ -12972,6 +13503,14 @@ class $$RadioStationsTableTableManager
                 favorite: favorite,
                 addedAtMs: addedAtMs,
                 lastPlayedAtMs: lastPlayedAtMs,
+                codec: codec,
+                bitrate: bitrate,
+                hls: hls,
+                countryCode: countryCode,
+                language: language,
+                tags: tags,
+                logoUrl: logoUrl,
+                directoryUuid: directoryUuid,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

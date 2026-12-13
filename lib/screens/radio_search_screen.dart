@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/providers.dart';
 import '../services/db/app_database.dart';
 import '../services/radio/radio_directory.dart';
+import '../widgets/station_widgets.dart';
 import 'radio_screen.dart';
 
 /// Browse and search stations (bundled catalogue or the live directory);
@@ -16,26 +19,26 @@ class RadioSearchScreen extends ConsumerStatefulWidget {
 
 class _RadioSearchScreenState extends ConsumerState<RadioSearchScreen> {
   final _query = TextEditingController();
-  DirectoryField _field = DirectoryField.name;
+  Timer? _debounce;
 
   /// Offline is the default: the bundled snapshot answers without any
   /// network request. Online reaches the live directory for the long tail.
   bool _online = false;
   String _snapshot = '';
-
-  /// Browse filters for the offline catalogue (no query needed).
-  String? _tag;
-  bool _myCountry = false;
   List<String> _tags = const [];
+  List<String> _countries = const [];
+  List<String> _languages = const [];
   final String? _region =
       WidgetsBinding.instance.platformDispatcher.locale.countryCode;
 
-  bool _httpsOnly = false;
+  StationFilter _filter = const StationFilter();
   List<DirectoryStation>? _results;
   bool _busy = false;
   bool _more = false;
   String? _error;
   int _generation = 0;
+
+  static const _bitrates = [0, 64, 128, 192, 320];
 
   @override
   void initState() {
@@ -45,6 +48,8 @@ class _RadioSearchScreenState extends ConsumerState<RadioSearchScreen> {
       setState(() {
         _snapshot = data.snapshot;
         _tags = data.topTags;
+        _countries = data.countries;
+        _languages = data.languages;
       });
     }, onError: (_) {});
     // Open on popular stations: browsing needs no typing.
@@ -55,47 +60,43 @@ class _RadioSearchScreenState extends ConsumerState<RadioSearchScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _query.dispose();
     super.dispose();
   }
 
+  void _setFilter(StationFilter filter) {
+    if (filter == _filter) return;
+    setState(() => _filter = filter);
+    _search();
+  }
+
+  /// Typing narrows the list as you go; the online directory is asked only
+  /// after a short pause so each keystroke is not a request.
+  void _typed(String text) {
+    _debounce?.cancel();
+    _debounce = Timer(
+      Duration(milliseconds: _online ? 600 : 120),
+      () => _setFilter(_filter.copyWith(text: text)),
+    );
+  }
+
   Future<void> _search({bool append = false}) async {
-    final text = _query.text.trim();
-    if (text.isEmpty && _online) return;
     final generation = ++_generation;
     final offset = append ? _results?.length ?? 0 : 0;
     setState(() {
       _busy = true;
       _error = null;
-      if (!append) _results = null;
+      if (!append && _online) _results = null;
     });
     try {
       final page = _online
           ? await ref
                 .read(radioDirectoryProvider)
-                .search(
-                  text,
-                  field: _field,
-                  offset: offset,
-                  httpsOnly: _httpsOnly,
-                )
-          : text.isEmpty
-          ? await ref
-                .read(radioCatalogueProvider)
-                .browse(
-                  tag: _tag,
-                  countryCode: _myCountry ? _region : null,
-                  offset: offset,
-                  httpsOnly: _httpsOnly,
-                )
+                .query(_filter, offset: offset)
           : await ref
                 .read(radioCatalogueProvider)
-                .search(
-                  text,
-                  field: _field,
-                  offset: offset,
-                  httpsOnly: _httpsOnly,
-                );
+                .query(_filter, offset: offset);
       if (!mounted || generation != _generation) return;
       setState(() {
         _results = [...(append ? _results ?? [] : []), ...page];
@@ -120,6 +121,7 @@ class _RadioSearchScreenState extends ConsumerState<RadioSearchScreen> {
             name: station.name,
             streamUrl: station.streamUrl,
             homepage: station.homepage,
+            details: station,
           );
       messenger.showSnackBar(
         SnackBar(content: Text('Added ${station.name} to your stations')),
@@ -145,6 +147,14 @@ class _RadioSearchScreenState extends ConsumerState<RadioSearchScreen> {
           homepage: station.homepage,
           favorite: false,
           addedAtMs: DateTime.now().millisecondsSinceEpoch,
+          codec: station.codec,
+          bitrate: station.bitrate,
+          hls: station.hls,
+          countryCode: station.countryCode,
+          language: station.language,
+          tags: station.tags.join(','),
+          logoUrl: station.logoUrl,
+          directoryUuid: station.uuid,
         ),
       );
     } catch (error) {
@@ -153,6 +163,8 @@ class _RadioSearchScreenState extends ConsumerState<RadioSearchScreen> {
       );
     }
   }
+
+  String _countryLabel(String code) => '${countryFlag(code)} $code'.trim();
 
   @override
   Widget build(BuildContext context) {
@@ -163,6 +175,12 @@ class _RadioSearchScreenState extends ConsumerState<RadioSearchScreen> {
     };
     final svc = ref.watch(playbackProvider);
     final results = _results;
+    final f = _filter;
+    final regions = [
+      if (_region != null && _region.length == 2) _region.toUpperCase(),
+      for (final c in _countries)
+        if (c != _region?.toUpperCase()) c,
+    ];
     return Scaffold(
       appBar: AppBar(title: const Text('Browse stations')),
       body: Column(
@@ -189,116 +207,142 @@ class _RadioSearchScreenState extends ConsumerState<RadioSearchScreen> {
                   _online = value.single;
                   _results = null;
                   _error = null;
-                  _generation++;
-                  _busy = false;
                 });
-                if (!_online) _search();
+                _search();
               },
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Row(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: TextField(
+              key: const ValueKey('directory-query'),
+              controller: _query,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                labelText: _online
+                    ? 'Filter by station name'
+                    : 'Filter by name or genre',
+                hintText: 'Type to narrow the list',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _query.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear',
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _query.clear();
+                          _debounce?.cancel();
+                          _setFilter(f.copyWith(text: ''));
+                        },
+                      ),
+              ),
+              onChanged: _typed,
+              onSubmitted: (text) {
+                _debounce?.cancel();
+                _setFilter(f.copyWith(text: text));
+              },
+            ),
+          ),
+          SizedBox(
+            height: 48,
+            child: ListView(
+              key: const ValueKey('filter-bar'),
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
-                Expanded(
-                  child: TextField(
-                    key: const ValueKey('directory-query'),
-                    controller: _query,
-                    textInputAction: TextInputAction.search,
-                    decoration: InputDecoration(
-                      labelText: 'Search by ${_field.label.toLowerCase()}',
-                      hintText: switch (_field) {
-                        DirectoryField.name => 'Station name',
-                        DirectoryField.tag => 'jazz, news, classical…',
-                        DirectoryField.countryCode => 'DE, US, FR…',
-                        DirectoryField.language => 'german, english…',
-                      },
-                      prefixIcon: const Icon(Icons.search),
-                    ),
-                    onSubmitted: (_) => _search(),
-                    onChanged: (text) {
-                      // Clearing the search returns to browsing.
-                      if (text.isEmpty && !_online) _search();
-                    },
+                _FilterMenu<String>(
+                  key: const ValueKey('filter-region'),
+                  icon: Icons.place_outlined,
+                  label: f.countryCode == null
+                      ? 'Region'
+                      : _countryLabel(f.countryCode!),
+                  active: f.countryCode != null,
+                  options: [
+                    ('', 'Any region'),
+                    for (final c in regions)
+                      (
+                        c,
+                        c == _region?.toUpperCase()
+                            ? '${_countryLabel(c)} (your region)'
+                            : _countryLabel(c),
+                      ),
+                  ],
+                  onSelected: (c) => _setFilter(
+                    f.copyWith(countryCode: () => c.isEmpty ? null : c),
                   ),
                 ),
-                const SizedBox(width: 8),
-                DropdownButton<DirectoryField>(
-                  value: _field,
-                  onChanged: (field) {
-                    if (field != null) setState(() => _field = field);
-                  },
-                  items: [
-                    for (final field in DirectoryField.values)
-                      DropdownMenuItem(value: field, child: Text(field.label)),
+                _FilterMenu<String>(
+                  key: const ValueKey('filter-language'),
+                  icon: Icons.translate,
+                  label: f.language ?? 'Language',
+                  active: f.language != null,
+                  options: [
+                    ('', 'Any language'),
+                    for (final l in _languages) (l, l),
                   ],
+                  onSelected: (l) => _setFilter(
+                    f.copyWith(language: () => l.isEmpty ? null : l),
+                  ),
+                ),
+                _FilterMenu<int>(
+                  key: const ValueKey('filter-quality'),
+                  icon: Icons.high_quality_outlined,
+                  label: f.minBitrate == 0
+                      ? 'Quality'
+                      : '≥ ${f.minBitrate} kbps',
+                  active: f.minBitrate > 0,
+                  options: [
+                    for (final b in _bitrates)
+                      (b, b == 0 ? 'Any quality' : 'At least $b kbps'),
+                  ],
+                  onSelected: (b) => _setFilter(f.copyWith(minBitrate: b)),
+                ),
+                _FilterMenu<StationSort>(
+                  key: const ValueKey('filter-sort'),
+                  icon: Icons.sort,
+                  label: f.sort.label,
+                  active: f.sort != StationSort.popular,
+                  options: [for (final s in StationSort.values) (s, s.label)],
+                  onSelected: (s) => _setFilter(f.copyWith(sort: s)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    avatar: const Icon(Icons.lock_outline, size: 18),
+                    label: const Text('HTTPS only'),
+                    tooltip: 'Only encrypted streams',
+                    selected: f.httpsOnly,
+                    onSelected: (v) => _setFilter(f.copyWith(httpsOnly: v)),
+                  ),
                 ),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
+          SizedBox(
+            height: 44,
+            child: ListView(
+              key: const ValueKey('browse-chips'),
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
-                FilterChip(
-                  label: const Text('Encrypted (https) only'),
-                  selected: _httpsOnly,
-                  onSelected: (value) => setState(() => _httpsOnly = value),
-                ),
-                const Spacer(),
-                FilledButton(
-                  onPressed: _busy ? null : _search,
-                  child: const Text('Search'),
-                ),
+                for (final tag in [null, ..._tags])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(tag ?? 'All genres'),
+                      selected: f.tag == tag,
+                      onSelected: (_) => _setFilter(f.copyWith(tag: () => tag)),
+                    ),
+                  ),
               ],
             ),
           ),
-          if (!_online)
-            SizedBox(
-              height: 48,
-              child: ListView(
-                key: const ValueKey('browse-chips'),
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  if (_region != null)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: FilterChip(
-                        avatar: const Icon(Icons.place_outlined, size: 18),
-                        label: Text(_region),
-                        tooltip: 'Stations from your region',
-                        selected: _myCountry,
-                        onSelected: (value) {
-                          setState(() => _myCountry = value);
-                          _search();
-                        },
-                      ),
-                    ),
-                  for (final tag in [null, ..._tags])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(tag ?? 'All'),
-                        selected: _tag == tag,
-                        onSelected: (_) {
-                          setState(() {
-                            _tag = tag;
-                            _query.clear();
-                          });
-                          _search();
-                        },
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          if (_busy && results == null) const LinearProgressIndicator(),
+          if (_busy) const LinearProgressIndicator(minHeight: 2),
           Expanded(
             child: results == null
                 ? _Notice(error: _error, online: _online, snapshot: _snapshot)
                 : results.isEmpty
-                ? const Center(child: Text('No stations found'))
+                ? const Center(child: Text('No stations match these filters'))
                 : _Results(
                     results: results,
                     saved: saved,
@@ -320,11 +364,18 @@ class _RadioSearchScreenState extends ConsumerState<RadioSearchScreen> {
                             child: const Text('More stations'),
                           ),
                         const SizedBox(height: 8),
-                        _Attribution(snapshot: _online ? '' : _snapshot),
+                        _Attribution(
+                          snapshot: _online ? '' : _snapshot,
+                          online: _online,
+                        ),
                       ],
                     ),
                     onPlay: _play,
                     onSave: _save,
+                    source: _online
+                        ? 'From the live Radio Browser directory.'
+                        : 'From the bundled Radio Browser snapshot'
+                              '${_snapshot.isEmpty ? '' : ' of $_snapshot'}.',
                   ),
           ),
         ],
@@ -333,7 +384,54 @@ class _RadioSearchScreenState extends ConsumerState<RadioSearchScreen> {
   }
 }
 
+/// A chip that opens a menu of choices; long lists scroll.
+class _FilterMenu<T> extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool active;
+  final List<(T, String)> options;
+  final ValueChanged<T> onSelected;
+  const _FilterMenu({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.options,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 8),
+    child: PopupMenuButton<T>(
+      tooltip: label,
+      onSelected: onSelected,
+      constraints: const BoxConstraints(maxHeight: 420, minWidth: 180),
+      itemBuilder: (_) => [
+        for (final (value, text) in options)
+          PopupMenuItem(value: value, child: Text(text)),
+      ],
+      child: IgnorePointer(
+        child: FilterChip(
+          avatar: Icon(icon, size: 18),
+          label: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(label),
+              const Icon(Icons.arrow_drop_down, size: 18),
+            ],
+          ),
+          selected: active,
+          showCheckmark: false,
+          onSelected: (_) {},
+        ),
+      ),
+    ),
+  );
+}
+
 /// A list on phones, a card grid on wider screens (tablets, desktop).
+/// Tapping a station shows its details; the play button tries it at once.
 class _Results extends StatelessWidget {
   final List<DirectoryStation> results;
   final Set<String> saved;
@@ -341,6 +439,7 @@ class _Results extends StatelessWidget {
   final Widget footer;
   final void Function(DirectoryStation) onPlay;
   final void Function(DirectoryStation) onSave;
+  final String source;
   const _Results({
     required this.results,
     required this.saved,
@@ -348,6 +447,7 @@ class _Results extends StatelessWidget {
     required this.footer,
     required this.onPlay,
     required this.onSave,
+    required this.source,
   });
 
   @override
@@ -358,27 +458,49 @@ class _Results extends StatelessWidget {
         final isSaved = saved.contains(station.streamUrl.toString());
         final item = ListTile(
           key: ValueKey('directory-${station.uuid}'),
-          leading: _StationAvatar(name: station.name),
+          leading: StationAvatar(station: station),
           title: Text(
             station.name,
-            maxLines: grid ? 2 : 1,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          subtitle: Text(
-            [
-              if (station.countryCode.isNotEmpty) station.countryCode,
-              if (station.format.isNotEmpty) station.format,
-              if (station.streamUrl.scheme == 'http') 'not encrypted',
-              if (station.tags.isNotEmpty) station.tags.take(3).join(', '),
-            ].join(' · '),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 2),
+              StationBadges(station: station),
+              if (station.tags.isNotEmpty)
+                Text(
+                  station.tags.take(3).join(', '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+            ],
           ),
-          onTap: canPlay ? () => onPlay(station) : null,
-          trailing: IconButton(
-            tooltip: isSaved ? 'In your stations' : 'Add to your stations',
-            icon: Icon(isSaved ? Icons.check_circle : Icons.add_circle),
-            onPressed: isSaved ? null : () => onSave(station),
+          onTap: () => showStationDetails(
+            context,
+            station: station,
+            saved: isSaved,
+            onPlay: canPlay ? () => onPlay(station) : null,
+            onSave: () => onSave(station),
+            source: source,
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (canPlay)
+                IconButton(
+                  tooltip: 'Play ${station.name}',
+                  icon: const Icon(Icons.play_circle_outline),
+                  onPressed: () => onPlay(station),
+                ),
+              IconButton(
+                tooltip: isSaved ? 'In your stations' : 'Add to your stations',
+                icon: Icon(isSaved ? Icons.check_circle : Icons.add_circle),
+                onPressed: isSaved ? null : () => onSave(station),
+              ),
+            ],
           ),
         );
         return grid
@@ -396,8 +518,8 @@ class _Results extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
               sliver: SliverGrid.builder(
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 360,
-                  mainAxisExtent: 96,
+                  maxCrossAxisExtent: 420,
+                  mainAxisExtent: 104,
                   crossAxisSpacing: 4,
                   mainAxisSpacing: 4,
                 ),
@@ -419,25 +541,6 @@ class _Results extends StatelessWidget {
   );
 }
 
-/// No logos are bundled; a stable colored initial stands in.
-class _StationAvatar extends StatelessWidget {
-  final String name;
-  const _StationAvatar({required this.name});
-
-  @override
-  Widget build(BuildContext context) {
-    final letter = name.trim().isEmpty
-        ? '?'
-        : name.trim().characters.first.toUpperCase();
-    final hue = (name.hashCode % 360).abs().toDouble();
-    return CircleAvatar(
-      backgroundColor: HSLColor.fromAHSL(1, hue, 0.45, 0.42).toColor(),
-      foregroundColor: Colors.white,
-      child: Text(letter),
-    );
-  }
-}
-
 class _Notice extends StatelessWidget {
   final String? error;
   final bool online;
@@ -457,12 +560,12 @@ class _Notice extends StatelessWidget {
         const SizedBox(height: 12),
         Text(
           online
-              ? 'Search the live community Radio Browser directory. Your '
-                    'search text and IP address are sent to its servers; '
+              ? 'Browse the live community Radio Browser directory. Your '
+                    'filters and IP address are sent to its servers; '
                     'playing a result also tells the directory that the '
                     'station was played. Nothing from your library is sent.'
-              : 'Search the most played stations of the community Radio '
-                    'Browser directory, bundled with the app. Searching sends '
+              : 'Browse the most played stations of the community Radio '
+                    'Browser directory, bundled with the app. Filtering sends '
                     'nothing; only a station you play is contacted. Switch to '
                     'the online directory for the newest and rarer stations.',
           textAlign: TextAlign.center,
@@ -477,9 +580,12 @@ class _Notice extends StatelessWidget {
 
 class _Attribution extends StatelessWidget {
   final String snapshot;
-  const _Attribution({this.snapshot = ''});
+  final bool online;
+  const _Attribution({this.snapshot = '', this.online = false});
   @override
   Widget build(BuildContext context) => Text(
+    '${online ? 'Online: your filters and IP address are sent to '
+              'radio-browser.info. ' : ''}'
     'Station data: radio-browser.info, maintained by its community'
     '${snapshot.isEmpty ? '' : ' (snapshot $snapshot, public domain)'}. '
     'Stations are not checked or endorsed by CrisperPlayer.',

@@ -186,6 +186,22 @@ class RadioStations extends Table {
   BoolColumn get favorite => boolean().withDefault(const Constant(false))();
   IntColumn get addedAtMs => integer()();
   IntColumn get lastPlayedAtMs => integer().nullable()();
+
+  /// What the directory or the stream itself reported (schema 12); empty or
+  /// zero when unknown.
+  TextColumn get codec => text().withDefault(const Constant(''))();
+  IntColumn get bitrate => integer().withDefault(const Constant(0))();
+  BoolColumn get hls => boolean().withDefault(const Constant(false))();
+  TextColumn get countryCode => text().withDefault(const Constant(''))();
+  TextColumn get language => text().withDefault(const Constant(''))();
+
+  /// Comma-separated genre tags.
+  TextColumn get tags => text().withDefault(const Constant(''))();
+
+  /// The station's own logo address (HTTPS only). Loaded only when the
+  /// listener turns on station logos.
+  TextColumn get logoUrl => text().withDefault(const Constant(''))();
+  TextColumn get directoryUuid => text().withDefault(const Constant(''))();
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -274,7 +290,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(driftDatabase(name: 'crisperplayer'));
   AppDatabase.forTesting(super.e);
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
@@ -340,6 +356,20 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(podcastEpisodes);
       }
       if (from < 11) await m.createTable(catalogImports);
+      if (from >= 9 && from < 12) {
+        for (final column in [
+          radioStations.codec,
+          radioStations.bitrate,
+          radioStations.hls,
+          radioStations.countryCode,
+          radioStations.language,
+          radioStations.tags,
+          radioStations.logoUrl,
+          radioStations.directoryUuid,
+        ]) {
+          await m.addColumn(radioStations, column);
+        }
+      }
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
@@ -895,7 +925,18 @@ class AppDatabase extends _$AppDatabase {
       if (row is! Map) throw const FormatException('Invalid radio station');
       final RadioStation station;
       try {
-        station = RadioStation.fromJson(row.cast<String, dynamic>());
+        // Backups from before schema 12 lack the station details.
+        station = RadioStation.fromJson({
+          'codec': '',
+          'bitrate': 0,
+          'hls': false,
+          'countryCode': '',
+          'language': '',
+          'tags': '',
+          'logoUrl': '',
+          'directoryUuid': '',
+          ...row.cast<String, dynamic>(),
+        });
       } on TypeError {
         throw const FormatException('Invalid radio station');
       }

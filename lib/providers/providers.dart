@@ -76,6 +76,11 @@ final podcastServiceProvider = Provider<PodcastService>(
   ),
 );
 
+/// Whether station logos may be loaded from the stations' own servers.
+final stationLogosProvider = Provider<bool>(
+  (ref) => ref.watch(settingsProvider.select((s) => s.showStationLogos)),
+);
+
 /// The LibriVox catalog client (paced, cached) and its one-time importer.
 final libriVoxClientProvider = Provider<LibriVoxClient>(
   (ref) => LibriVoxClient(

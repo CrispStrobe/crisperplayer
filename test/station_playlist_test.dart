@@ -152,11 +152,13 @@ Version=2
           (_) => http.StreamedResponse(
             body.stream,
             200,
-            headers: {'content-type': 'audio/mpeg'},
+            headers: {'content-type': 'audio/mpeg', 'icy-br': '128,128'},
           ),
         ),
       );
       expect(entry.url, url);
+      expect(entry.codec, 'MP3', reason: 'from the Content-Type');
+      expect(entry.bitrate, 128, reason: 'from icy-br');
       // The body subscription is cancelled at once; no audio is buffered.
       expect(listened, isTrue);
       expect(body.hasListener, isFalse);

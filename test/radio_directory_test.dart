@@ -240,6 +240,7 @@ void main() {
       ProviderScope(
         overrides: [
           playbackProvider.overrideWithValue(h.playback),
+          stationLogosProvider.overrideWithValue(false),
           radioServiceProvider.overrideWithValue(radio),
           radioDirectoryProvider.overrideWithValue(directory),
           radioCatalogueProvider.overrideWithValue(_catalogue()),
@@ -254,6 +255,9 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Online directory'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pumpAndSettle();
     expect(find.textContaining('IP address are sent'), findsOneWidget);
     await tester.tap(find.text('Offline catalogue'));
@@ -263,20 +267,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Offline Jazz'), findsOneWidget, reason: 'browse view');
     await tester.tap(find.text('Online directory'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pumpAndSettle();
     expect(find.textContaining('IP address are sent'), findsOneWidget);
 
+    // Typing filters after a short pause; no search button.
     await tester.enterText(
       find.byKey(const ValueKey('directory-query')),
       'jazz',
     );
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Search'));
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    });
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Jazz Classics'), findsOneWidget);
-    expect(find.textContaining('not encrypted'), findsOneWidget);
+    expect(find.byTooltip('Not encrypted (HTTP)'), findsOneWidget);
+    expect(
+      server.requests.last.url.queryParameters['name'],
+      'jazz',
+      reason: 'the typed text reaches the directory',
+    );
     expect(find.textContaining('radio-browser.info'), findsOneWidget);
 
     await tester.runAsync(() async {
@@ -293,7 +306,7 @@ void main() {
     expect(find.byTooltip('In your stations'), findsOneWidget);
 
     await tester.runAsync(() async {
-      await tester.tap(find.text('Plain HTTP Talk'));
+      await tester.tap(find.byTooltip('Play Plain HTTP Talk'));
       await h.flush();
       await Future<void>.delayed(const Duration(milliseconds: 20));
     });
@@ -357,6 +370,7 @@ void main() {
       ProviderScope(
         overrides: [
           playbackProvider.overrideWithValue(h.playback),
+          stationLogosProvider.overrideWithValue(false),
           radioServiceProvider.overrideWithValue(RadioService(h.db)),
           radioCatalogueProvider.overrideWithValue(_catalogue()),
           radioStationsProvider.overrideWith((ref) => Stream.value(const [])),
@@ -407,6 +421,127 @@ void main() {
     },
   );
 
+  test('filters combine text, region, language, quality and sort', () async {
+    final c = _catalogue();
+    Future<List<String>> names(StationFilter f) async =>
+        (await c.query(f)).map((s) => s.name).toList();
+    expect(await names(const StationFilter()), [
+      'Offline Jazz',
+      'Deutsche Welle',
+      'Plain Jazz',
+    ]);
+    // Partial words narrow by name or genre as you type.
+    expect(await names(const StationFilter(text: 'jaz')), [
+      'Offline Jazz',
+      'Plain Jazz',
+    ]);
+    expect(await names(const StationFilter(text: 'smoo')), ['Offline Jazz']);
+    expect(await names(const StationFilter(text: 'welle jazz')), isEmpty);
+    expect(await names(const StationFilter(countryCode: 'de')), [
+      'Deutsche Welle',
+    ]);
+    expect(await names(const StationFilter(language: 'French')), [
+      'Plain Jazz',
+    ]);
+    expect(await names(const StationFilter(minBitrate: 96)), [
+      'Offline Jazz',
+      'Deutsche Welle',
+    ]);
+    expect(await names(const StationFilter(sort: StationSort.bitrate)), [
+      'Deutsche Welle',
+      'Offline Jazz',
+      'Plain Jazz',
+    ]);
+    expect(await names(const StationFilter(sort: StationSort.name)), [
+      'Deutsche Welle',
+      'Offline Jazz',
+      'Plain Jazz',
+    ]);
+    expect(await names(const StationFilter(text: 'jazz', httpsOnly: true)), [
+      'Offline Jazz',
+    ]);
+    final data = await c.data;
+    expect(data.languages, isEmpty, reason: 'fewer than 5 stations each');
+  });
+
+  test('online filters map to directory parameters', () async {
+    final server = _Server((_) => _json('[]'));
+    final directory = RadioDirectory(
+      client: server,
+      discoverServers: () async => ['x.api.radio-browser.info'],
+    );
+    await directory.query(
+      const StationFilter(
+        text: 'rock',
+        countryCode: 'us',
+        language: 'english',
+        minBitrate: 192,
+        httpsOnly: true,
+        sort: StationSort.bitrate,
+      ),
+    );
+    final q = server.requests.single.url.queryParameters;
+    expect(q['name'], 'rock');
+    expect(q['countrycode'], 'US');
+    expect(q['language'], 'english');
+    expect(q['bitrateMin'], '192');
+    expect(q['is_https'], 'true');
+    expect(q['order'], 'bitrate');
+    expect(q['reverse'], 'true');
+  });
+
+  test('logo addresses are read and kept only over HTTPS', () async {
+    const rows = [
+      '#snapshot\t2026-12-13',
+      '#columns\tuuid\tname\turl\thomepage\ttags\tcountrycode\tlanguage\tcodec\tbitrate\thls\tfavicon',
+      'a\tLogo FM\thttps://a.example/live\t\t\tDE\tgerman\tMP3\t128\t\thttps://a.example/logo.png',
+      'b\tPlain FM\thttps://b.example/live\t\t\tDE\tgerman\tMP3\t128\t\thttp://b.example/logo.png',
+    ];
+    final data = RadioCatalogue.parse(
+      gzip.encode(utf8.encode(rows.join('\n'))),
+    );
+    expect(data.stations.map((s) => s.logoUrl), [
+      'https://a.example/logo.png',
+      '',
+    ]);
+  });
+
+  test('saving keeps format, quality, region and logo', () async {
+    final h = PlaybackHarness();
+    await h.init();
+    final radio = RadioService(h.db);
+    final station = (await _catalogue().query(
+      const StationFilter(countryCode: 'DE'),
+    )).single;
+    final saved = await radio.save(
+      name: station.name,
+      streamUrl: station.streamUrl,
+      details: DirectoryStation(
+        uuid: station.uuid,
+        name: station.name,
+        streamUrl: station.streamUrl,
+        countryCode: station.countryCode,
+        language: station.language,
+        codec: station.codec,
+        bitrate: station.bitrate,
+        tags: station.tags,
+        logoUrl: 'https://dw.example/logo.png',
+      ),
+    );
+    expect(saved.codec, 'MP3');
+    expect(saved.bitrate, 128);
+    expect(saved.countryCode, 'DE');
+    expect(saved.language, 'german');
+    expect(saved.tags, 'news');
+    expect(saved.logoUrl, 'https://dw.example/logo.png');
+    expect(saved.directoryUuid, 'u2');
+    // Saving the same stream again does not erase what is known.
+    final again = await radio.save(name: 'DW', streamUrl: station.streamUrl);
+    expect(again.codec, 'MP3');
+    expect((await radio.stations()).single.bitrate, 128);
+    await h.dispose();
+  });
+
   test('the bundled catalogue asset is valid', () async {
     final data = RadioCatalogue.parse(
       await File(RadioCatalogue.asset).readAsBytes(),
@@ -417,6 +552,12 @@ void main() {
       data.stations.map((s) => s.uuid).toSet(),
       hasLength(data.stations.length),
     );
+    expect(
+      data.stations.where((s) => s.logoUrl.isNotEmpty).length,
+      greaterThan(1000),
+    );
+    expect(data.countries, containsAll(['DE', 'GB', 'US', 'FR', 'TR']));
+    expect(data.languages, containsAll(['german', 'english', 'french']));
   });
 
   testWidgets('offline results play without contacting the directory', (
@@ -429,6 +570,7 @@ void main() {
       ProviderScope(
         overrides: [
           playbackProvider.overrideWithValue(h.playback),
+          stationLogosProvider.overrideWithValue(false),
           radioServiceProvider.overrideWithValue(RadioService(h.db)),
           radioDirectoryProvider.overrideWithValue(
             RadioDirectory(
@@ -451,13 +593,14 @@ void main() {
       find.byKey(const ValueKey('directory-query')),
       'welle',
     );
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Search'));
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    });
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pumpAndSettle();
+    expect(find.text('Offline Jazz'), findsNothing, reason: 'typing filters');
     await tester.runAsync(() async {
-      await tester.tap(find.text('Deutsche Welle'));
+      await tester.tap(find.byTooltip('Play Deutsche Welle'));
       await h.flush();
       await Future<void>.delayed(const Duration(milliseconds: 20));
     });

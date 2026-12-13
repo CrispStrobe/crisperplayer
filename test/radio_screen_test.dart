@@ -16,6 +16,7 @@ void main() {
   Widget app(Widget home, List<RadioStation> stations) => ProviderScope(
     overrides: [
       playbackProvider.overrideWithValue(h.playback),
+      stationLogosProvider.overrideWithValue(false),
       radioServiceProvider.overrideWithValue(radio),
       radioStationsProvider.overrideWith((ref) => Stream.value(stations)),
     ],
@@ -66,7 +67,8 @@ void main() {
     ))!;
     await tester.pumpWidget(app(const RadioScreen(), [station]));
     await tester.pumpAndSettle();
-    expect(find.text('radio.example · not encrypted'), findsOneWidget);
+    expect(find.text('radio.example'), findsOneWidget);
+    expect(find.byTooltip('Not encrypted (HTTP)'), findsOneWidget);
 
     await tester.runAsync(() async {
       await tester.tap(find.text('Test FM'));

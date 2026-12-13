@@ -83,6 +83,19 @@ class PlaybackService with WidgetsBindingObserver {
   bool _reconnecting = false;
   int _liveAttempts = 0;
   DateTime? _liveConnectedAt;
+
+  /// Some streams keep the native player reporting "buffering" while audio
+  /// plays (seen with AVPlayer on several AAC/ICY stations). Advancing
+  /// position is the reliable sign that the listener hears the broadcast.
+  Duration? _livePositionMark;
+  DateTime? _liveAdvancedAt;
+  static const _liveProgressWindow = Duration(seconds: 3);
+
+  bool get _liveAdvancing {
+    final at = _liveAdvancedAt;
+    return at != null && now().difference(at) < _liveProgressWindow;
+  }
+
   Timer? _liveRetry;
 
   /// Delays between automatic reconnects after a live stream drops. A stream
@@ -205,6 +218,10 @@ class PlaybackService with WidgetsBindingObserver {
     _followActivePlayer();
     _subscriptions.add(
       _backend!.positions.listen((_) {
+        if (_station != null) {
+          _trackLiveProgress();
+          return;
+        }
         _capturePlayedPosition();
         _publishPosition();
         _checkReturnTrailEnd();
@@ -597,7 +614,24 @@ class PlaybackService with WidgetsBindingObserver {
     _emit(m.PlaybackState(speed: state.speed, volume: state.volume));
   });
 
+  void _trackLiveProgress() {
+    final position = _backend!.position;
+    final mark = _livePositionMark;
+    _livePositionMark = position;
+    if (mark == null || position <= mark) return;
+    _liveAdvancedAt = now();
+    if (_liveWanted &&
+        !_reconnecting &&
+        _backend!.playing &&
+        state.status == m.PlaybackStatus.loading) {
+      _liveConnectedAt ??= now();
+      _emit(state.copyWith(status: m.PlaybackStatus.playing));
+    }
+  }
+
   void _leaveStation() {
+    _livePositionMark = null;
+    _liveAdvancedAt = null;
     _stopLiveRetry();
     _station = null;
     _liveTitle = null;
@@ -622,6 +656,8 @@ class PlaybackService with WidgetsBindingObserver {
     _loading = true;
     _backendReady = false;
     _liveConnectedAt = null;
+    _livePositionMark = null;
+    _liveAdvancedAt = null;
     _emit(
       state.copyWith(
         status: m.PlaybackStatus.loading,
@@ -672,9 +708,17 @@ class PlaybackService with WidgetsBindingObserver {
       // A deliberate reconnect or stop passes through idle; keep the status.
       return;
     }
+    final heard =
+        ps.playing &&
+        ps.processingState == ProcessingState.buffering &&
+        _liveAdvancing;
     _emit(
       state.copyWith(
-        status: _reconnecting ? m.PlaybackStatus.loading : ps.toStatus(),
+        status: _reconnecting
+            ? m.PlaybackStatus.loading
+            : heard
+            ? m.PlaybackStatus.playing
+            : ps.toStatus(),
       ),
     );
   }

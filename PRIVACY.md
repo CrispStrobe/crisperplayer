@@ -60,6 +60,13 @@ on your device and in your library backups. A private feed's link usually
 contains a personal access token: the app keeps it in the system's secure
 storage, never in backups, and does not show it in the CLI.
 
+## Radio station logos
+
+Off by default. When you turn on **Show radio station logos**, each logo is
+loaded from the station's own server (the address the Radio Browser directory
+lists), which receives your IP address and the usual request headers. Logos
+are kept only in memory.
+
 ## LibriVox
 
 A LibriVox search sends what you type to librivox.org with your IP address.

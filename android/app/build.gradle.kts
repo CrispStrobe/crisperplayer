@@ -33,6 +33,26 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // `flutter build --target-platform` limits Flutter's own libraries
+        // only; plugin native libraries (sqlite3, DSP, jni, datastore) would
+        // still ship for every ABI they provide. Package exactly the ABIs
+        // that were requested. Without the property (IDE builds) nothing is
+        // filtered.
+        val requestedAbis = (project.findProperty("target-platform") as String?)
+            ?.split(",")
+            ?.mapNotNull {
+                when (it.trim()) {
+                    "android-arm" -> "armeabi-v7a"
+                    "android-arm64" -> "arm64-v8a"
+                    "android-x64" -> "x86_64"
+                    "android-x86" -> "x86"
+                    else -> null
+                }
+            }
+            .orEmpty()
+        if (requestedAbis.isNotEmpty()) {
+            ndk { abiFilters += requestedAbis }
+        }
     }
 
     signingConfigs {

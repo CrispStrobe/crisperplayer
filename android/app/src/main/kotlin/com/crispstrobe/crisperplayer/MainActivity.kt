@@ -16,6 +16,9 @@ class MainActivity : AudioServiceActivity() {
         if (!flutterEngine.plugins.has(AudioEffectsPlugin::class.java)) {
             flutterEngine.plugins.add(AudioEffectsPlugin())
         }
+        if (!flutterEngine.plugins.has(SpeechPlugin::class.java)) {
+            flutterEngine.plugins.add(SpeechPlugin())
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger,
             "com.crispstrobe.crisperplayer/transfer").setMethodCallHandler { call, result ->
             if (call.method == "keepAwake") {

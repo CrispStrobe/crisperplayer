@@ -2,6 +2,7 @@ import '../services/sync/folder_progress_service.dart';
 import '../services/sync/plex_progress_service.dart';
 import '../services/sync/server_progress_service.dart';
 import '../services/sync/play_reporting.dart';
+import '../services/read_aloud/read_aloud_service.dart';
 import '../services/server/remote_library_service.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -190,6 +191,14 @@ final playReportingProvider = ChangeNotifierProvider<PlayReportingService>((
     ref.watch(remoteLibraryProvider),
   );
   ref.onDispose(() => service.shutdown());
+  return service;
+});
+
+final readAloudProvider = ChangeNotifierProvider<ReadAloudService>((ref) {
+  final service = ReadAloudService(
+    storageDirectory: ref.watch(libraryServiceProvider).storageDirectory,
+  );
+  ref.onDispose(service.stop);
   return service;
 });
 

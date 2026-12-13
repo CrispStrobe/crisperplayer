@@ -198,6 +198,13 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => context.push('/history'),
           ),
           ListTile(
+            key: const Key('settings-read-aloud'),
+            leading: const Icon(Icons.record_voice_over),
+            title: const Text('Read aloud'),
+            subtitle: const Text('EPUB and text files, read by a device voice'),
+            onTap: () => context.push('/texts'),
+          ),
+          ListTile(
             key: const Key('settings-shortcuts'),
             leading: const Icon(Icons.add_link),
             title: const Text('Shortcuts to other services'),

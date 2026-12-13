@@ -70,6 +70,13 @@ Select one track per PR after the dependencies are available. These use the user
 > public-domain directory data, searched locally by default, rebuilt with
 > `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)
 
+> **CP-10 checkpoint.** DRM-free EPUB and plain text read aloud with the
+> system voice (AVSpeechSynthesizer, Android TextToSpeech) through the
+> app's own channels. The place is kept by chapter/paragraph/sentence
+> regardless of voice and speed; restart, a missing voice and screen-reader
+> labels are tested. On-device voice checks, Windows/Linux voices and PDF
+> remain. [Read aloud](docs/READ_ALOUD.md)
+
 > **WebDAV/Nextcloud streaming.** Folders stream through a loopback relay
 > that adds the credentials, keeps redirects on the server's origin and
 > passes ranges; checked live against an rclone WebDAV server. Plex

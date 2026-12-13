@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Read aloud**: import your own DRM-free EPUB or text files and have
+  them read by a voice on your device; your place is kept by sentence.
 - **Stream from WebDAV and Nextcloud** without downloading first; your
   password never appears in a player URL.
 - **Jellyfin**: stream or download audiobooks and albums from your Jellyfin

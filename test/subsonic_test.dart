@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crisperplayer/cli/direct_server.dart';
 import 'package:crisperplayer/services/db/app_database.dart';
 import 'package:crisperplayer/services/library_service.dart';
 import 'package:crisperplayer/services/server/credential_store.dart';
@@ -27,6 +28,7 @@ class _FakeSubsonic {
   String get base => 'http://127.0.0.1:${server.port}';
   final queries = <Map<String, String>>[];
   var canDownload = true;
+  var scanned = true;
 
   Future<void> start() async {
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -77,6 +79,11 @@ class _FakeSubsonic {
       });
     }
     switch (method) {
+      case 'getArtists' when !scanned:
+        // Navidrome before its first library scan has finished.
+        return _answer(r, {
+          'error': {'code': 70, 'message': 'Library not found or empty'},
+        });
       case 'getArtists':
         return _answer(r, {
           'artists': {
@@ -104,6 +111,10 @@ class _FakeSubsonic {
               {'id': 'al1', 'name': 'Debut', 'year': 2001},
             ],
           },
+        });
+      case 'getAlbum' when q['id'] != 'al1':
+        return _answer(r, {
+          'error': {'code': 70, 'message': 'Album not found'},
         });
       case 'getAlbum':
         return _answer(r, {
@@ -289,6 +300,67 @@ void main() {
       ),
     );
     expect(await db.select(db.books).get(), isEmpty);
+  });
+
+  test('a library that is not scanned yet is empty, not an error', () async {
+    server.scanned = false;
+    final client = RemoteClient(connection());
+    addTearDown(client.close);
+    expect(await client.browse(''), isEmpty);
+    await expectLater(
+      client.browse('/ar1/al9/so9'),
+      throwsA(isA<RemoteException>()),
+      reason: 'a missing album elsewhere is still an error',
+    );
+  });
+
+  test('the direct CLI browses and downloads without the app', () async {
+    final dir = await Directory.systemTemp.createTemp('direct_cli_');
+    addTearDown(() => dir.delete(recursive: true));
+    Future<List<Map>> run(List<String> args) async {
+      final log = File('${dir.path}/out.jsonl');
+      final sink = log.openWrite();
+      await DirectServerCommand.run(
+        [
+          'subsonic',
+          '${server.base}/music/',
+          '--user',
+          'reader',
+          '--secret',
+          '-',
+          '--allow-local-http',
+          ...args,
+        ],
+        secretLine: () => 'pw',
+        out: sink,
+      );
+      await sink.close();
+      return [
+        for (final line in await log.readAsLines()) jsonDecode(line) as Map,
+      ];
+    }
+
+    expect((await run(['browse'])).map((e) => e['name']), ['Band One', 'Zed']);
+    expect((await run(['info', '/ar1/al1'])).single['title'], 'Debut');
+    final summary = (await run([
+      'download',
+      '/ar1/al1',
+      '--out',
+      '${dir.path}/album',
+    ])).single;
+    expect(summary['author'], 'Band One');
+    expect((summary['files'] as List).map((f) => f['bytes']), [3, 3, 3]);
+    await expectLater(
+      DirectServerCommand.run([
+        'subsonic',
+        '${server.base}/music/',
+        '--secret',
+        'pw',
+        'browse',
+      ]),
+      throwsA(isA<FormatException>()),
+      reason: 'secrets only via stdin',
+    );
   });
 
   test('paths are validated before any request', () async {

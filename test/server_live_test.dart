@@ -1,0 +1,99 @@
+// Opt-in checks against real servers; skipped unless configured:
+//
+//   CRISPER_LIVE_ABS_URL, CRISPER_LIVE_ABS_USER, CRISPER_LIVE_ABS_PASSWORD
+//     (start Audiobookshelf with ACCESS_TOKEN_EXPIRY=3 to exercise renewal)
+//   CRISPER_LIVE_SUBSONIC_URL, CRISPER_LIVE_SUBSONIC_USER,
+//     CRISPER_LIVE_SUBSONIC_PASSWORD
+//
+// Each server needs at least one library with one multi-track book/album.
+// See docs/AUDIOBOOKSHELF.md and docs/SUBSONIC.md for the tested versions.
+import 'dart:io';
+
+import 'package:crisperplayer/services/server/remote_client.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+String? _env(String name) {
+  final value = Platform.environment[name];
+  return value == null || value.isEmpty ? null : value;
+}
+
+RemoteClient _client(String kind, String prefix) => RemoteClient(
+  RemoteConnection(
+    id: 'live',
+    name: 'live',
+    kind: kind,
+    url: _env('${prefix}_URL')!,
+    username: _env('${prefix}_USER') ?? '',
+    secret: _env('${prefix}_PASSWORD')!,
+    allowLocalHttp: true,
+  ),
+);
+
+/// Walks folders until one holds audio files; returns its path.
+Future<String> _firstBook(RemoteClient client) async {
+  var path = '';
+  for (var depth = 0; depth < 3; depth++) {
+    final rows = await client.browse(path);
+    if (rows.any((r) => r.type == 'file')) return path;
+    path = rows.firstWhere((r) => r.type == 'folder').path;
+  }
+  return path;
+}
+
+void main() {
+  HttpOverrides.global = null;
+
+  group('Audiobookshelf', () {
+    final configured = _env('CRISPER_LIVE_ABS_URL') != null;
+    test(
+      'browse, chapters, download and session renewal',
+      () async {
+        final client = _client('audiobookshelf', 'CRISPER_LIVE_ABS');
+        addTearDown(client.close);
+        final book = await _firstBook(client);
+        final tracks = await client.tracks(book);
+        expect(tracks, isNotEmpty);
+        final info = (await client.serverBook(book))!;
+        expect(info.title, isNotEmpty);
+        for (var i = 1; i < info.chapters.length; i++) {
+          expect(
+            info.chapters[i].start,
+            greaterThanOrEqualTo(info.chapters[i - 1].start),
+          );
+        }
+        // With ACCESS_TOKEN_EXPIRY=3 this request needs a renewed session.
+        await Future<void>.delayed(const Duration(seconds: 5));
+        final dir = await Directory.systemTemp.createTemp('abs_live_');
+        addTearDown(() => dir.delete(recursive: true));
+        final file = File('${dir.path}/track');
+        await client.download(tracks.first.path, file);
+        expect(await file.length(), tracks.first.size ?? greaterThan(0));
+      },
+      skip: configured ? false : 'Set CRISPER_LIVE_ABS_* to run',
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+  });
+
+  group('Subsonic', () {
+    final configured = _env('CRISPER_LIVE_SUBSONIC_URL') != null;
+    test(
+      'browse, album details and download',
+      () async {
+        final client = _client('subsonic', 'CRISPER_LIVE_SUBSONIC');
+        addTearDown(client.close);
+        final album = await _firstBook(client);
+        final tracks = await client.tracks(album);
+        expect(tracks, isNotEmpty);
+        final info = (await client.serverBook(album))!;
+        expect(info.music, isTrue);
+        final dir = await Directory.systemTemp.createTemp('subsonic_live_');
+        addTearDown(() => dir.delete(recursive: true));
+        final file = File('${dir.path}/track');
+        await client.download(tracks.first.path, file);
+        expect(await file.length(), tracks.first.size ?? greaterThan(0));
+      },
+      skip: configured ? false : 'Set CRISPER_LIVE_SUBSONIC_* to run',
+      timeout: const Timeout(Duration(minutes: 2)),
+    );
+  });
+}

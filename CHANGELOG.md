@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **`crisperplayer direct`**: browse, inspect and download from any
+  supported server straight from the command line in pure Dart, without the
+  app running or a saved connection (secrets via stdin).
+- Audiobookshelf v2.39.0 and Navidrome 0.65.0 verified live; an unscanned
+  Navidrome library now shows as empty instead of an error.
 - **Audiobookshelf** (CP-03a): connect as a normal user (password, or API
   key), browse book libraries page by page, and download a book's tracks in
   server order with its title, authors and chapters. Downloads happen once;

@@ -33,6 +33,18 @@ and no partial album is kept.
 ## Not yet
 
 Streaming, playlists and scrobbling (one report per play) belong to CP-08
-proper and need CP-01b/CP-02c. A live run against a pinned Navidrome image is
-still open; `test/subsonic_test.dart` uses a local fake that follows the
-documented JSON responses.
+proper and need CP-01b/CP-02c.
+
+## Tested
+
+**Live-tested against Navidrome 0.65.0** (`navidrome_0.65.0_darwin_arm64`,
+checksum-verified release binary): token sign-in, the wrong-password message,
+artist → album → song browsing, album details, byte-identical downloads, and
+`ND_ENABLEDOWNLOADS=false`, which Navidrome reports as HTTP 200 with
+Subsonic error 50 ("downloads are disabled"). Before its first library scan
+Navidrome answers `getArtists` with error 70; that is shown as an empty
+library. `test/subsonic_test.dart` covers the same cases with a local fake,
+and `test/server_live_test.dart` repeats them against a configured server
+(`CRISPER_LIVE_SUBSONIC_URL`, `_USER`, `_PASSWORD`).
+
+Without the app: `echo PASSWORD | crisperplayer direct subsonic URL --user U --secret - browse`.

@@ -84,7 +84,7 @@ class SubsonicClient implements AppServerClient {
       42 || 43 => 'This music server needs a different sign-in method.',
       44 => 'The music server did not accept the API key.',
       50 => 'This account is not allowed to do that on the music server.',
-      70 => 'Not found on the music server.',
+      70 => throw const _NotFound(),
       _ => 'The music server reported an error ($code).',
     };
     throw shared.RemoteException(message);
@@ -159,7 +159,13 @@ class SubsonicClient implements AppServerClient {
     final parts = _segments(path);
     switch (parts.length) {
       case 0:
-        final body = await _get('getArtists');
+        final Map body;
+        try {
+          body = await _get('getArtists');
+        } on _NotFound {
+          // Navidrome answers 70 until its first library scan has finished.
+          return const [];
+        }
         final artists = body['artists'];
         return [
           for (final index in _list(artists is Map ? artists['index'] : null))
@@ -314,4 +320,8 @@ class SubsonicClient implements AppServerClient {
       );
     }
   }
+}
+
+class _NotFound extends shared.RemoteException {
+  const _NotFound() : super('Not found on the music server.');
 }

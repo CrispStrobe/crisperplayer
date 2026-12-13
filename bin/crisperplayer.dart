@@ -3,11 +3,13 @@ import 'dart:io';
 
 import 'package:crisperplayer/utils/format.dart' show parseTimecode;
 import 'package:crisperplayer/cli/control_client.dart';
+import 'package:crisperplayer/cli/direct_server.dart';
 import 'package:crisperplayer/services/server/smb_check.dart'
     show formatSmbCheck;
 import 'package:crisperplayer/utils/folder_import.dart';
 
-const usage = '''CrisperPlayer desktop CLI
+final usage =
+    '''CrisperPlayer desktop CLI
 Usage: crisperplayer [--control-file PATH] COMMAND [ARG]
 
   server-settings ID [libsmb2|rust|auto]  Show/set the saved SMB transport
@@ -18,6 +20,7 @@ Usage: crisperplayer [--control-file PATH] COMMAND [ARG]
                          sftp, smb, filen, internxt.
                          Secrets only via stdin ("-"); with --2fa - the second
                          stdin line is the 2FA code.
+${DirectServerCommand.usage}
   disconnect ID          Remove a saved connection
   browse ID [PATH]       List a folder of a connection
   download ID PATH --title TITLE [--author A] [--file] [--background]
@@ -137,6 +140,10 @@ Future<void> main(List<String> arguments) async {
       descriptor = File(args.removeAt(0));
     }
     final command = args.removeAt(0);
+    if (command == 'direct') {
+      await DirectServerCommand.run(args);
+      return;
+    }
     final client = ControlClient(descriptor);
     Object? result;
     switch (command) {

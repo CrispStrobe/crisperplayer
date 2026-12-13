@@ -47,6 +47,18 @@ wrong password, API key and revocation, two pages of 150 books, a multi-track
 book with out-of-order files and chapters, a duplicate download, a
 listen-only account, and path validation before any request.
 
-**Not yet done:** a live run against a pinned released server image (the
-plan's contract fixture) with the tested version recorded here. Docker was
-not available when this was written.
+**Live-tested against Audiobookshelf v2.39.0** (tag `v2.39.0`, commit
+59fedc7, run from source on Node 24.24.0 on macOS arm64; Node 26 cannot run
+it). Verified: password login, a renewed session after the access token
+expired (`ACCESS_TOKEN_EXPIRY=3`), the `/auth/refresh` rotation, an API key
+and its revocation, the wrong-password message, a two-part book with the
+server's per-file chapters (0 s and 30.041 s), byte-identical downloads, and
+the listen-only refusal for a user without the download permission.
+
+To repeat: start the server, create a book library and a user, then
+
+    CRISPER_LIVE_ABS_URL=http://127.0.0.1:13378/ CRISPER_LIVE_ABS_USER=… \
+    CRISPER_LIVE_ABS_PASSWORD=… flutter test test/server_live_test.dart
+
+or check by hand without the app:
+`echo PASSWORD | crisperplayer direct audiobookshelf URL --user U --secret - browse`.

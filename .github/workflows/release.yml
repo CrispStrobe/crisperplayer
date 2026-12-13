@@ -27,6 +27,12 @@ jobs:
           ref: refs/tags/${{ env.RELEASE_TAG }}
       - name: Validate tag and version
         run: python scripts/release.py validate "$RELEASE_TAG"
+      - name: Provide unzip for flutter-action on Windows
+        # The Windows runner image no longer ships unzip, which
+        # subosito/flutter-action's setup.sh needs to unpack the SDK.
+        if: runner.os == 'Windows'
+        shell: bash
+        run: command -v unzip || choco install unzip -y --no-progress
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -69,6 +75,12 @@ jobs:
           ref: refs/tags/${{ env.RELEASE_TAG }}
       - name: Validate tag and version
         run: python scripts/release.py validate "$RELEASE_TAG"
+      - name: Provide unzip for flutter-action on Windows
+        # The Windows runner image no longer ships unzip, which
+        # subosito/flutter-action's setup.sh needs to unpack the SDK.
+        if: runner.os == 'Windows'
+        shell: bash
+        run: command -v unzip || choco install unzip -y --no-progress
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -206,6 +218,12 @@ jobs:
           ref: refs/tags/${{ env.RELEASE_TAG }}
       - name: Validate tag and version
         run: python scripts/release.py validate "$RELEASE_TAG"
+      - name: Provide unzip for flutter-action on Windows
+        # The Windows runner image no longer ships unzip, which
+        # subosito/flutter-action's setup.sh needs to unpack the SDK.
+        if: runner.os == 'Windows'
+        shell: bash
+        run: command -v unzip || choco install unzip -y --no-progress
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}

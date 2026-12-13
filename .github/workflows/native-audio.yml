@@ -106,6 +106,12 @@ jobs:
           python scripts/audit_native_audio.py
           --library "$CRISPER_AUDIO_LIBRARY_PATH"
           --output build/native-audio-evidence/host.json
+      - name: Provide unzip for flutter-action on Windows
+        # The Windows runner image no longer ships unzip, which
+        # subosito/flutter-action's setup.sh needs to unpack the SDK.
+        if: runner.os == 'Windows'
+        shell: bash
+        run: command -v unzip || choco install unzip -y --no-progress
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.4'

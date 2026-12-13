@@ -17,9 +17,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Implements the native player's completion semantics: play stays pending until
 /// paused or stopped. Tests exercise the real coordinator and database above it.
 class FakeAudioBackend
-    implements AudioBackend, AudioEffectsBackend, LiveStreamBackend {
+    implements
+        AudioBackend,
+        AudioEffectsBackend,
+        LiveStreamBackend,
+        RemoteStreamBackend {
   @override
   bool supportsLiveStreams = true;
+  @override
+  bool supportsRemoteStreams = true;
+  int loads = 0;
+
+  /// The native player reports a failure (lost connection, 401, decoder).
+  void fail(Object error) => _states.addError(error);
   final _liveTitles = StreamController<String?>.broadcast(sync: true);
   @override
   Stream<String?> get liveTitles => _liveTitles.stream;
@@ -125,6 +135,7 @@ class FakeAudioBackend
     required Duration position,
   }) async {
     if (failLoad) throw StateError('Decoder failed');
+    loads++;
     this.paths = paths;
     currentIndex = index;
     this.position = position;

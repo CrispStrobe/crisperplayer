@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/providers.dart';
 import '../services/db/app_database.dart';
+import '../services/library_service.dart';
 
 Future<void> showBookDetails(BuildContext context, Book book) => showDialog(
   context: context,
@@ -93,6 +94,23 @@ class _BookDetailsState extends ConsumerState<_BookDetails> {
     }
   }
 
+  Future<void> _downloadStreamed() async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(remoteLibraryProvider).downloadStreamed(widget.book.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Download queued. Follow its progress in Downloads.'),
+        ),
+      );
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('Book details'),
@@ -142,6 +160,21 @@ class _BookDetailsState extends ConsumerState<_BookDetails> {
               icon: const Icon(Icons.image_outlined),
               label: const Text('Change cover'),
             ),
+            if (LibraryService.isStreamed(widget.book))
+              ListTile(
+                key: const Key('streamed-book'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.cloud_outlined),
+                title: const Text('Streams from your server'),
+                subtitle: const Text(
+                  'Needs a connection to play. Download it to listen '
+                  'offline; your place and bookmarks stay.',
+                ),
+                trailing: TextButton(
+                  onPressed: _busy ? null : _downloadStreamed,
+                  child: const Text('Download'),
+                ),
+              ),
             if (_error != null)
               Text(
                 _error!,

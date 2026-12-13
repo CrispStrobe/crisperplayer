@@ -24,6 +24,10 @@ ${DirectServerCommand.usage}
   disconnect ID          Remove a saved connection
   browse ID [PATH]       List a folder of a connection
   download ID PATH --title TITLE [--author A] [--file] [--background]
+  stream ID PATH [--title T]  Add a server book/album that plays without
+                         downloading (Audiobookshelf, Subsonic); prints bookId
+  download-streamed BOOK Download a streamed book for offline listening;
+                         it keeps its place and bookmarks
   smb-check URL --user U --secret - [--engines libsmb2,rust,auto]
                          [--no-encryption] [--sample PATH] [--write] [--json]
                          Qualify an SMB/NAS share with each engine: connect,
@@ -458,7 +462,13 @@ Future<void> main(List<String> arguments) async {
           throw const FormatException('Expected a JSON object');
         }
         result = await client.command(args[0], data);
-      case 'connect' || 'disconnect' || 'browse' || 'download' || 'smb-check':
+      case 'connect' ||
+          'disconnect' ||
+          'browse' ||
+          'download' ||
+          'stream' ||
+          'download-streamed' ||
+          'smb-check':
         final options = _Options(args);
         Future<List<String>>? stdinLines;
         Future<String> fromStdin(int line) async {
@@ -524,6 +534,18 @@ Future<void> main(List<String> arguments) async {
             };
             options.done();
             result = await client.command('server-download', request);
+          case 'stream':
+            final request = {
+              'connectionId': options.positional(0, 'ID'),
+              'path': options.positional(1, 'PATH'),
+              'title': options.value('--title') ?? '',
+            };
+            options.done();
+            result = await client.command('server-stream', request);
+          case 'download-streamed':
+            final request = {'bookId': options.positional(0, 'BOOK')};
+            options.done();
+            result = await client.command('book-download', request);
           case 'smb-check':
             if (options.value('--secret') != '-') {
               throw const FormatException(

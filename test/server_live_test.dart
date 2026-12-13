@@ -29,6 +29,21 @@ RemoteClient _client(String kind, String prefix) => RemoteClient(
   ),
 );
 
+/// Fetches two bytes of a stream URL with a Range request.
+Future<int> _rangeStatus(Uri url) async {
+  final client = HttpClient();
+  try {
+    final request = await client.getUrl(url);
+    request.headers.set('range', 'bytes=100-101');
+    final response = await request.close();
+    final bytes = await response.expand((b) => b).toList();
+    expect(bytes, hasLength(2));
+    return response.statusCode;
+  } finally {
+    client.close();
+  }
+}
+
 /// Walks folders until one holds audio files; returns its path.
 Future<String> _firstBook(RemoteClient client) async {
   var path = '';
@@ -68,6 +83,14 @@ void main() {
         final file = File('${dir.path}/track');
         await client.download(tracks.first.path, file);
         expect(await file.length(), tracks.first.size ?? greaterThan(0));
+        final streams = await client.streamTracks(book);
+        expect(streams.map((t) => t.path), tracks.map((t) => t.path));
+        expect(streams.every((t) => t.duration != null), isTrue);
+        expect(
+          await _rangeStatus(await client.streamUrl(streams.last.path)),
+          206,
+          reason: 'seeking needs range support',
+        );
       },
       skip: configured ? false : 'Set CRISPER_LIVE_ABS_* to run',
       timeout: const Timeout(Duration(minutes: 2)),
@@ -82,6 +105,7 @@ void main() {
         final client = _client('subsonic', 'CRISPER_LIVE_SUBSONIC');
         addTearDown(client.close);
         final album = await _firstBook(client);
+        final book = album;
         final tracks = await client.tracks(album);
         expect(tracks, isNotEmpty);
         final info = (await client.serverBook(album))!;
@@ -91,6 +115,14 @@ void main() {
         final file = File('${dir.path}/track');
         await client.download(tracks.first.path, file);
         expect(await file.length(), tracks.first.size ?? greaterThan(0));
+        final streams = await client.streamTracks(book);
+        expect(streams.map((t) => t.path), tracks.map((t) => t.path));
+        expect(streams.every((t) => t.duration != null), isTrue);
+        expect(
+          await _rangeStatus(await client.streamUrl(streams.last.path)),
+          206,
+          reason: 'seeking needs range support',
+        );
       },
       skip: configured ? false : 'Set CRISPER_LIVE_SUBSONIC_* to run',
       timeout: const Timeout(Duration(minutes: 2)),

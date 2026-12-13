@@ -5,6 +5,8 @@ import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
+
+import '../server/stream_locator.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../models/playback_state.dart' as m;
@@ -335,6 +337,12 @@ class PlaybackService with WidgetsBindingObserver {
           if (_station != null) {
             // A failed connect is handled by the command that started it.
             if (!_loading) _onLiveFailure(e);
+            return;
+          }
+          if (isStreaming && !_loading && _mayRecoverStream()) {
+            // A lost connection or an expired token: fetch fresh URLs and
+            // continue at the same place, once per 30 seconds.
+            _background(_command(_recoverStream));
             return;
           }
           _recordJournalEvent('interruption', reason: 'decoder_error');
@@ -831,7 +839,7 @@ class PlaybackService with WidgetsBindingObserver {
         tracks[index].durationMs,
       );
       await _backend!.load(
-        tracks.map((t) => t.filePath).toList(),
+        await _playableSources(id, tracks),
         index: index,
         position: position,
       );
@@ -877,6 +885,92 @@ class PlaybackService with WidgetsBindingObserver {
     _recordJournalEvent('open');
     await _flushListeningJournal();
     if (autoPlay) await _play();
+  }
+
+  /// Resolves short-lived stream URLs for this book. Set by the app to the
+  /// remote library service; without it streamed books cannot play.
+  Future<List<Uri>> Function(String bookId)? streamResolver;
+
+  /// True when the current book plays from a server rather than files.
+  bool get isStreaming =>
+      _tracks.isNotEmpty && StreamLocator.isLocator(_tracks.first.filePath);
+
+  /// Whether this device and speed processor can play streamed books.
+  bool get canStream {
+    final backend = _backend;
+    return streamResolver != null &&
+        backend is RemoteStreamBackend &&
+        (backend as RemoteStreamBackend).supportsRemoteStreams;
+  }
+
+  DateTime? _lastStreamRecovery;
+
+  bool _mayRecoverStream() {
+    final last = _lastStreamRecovery;
+    final current = now();
+    if (last != null &&
+        current.difference(last) < const Duration(seconds: 30)) {
+      return false;
+    }
+    _lastStreamRecovery = current;
+    return true;
+  }
+
+  Future<void> _recoverStream() async {
+    final id = _currentBookId;
+    if (id == null || !isStreaming) return;
+    final resume = state.status == m.PlaybackStatus.playing;
+    final index = _index;
+    final position = _backend!.position;
+    _capturePlayedPosition();
+    _recordJournalEvent('interruption', reason: 'stream_reconnect');
+    _loading = true;
+    _backendReady = false;
+    _resetPlayedCapture();
+    try {
+      _emit(state.copyWith(status: m.PlaybackStatus.loading));
+      await _backend!.load(
+        await _playableSources(id, _tracks),
+        index: index,
+        position: position,
+      );
+    } finally {
+      _loading = false;
+    }
+    _emit(state.copyWith(status: m.PlaybackStatus.paused));
+    _publishPosition();
+    if (resume) await _play();
+  }
+
+  /// Local files as they are; streamed tracks as freshly authorized URLs.
+  Future<List<String>> _playableSources(
+    String bookId,
+    List<BookTrack> tracks,
+  ) async {
+    final paths = [for (final t in tracks) t.filePath];
+    if (!paths.any(StreamLocator.isLocator)) return paths;
+    final backend = _backend;
+    if (backend is! RemoteStreamBackend ||
+        !(backend as RemoteStreamBackend).supportsRemoteStreams) {
+      throw const StreamUnavailableException(
+        'This book streams from a server, and the selected speed processor '
+        'plays downloaded files only. Download it, or choose a standard '
+        'speed processor in Settings.',
+      );
+    }
+    final resolver = streamResolver;
+    if (resolver == null) {
+      throw const StreamUnavailableException(
+        'Streaming is not available here. Download the book to play it.',
+      );
+    }
+    final urls = await resolver(bookId);
+    if (urls.length != paths.length) {
+      throw const StreamUnavailableException(
+        'The book changed on the server. Remove it and add it again.',
+      );
+    }
+    return [for (final url in urls) url.toString()];
   }
 
   Future<void> play() => _command(_play);
@@ -2391,6 +2485,10 @@ class PlaybackService with WidgetsBindingObserver {
   }
 
   void _emit(m.PlaybackState next) {
+    final error = next.error;
+    if (error != null && error.contains('=')) {
+      next = next.copyWith(error: StreamLocator.redact(error));
+    }
     _state = next;
     if (!_stateCtrl.isClosed) _stateCtrl.add(next);
   }
@@ -2580,4 +2678,12 @@ class _JournalEvent {
     this.targetPositionMs,
     this.reason,
   });
+}
+
+/// A streamed book cannot play on this backend or without a resolver.
+class StreamUnavailableException implements Exception {
+  final String message;
+  const StreamUnavailableException(this.message);
+  @override
+  String toString() => message;
 }

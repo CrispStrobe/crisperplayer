@@ -3,6 +3,7 @@ import '../widgets/plex_sync_panel.dart';
 import '../widgets/server_connection_dialog.dart';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/providers.dart';
@@ -76,6 +77,17 @@ class _RemoteLibraryState extends ConsumerState<SyncSettingsScreen> {
       }
     },
   );
+
+  /// Adds the open book/album as a streamed library item and opens it.
+  Future<void> _stream() => _run(() async {
+    final id = await service.stream(
+      _connectionId!,
+      _trail.last.path,
+      _trail.last.name,
+    );
+    if (mounted) context.push('/player/$id');
+  });
+
   Future<void> _connect() => showDialog<void>(
     context: context,
     barrierDismissible: false,
@@ -270,18 +282,35 @@ class _RemoteLibraryState extends ConsumerState<SyncSettingsScreen> {
               ),
               title: Text(_trail.lastOrNull?.name ?? selected.name),
               trailing: selected.kind != 'plex' && _trail.isNotEmpty
-                  ? TextButton.icon(
-                      onPressed: _loading
-                          ? null
-                          : () => _download(
-                              RemoteEntry(
-                                _trail.last.path,
-                                _trail.last.name,
-                                'folder',
-                              ),
-                            ),
-                      icon: const Icon(Icons.download),
-                      label: const Text('Download folder as book'),
+                  ? Wrap(
+                      spacing: 4,
+                      children: [
+                        if (RemoteConnection.appKinds.contains(selected.kind) &&
+                            _entries.any((e) => e.type == 'file'))
+                          TextButton.icon(
+                            key: const Key('stream-folder'),
+                            onPressed: _loading ? null : _stream,
+                            icon: const Icon(Icons.play_circle_outline),
+                            label: const Text('Stream'),
+                          ),
+                        TextButton.icon(
+                          onPressed: _loading
+                              ? null
+                              : () => _download(
+                                  RemoteEntry(
+                                    _trail.last.path,
+                                    _trail.last.name,
+                                    'folder',
+                                  ),
+                                ),
+                          icon: const Icon(Icons.download),
+                          label: Text(
+                            RemoteConnection.appKinds.contains(selected.kind)
+                                ? 'Download'
+                                : 'Download folder as book',
+                          ),
+                        ),
+                      ],
                     )
                   : null,
             ),

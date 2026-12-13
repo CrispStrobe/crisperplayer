@@ -6,6 +6,7 @@ import 'package:crisperplayer/services/library_service.dart';
 import 'package:crisperplayer/services/server/credential_store.dart';
 import 'package:crisperplayer/services/server/remote_client.dart';
 import 'package:crisperplayer/services/server/remote_library_service.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -30,6 +31,7 @@ class _FakeAbs {
   var canDownload = true;
   var apiKeyRevoked = false;
   var expireNextAccess = false;
+  final streams = <String>[];
 
   static const books = 150; // two pages of 100
 
@@ -49,7 +51,10 @@ class _FakeAbs {
   }
 
   bool _authorized(HttpRequest r) {
-    final auth = r.headers.value('authorization') ?? '';
+    final query = r.uri.queryParameters['token'];
+    final auth =
+        r.headers.value('authorization') ??
+        (query == null ? '' : 'Bearer $query');
     if (auth == 'Bearer api-key-1') return !apiKeyRevoked;
     if (expireNextAccess) {
       expireNextAccess = false;
@@ -141,11 +146,13 @@ class _FakeAbs {
             {
               'ino': 'ino-b',
               'index': 2,
+              'duration': 12.0,
               'metadata': {'filename': 'Part 2.mp3', 'size': 4},
             },
             {
               'ino': 'ino-a',
               'index': 1,
+              'duration': 12.0,
               'metadata': {'filename': 'Part 1.mp3', 'size': 4},
             },
             {
@@ -175,6 +182,29 @@ class _FakeAbs {
         return;
       }
       r.response.add(file[1] == 'ino-a' ? [1, 1, 1, 1] : [2, 2, 2, 2]);
+      await r.response.close();
+      return;
+    }
+    // Streaming the original file honors Range, also for listen-only users.
+    final stream = RegExp(
+      r'^/abs/api/items/item-7/file/(ino-[ab])$',
+    ).firstMatch(path);
+    if (stream != null) {
+      streams.add(r.uri.queryParameters['token'] ?? '');
+      final body = stream[1] == 'ino-a' ? [1, 1, 1, 1] : [2, 2, 2, 2];
+      final range = RegExp(
+        r'^bytes=(\d+)-(\d*)$',
+      ).firstMatch(r.headers.value('range') ?? '');
+      if (range != null) {
+        final start = int.parse(range[1]!);
+        final end = range[2]!.isEmpty ? body.length - 1 : int.parse(range[2]!);
+        r.response
+          ..statusCode = 206
+          ..headers.set('content-range', 'bytes $start-$end/${body.length}')
+          ..add(body.sublist(start, end + 1));
+      } else {
+        r.response.add(body);
+      }
       await r.response.close();
       return;
     }
@@ -373,6 +403,156 @@ void main() {
       expect(await db.select(db.books).get(), isEmpty);
     },
   );
+
+  Future<(RemoteLibraryService, AppDatabase, LibraryService)> streamSetup({
+    String user = 'reader',
+  }) async {
+    final dir = await Directory.systemTemp.createTemp('abs_stream_lib_');
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final library = LibraryService(
+      db,
+      storageDirectory: () async => dir,
+      probeDuration: (_) async => const Duration(seconds: 12),
+    );
+    final service = RemoteLibraryService(library, credentials: _Credentials());
+    addTearDown(() async {
+      service.dispose();
+      await db.close();
+      await dir.delete(recursive: true);
+    });
+    await service.connect(
+      name: 'Shelf',
+      kind: 'audiobookshelf',
+      url: '${abs.base}/abs/',
+      username: user,
+      secret: 'pw',
+      allowLocalHttp: true,
+    );
+    return (service, db, library);
+  }
+
+  test('streaming adds the book once without downloading; URLs are fresh, '
+      'authorized and range-capable', () async {
+    final (service, db, library) = await streamSetup();
+    final id = service.connections.single.id;
+    final bookId = await service.stream(id, '/lib-books/item-7', 'Label');
+    expect(abs.log.where((l) => l.contains('/download')), isEmpty);
+    final book = (await library.getBook(bookId))!;
+    expect(LibraryService.isStreamed(book), isTrue);
+    expect(book.title, 'The Long Book');
+    expect(book.totalDurationMs, 24000);
+    final tracks = await db.tracksFor(bookId);
+    expect(tracks.map((t) => t.durationMs), [12000, 12000]);
+    expect(tracks.map((t) => StreamLocator.tryParse(t.filePath)!.path), [
+      '/lib-books/item-7/ino-a',
+      '/lib-books/item-7/ino-b',
+    ]);
+    // Server chapters keep their order and land on the right track.
+    final chapters = await db.chaptersFor(bookId);
+    expect(chapters.map((c) => c.title), ['Opening', 'Middle', 'Ending']);
+    expect(chapters.map((c) => c.trackIndex), [0, 0, 1]);
+    // No secret is stored anywhere in the library.
+    expect(jsonEncode(await db.exportAllJson()), isNot(contains('access-')));
+    expect(await service.stream(id, '/lib-books/item-7', 'again'), bookId);
+
+    final urls = await service.resolveStream(bookId);
+    expect(urls, hasLength(2));
+    expect(urls.first.queryParameters['token'], startsWith('access-'));
+    final client = HttpClient();
+    addTearDown(client.close);
+    final request = await client.getUrl(urls.last);
+    request.headers.set('range', 'bytes=1-2');
+    final response = await request.close();
+    expect(response.statusCode, 206);
+    expect(await response.expand((b) => b).toList(), [2, 2]);
+  });
+
+  test('downloading a streamed book keeps its id, place, bookmarks and '
+      'coverage', () async {
+    final (service, db, library) = await streamSetup();
+    final id = service.connections.single.id;
+    final bookId = await service.stream(id, '/lib-books/item-7', 'Label');
+    final tracks = await db.tracksFor(bookId);
+    final second = tracks[1].filePath;
+    await (db.update(db.books)..where((b) => b.id.equals(bookId))).write(
+      BooksCompanion(
+        lastPositionFilePath: Value(second),
+        lastPositionMs: const Value(5000),
+      ),
+    );
+    await db
+        .into(db.bookmarks)
+        .insert(
+          BookmarksCompanion.insert(
+            id: 'mark',
+            bookId: bookId,
+            title: 'Mark',
+            filePath: second,
+            positionMs: 3000,
+            bookPositionMs: 15000,
+            createdAtMs: 0,
+          ),
+        );
+    await db.mergeCoverageRange(
+      bookId: bookId,
+      filePath: second,
+      startMs: 0,
+      endMs: 5000,
+    );
+
+    expect(await service.download(id, '/lib-books/item-7', 'x'), bookId);
+    final book = (await library.getBook(bookId))!;
+    expect(LibraryService.isStreamed(book), isFalse);
+    final paths = (jsonDecode(book.filePathsJson) as List).cast<String>();
+    expect(await File(paths[1]).readAsBytes(), [2, 2, 2, 2]);
+    expect(book.lastPositionFilePath, paths[1]);
+    expect(book.lastPositionMs, 5000);
+    expect((await db.select(db.bookmarks).getSingle()).filePath, paths[1]);
+    expect((await db.tracksFor(bookId)).map((t) => t.filePath), paths);
+    final coverage = await db.select(db.playbackCoverage).get();
+    expect(coverage.single.filePath, paths[1]);
+    expect((await db.chaptersFor(bookId)).map((c) => c.filePath), [
+      paths[0],
+      paths[0],
+      paths[1],
+    ]);
+    expect(await db.select(db.books).get(), hasLength(1));
+  });
+
+  test('a listen-only account streams but cannot download', () async {
+    abs.canDownload = false;
+    final (service, db, library) = await streamSetup();
+    final id = service.connections.single.id;
+    final bookId = await service.stream(id, '/lib-books/item-7', 'Label');
+    expect(await service.resolveStream(bookId), hasLength(2));
+    await expectLater(
+      service.download(id, '/lib-books/item-7', 'x'),
+      throwsA(isA<RemoteException>()),
+    );
+    final book = (await library.getBook(bookId))!;
+    expect(LibraryService.isStreamed(book), isTrue, reason: 'still streams');
+  });
+
+  test('after the server is removed and added again, the book still '
+      'resolves through its remote identity', () async {
+    final (service, db, library) = await streamSetup();
+    final first = service.connections.single.id;
+    final bookId = await service.stream(first, '/lib-books/item-7', 'Label');
+    await service.disconnect(first);
+    await expectLater(
+      service.resolveStream(bookId),
+      throwsA(isA<RemoteException>()),
+    );
+    await service.connect(
+      name: 'Shelf again',
+      kind: 'audiobookshelf',
+      url: '${abs.base}/abs/',
+      username: 'reader',
+      secret: 'pw',
+      allowLocalHttp: true,
+    );
+    expect(await service.resolveStream(bookId), hasLength(2));
+  });
 
   test('paths are validated before any request', () async {
     final client = RemoteClient(connection());

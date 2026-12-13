@@ -6,6 +6,7 @@ import 'package:crisp_storage/crisp_storage.dart' as shared;
 import 'package:http/http.dart' as http;
 
 import 'server_book.dart';
+import 'stream_locator.dart';
 
 export 'server_book.dart';
 
@@ -271,7 +272,43 @@ class AudiobookshelfClient implements AppServerClient {
     return json;
   }
 
-  static List<({String ino, String name, int? size})> _audioFiles(Map item) {
+  @override
+  Future<List<StreamTrack>> streamTracks(String path) async {
+    final parts = _segments(path);
+    if (parts.length < 2) throw const FormatException('Not a book path.');
+    final item = await _item(parts[1]);
+    return [
+      for (final f in _audioFiles(item))
+        (
+          path: '/${parts[0]}/${parts[1]}/${f.ino}',
+          name: f.name,
+          duration: f.duration,
+        ),
+    ];
+  }
+
+  /// The original file, which the server serves with HTTP range support.
+  /// Password sessions get a freshly renewed access token (valid for the
+  /// server's access-token lifetime, one hour by default); an API key is
+  /// used as is.
+  @override
+  Future<Uri> streamUrl(String trackPath) async {
+    final parts = _segments(trackPath);
+    if (parts.length != 3) throw const FormatException('Not a track path.');
+    if (username.isNotEmpty) {
+      if (_access == null) {
+        await _login();
+      } else {
+        await _renew();
+      }
+    }
+    return _url('api/items/${parts[1]}/file/${parts[2]}', {
+      'token': await _token(),
+    });
+  }
+
+  static List<({String ino, String name, int? size, Duration? duration})>
+  _audioFiles(Map item) {
     final media = item['media'];
     final files = media is Map ? media['audioFiles'] : null;
     if (files is! List) return const [];
@@ -299,6 +336,9 @@ class AudiobookshelfClient implements AppServerClient {
           }(),
           size: f['metadata'] is Map && (f['metadata'] as Map)['size'] is int
               ? (f['metadata'] as Map)['size'] as int
+              : null,
+          duration: f['duration'] is num
+              ? Duration(milliseconds: ((f['duration'] as num) * 1000).round())
               : null,
         ),
     ];

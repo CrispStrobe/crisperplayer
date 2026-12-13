@@ -136,6 +136,7 @@ Future<void> main() async {
       handler.library = MediaLibrary(database, service);
       service.attachAudioHandler(handler);
     }
+    service.streamResolver = remote.resolveStream;
     await service.init();
     final progressSync = PlexProgressService(
       library,

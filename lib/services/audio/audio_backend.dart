@@ -36,6 +36,15 @@ abstract interface class AudioBackend {
   Future<void> dispose();
 }
 
+/// A backend that can play a book's tracks from HTTP(S) URLs (with range
+/// requests) instead of local files. Paths passed to [AudioBackend.load] may
+/// then be `http`/`https` URLs. Backends that read local files only (desktop
+/// native pipelines, Apple's portable processors) report false, and
+/// streamed books must be downloaded to play there.
+abstract interface class RemoteStreamBackend {
+  bool get supportsRemoteStreams;
+}
+
 /// A backend that can open an unbounded network stream (internet radio).
 /// Desktop transports that read only local files do not implement it.
 abstract interface class LiveStreamBackend {
@@ -56,7 +65,11 @@ abstract interface class LiveStreamBackend {
 /// player created by `livePlayer`. Its streams are forwarded through the
 /// same backend streams, so the coordinator never sees the swap.
 class JustAudioBackend
-    implements AudioBackend, AudioEffectsBackend, LiveStreamBackend {
+    implements
+        AudioBackend,
+        AudioEffectsBackend,
+        LiveStreamBackend,
+        RemoteStreamBackend {
   /// The long-form player for books and albums.
   final AudioPlayer player;
   final AudioPlayer Function()? _livePlayerFactory;
@@ -167,6 +180,11 @@ class JustAudioBackend
   @override
   Stream<String?> get liveTitles => _titles.stream;
 
+  /// The standard players stream with range requests. With a portable Apple
+  /// processor the long-form player reads files only.
+  @override
+  bool get supportsRemoteStreams => !kIsWeb && _livePlayerFactory == null;
+
   @override
   bool get supportsSkipSilence => _supportsSkipSilence;
   @override
@@ -193,7 +211,15 @@ class JustAudioBackend
   }) async {
     await _useLongFormPlayer();
     await player.setAudioSources(
-      paths.map((path) => AudioSource.uri(Uri.file(path))).toList(),
+      paths
+          .map(
+            (path) => AudioSource.uri(
+              path.startsWith('https://') || path.startsWith('http://')
+                  ? Uri.parse(path)
+                  : Uri.file(path),
+            ),
+          )
+          .toList(),
       initialIndex: index,
       initialPosition: position,
     );

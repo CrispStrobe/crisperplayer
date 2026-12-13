@@ -12,6 +12,7 @@ import '../models/listening_journal.dart';
 import 'sync/folder_progress_service.dart';
 import 'sync/plex_progress_service.dart';
 import 'sync/abs_progress_service.dart';
+import 'sync/play_reporting.dart';
 import 'server/remote_library_service.dart';
 import 'server/smb_check.dart';
 import 'audio/waveform_service.dart';
@@ -42,6 +43,7 @@ class DesktopControlService {
   final RemoteLibraryService? remote;
   final PlexProgressService? progressSync;
   final AbsProgressService? absSync;
+  final PlayReportingService? playReports;
   final FolderProgressService? folderSync;
   final WaveformService waveforms;
   final SmbCheck smbCheck;
@@ -68,6 +70,7 @@ class DesktopControlService {
     this.remote,
     this.progressSync,
     this.absSync,
+    this.playReports,
     this.folderSync,
     WaveformService? waveforms,
     SmbCheck? smbCheck,
@@ -399,6 +402,23 @@ class DesktopControlService {
           }
         }
         return service.status();
+      case 'plays-status' || 'plays-enable' || 'plays-flush':
+        final reports =
+            playReports ??
+            (throw const FormatException('Play reporting is unavailable'));
+        await reports.init();
+        if (command == 'plays-enable') {
+          if (args['enabled'] is! bool) {
+            throw const FormatException('enabled must be true or false');
+          }
+          await reports.setEnabled(
+            _string(args, 'connectionId'),
+            args['enabled'] as bool,
+          );
+        } else if (command == 'plays-flush') {
+          return reports.flush();
+        }
+        return reports.status();
       case 'sync-status' || 'sync-enable' || 'sync-now' || 'sync-resolve':
         // Plex and Audiobookshelf share these commands; each service only
         // touches books linked to its own enabled connections.

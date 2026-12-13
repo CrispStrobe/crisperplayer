@@ -45,6 +45,11 @@ ${DirectServerCommand.usage}
   call folder-sync-configure JSON / call folder-sync-resolve JSON
   call sync-status {} / call sync-now {}
   call sync-enable JSON / call sync-resolve JSON
+                         (Plex and Audiobookshelf; status has an
+                         "audiobookshelf" section)
+  call plays-status {} / call plays-flush {}
+  call plays-enable {"connectionId":ID,"enabled":true}
+                         Report finished plays to a Subsonic server
   status                 Show playback state
   book-edit BOOK_ID JSON Edit title, author, series, seriesOrder, collection
   book-cover BOOK_ID FILE Set JPEG/PNG cover

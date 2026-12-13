@@ -166,6 +166,11 @@ void main() {
           206,
           reason: 'seeking needs range support',
         );
+        // One finished play, reported through scrobble.
+        await client.subsonic!.scrobble(
+          streams.first.path.split('/').last,
+          DateTime.now().subtract(const Duration(minutes: 1)),
+        );
       },
       skip: configured ? false : 'Set CRISPER_LIVE_SUBSONIC_* to run',
       timeout: const Timeout(Duration(minutes: 2)),

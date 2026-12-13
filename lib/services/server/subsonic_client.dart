@@ -277,6 +277,18 @@ class SubsonicClient implements AppServerClient {
     return _url('stream', {'id': parts[2], 'format': 'raw'});
   }
 
+  /// Reports one finished play of a song (`scrobble`, submission=true) at
+  /// the time it started. The server counts it and may forward it to a
+  /// service the account has linked.
+  Future<void> scrobble(String songId, DateTime startedAt) async {
+    if (!_id.hasMatch(songId)) throw const FormatException('Invalid song id.');
+    await _get('scrobble', {
+      'id': songId,
+      'time': '${startedAt.millisecondsSinceEpoch}',
+      'submission': 'true',
+    });
+  }
+
   /// Album title and artist for `/<artist>/<album>`.
   @override
   Future<ServerBook> book(String path) async {

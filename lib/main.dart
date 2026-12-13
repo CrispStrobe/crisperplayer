@@ -7,6 +7,7 @@ import 'services/audio/companion_service.dart';
 import 'services/audio/media_library.dart';
 import 'services/sync/plex_progress_service.dart';
 import 'services/sync/abs_progress_service.dart';
+import 'services/sync/play_reporting.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:audio_service/audio_service.dart';
@@ -151,6 +152,8 @@ Future<void> main() async {
       isBookOpen: (id) => service.currentBookId == id,
     );
     absSync.start();
+    final playReports = PlayReportingService(library, remote)
+      ..attach(service.stateStream, () => service.currentBookId);
     final folderSync = FolderProgressService(
       library,
       remote,
@@ -183,6 +186,7 @@ Future<void> main() async {
           remote: remote,
           progressSync: progressSync,
           absSync: absSync,
+          playReports: playReports,
           folderSync: folderSync,
           podcasts: podcasts,
           libriVox: LibriVoxImporter(
@@ -231,6 +235,7 @@ Future<void> main() async {
           remoteLibraryProvider.overrideWith((ref) => remote),
           plexProgressProvider.overrideWith((ref) => progressSync),
           absProgressProvider.overrideWith((ref) => absSync),
+          playReportingProvider.overrideWith((ref) => playReports),
           folderProgressProvider.overrideWith((ref) => folderSync),
           shareIntakeProvider.overrideWithValue(shareIntake),
           podcastServiceProvider.overrideWithValue(podcasts),

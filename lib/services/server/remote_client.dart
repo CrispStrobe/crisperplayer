@@ -334,6 +334,10 @@ class RemoteClient {
   /// null for every other kind of connection.
   Future<ServerBook?> serverBook(String path) async => _abs?.book(path);
 
+  /// The Subsonic client behind a `subsonic` connection.
+  SubsonicClient? get subsonic =>
+      _abs is SubsonicClient ? _abs as SubsonicClient : null;
+
   /// The Audiobookshelf client behind an `audiobookshelf` connection.
   AudiobookshelfClient? get audiobookshelf =>
       _abs is AudiobookshelfClient ? _abs as AudiobookshelfClient : null;

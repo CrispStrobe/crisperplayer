@@ -1,4 +1,5 @@
 import '../widgets/folder_sync_panel.dart';
+import '../widgets/play_reporting_panel.dart';
 import '../widgets/plex_sync_panel.dart';
 import '../widgets/server_connection_dialog.dart';
 
@@ -197,6 +198,8 @@ class _RemoteLibraryState extends ConsumerState<SyncSettingsScreen> {
                     const PlexSyncPanel(),
                   if (remote.connections.any((c) => c.kind == 'audiobookshelf'))
                     const PlexSyncPanel(kind: 'audiobookshelf'),
+                  if (remote.connections.any((c) => c.kind == 'subsonic'))
+                    const PlayReportingPanel(),
                   if (remote.connections.any(
                     (c) => {
                       'webdav',

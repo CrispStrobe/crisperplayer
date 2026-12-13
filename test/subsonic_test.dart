@@ -7,6 +7,7 @@ import 'package:crisperplayer/services/library_service.dart';
 import 'package:crisperplayer/services/server/credential_store.dart';
 import 'package:crisperplayer/services/server/remote_client.dart';
 import 'package:crisperplayer/services/server/remote_library_service.dart';
+import 'package:crisperplayer/services/sync/play_reporting.dart';
 import 'package:crypto/crypto.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +30,8 @@ class _FakeSubsonic {
   final queries = <Map<String, String>>[];
   var canDownload = true;
   var scanned = true;
+  var scrobbleDown = false;
+  final scrobbles = <Map<String, String>>[];
 
   Future<void> start() async {
     server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -148,6 +151,14 @@ class _FakeSubsonic {
             ],
           },
         });
+      case 'scrobble':
+        if (scrobbleDown) {
+          r.response.statusCode = 503;
+          await r.response.close();
+          return;
+        }
+        scrobbles.add(q);
+        return _answer(r, {});
       case 'download':
         if (!canDownload) {
           return _answer(r, {
@@ -361,6 +372,50 @@ void main() {
       throwsA(isA<FormatException>()),
       reason: 'secrets only via stdin',
     );
+  });
+
+  test('finished plays are reported once, also after being offline', () async {
+    final (remote, db, library) = await service();
+    final id = remote.connections.single.id;
+    final bookId = await remote.download(id, '/ar1/al1', 'Debut');
+    final reporting = PlayReportingService(library, remote);
+    addTearDown(reporting.shutdown);
+    // Not enabled: nothing is queued.
+    reporting.detector.onPlay((
+      bookId: bookId,
+      trackIndex: 1,
+      startedAt: DateTime(2026, 12, 1),
+    ));
+    await reporting.flush();
+    expect(reporting.pending, 0);
+
+    await reporting.setEnabled(id, true);
+    server.scrobbleDown = true;
+    reporting.detector.onPlay((
+      bookId: bookId,
+      trackIndex: 1,
+      startedAt: DateTime(2026, 12, 1, 8),
+    ));
+    await reporting.flush();
+    expect(reporting.pending, 1, reason: 'kept while the server is down');
+    expect(server.scrobbles, isEmpty);
+
+    server.scrobbleDown = false;
+    await reporting.flush();
+    await reporting.flush();
+    expect(server.scrobbles, hasLength(1));
+    final sent = server.scrobbles.single;
+    expect(sent['id'], 'so2', reason: 'track 2 in disc/track order');
+    expect(sent['submission'], 'true');
+    expect(sent['time'], '${DateTime(2026, 12, 1, 8).millisecondsSinceEpoch}');
+    expect(reporting.pending, 0);
+
+    // A restarted app reports nothing twice.
+    final again = PlayReportingService(library, remote);
+    addTearDown(again.shutdown);
+    await again.flush();
+    expect(server.scrobbles, hasLength(1));
+    expect(again.enabled, {id});
   });
 
   test('paths are validated before any request', () async {

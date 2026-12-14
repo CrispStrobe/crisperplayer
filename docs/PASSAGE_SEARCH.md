@@ -94,8 +94,9 @@ with CrispEmbed 0.17.21's (cosine similarity above 0.9997).
 
 - English models do poorly on other languages. For German and other
   languages choose a multilingual model. Models of the E5 family expect
-  `query: ` and `passage: ` in front of the text. The phone apps add them when
-  the file's name contains `e5`; the desktop app does not yet.
+  `query: ` and `passage: ` in front of the text; the app sees to that when `e5` is a
+  word in the file's name. Books indexed with such a model by an earlier
+  version are indexed again on the next search.
 - Not tried on a physical phone yet, so speed there is unknown.
 - The Return Trail shows what was said in each heard passage; see
   [Return Trail](RETURN_TRAIL.md#transcript-recap).

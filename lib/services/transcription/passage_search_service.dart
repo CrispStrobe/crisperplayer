@@ -27,6 +27,14 @@ class EmbedderSetup {
   bool get isComplete => executable.isNotEmpty && model.isNotEmpty;
 
   String get modelName => model.split(RegExp(r'[\\/]')).last;
+
+  /// Models of the E5 family were trained with "query: " or "passage: " in
+  /// front of every text.
+  bool get _prefixed => modelName.toLowerCase().contains(RegExp(r'\be5\b'));
+
+  /// What an index was made with. Earlier, CrispEmbed put "query: " in front of
+  /// passages too, so those books are indexed again.
+  String get indexedWith => _prefixed ? '$modelName, E5 prefixes' : modelName;
 }
 
 /// A stretch of a transcript, searched as one unit.
@@ -237,7 +245,7 @@ class PassageSearchService extends ChangeNotifier {
     final row = await _transcript(bookId);
     if (row == null) return PassageIndexState.stale;
     return index.transcript == _hash(row.cuesJson) &&
-            index.model == setup().modelName
+            index.model == setup().indexedWith
         ? PassageIndexState.current
         : PassageIndexState.stale;
   }
@@ -271,22 +279,13 @@ class PassageSearchService extends ChangeNotifier {
   Future<List<Float32List>> _embedHere(
     EmbedderSetup config,
     List<String> texts, {
-    required bool passages,
+    required bool cancellable,
   }) async {
-    // Models of the E5 family were trained with these words in front.
-    final prefix = !config.modelName.contains(RegExp(r'\be5\b'))
-        ? ''
-        : passages
-        ? 'passage: '
-        : 'query: ';
     final model = await models!.file(config.model);
     // Cancelled while the files were looked at, before there was a run.
-    if (passages && _cancelled) throw StateError('Indexing cancelled');
-    final run = _embedder(
-      model: model.path,
-      texts: [for (final text in texts) '$prefix$text'],
-    );
-    if (passages) {
+    if (cancellable && _cancelled) throw StateError('Indexing cancelled');
+    final run = _embedder(model: model.path, texts: texts);
+    if (cancellable) {
       _run = run;
       _total = texts.length;
     }
@@ -295,7 +294,7 @@ class PassageSearchService extends ChangeNotifier {
     } on SpeechException catch (e) {
       throw StateError(e.cancelled ? 'Indexing cancelled' : e.message);
     } finally {
-      if (passages) _run = null;
+      if (cancellable) _run = null;
     }
   }
 
@@ -305,8 +304,16 @@ class PassageSearchService extends ChangeNotifier {
     List<String> texts, {
     bool cancellable = false,
   }) async {
+    // Only an index run can be cancelled: those are passages, not a question.
+    final prefix = !config._prefixed
+        ? null
+        : cancellable
+        ? 'passage: '
+        : 'query: ';
     if (models != null) {
-      return _embedHere(config, texts, passages: cancellable);
+      return _embedHere(config, [
+        for (final text in texts) '${prefix ?? ''}$text',
+      ], cancellable: cancellable);
     }
     final scratch = await _scratch();
     try {
@@ -321,6 +328,8 @@ class PassageSearchService extends ChangeNotifier {
         '-f',
         input.path,
         '--json',
+        // Left alone, CrispEmbed takes every text for a question.
+        if (prefix != null) ...['--prefix', prefix],
       ]);
       if (cancellable) _process = process;
       final tail = <String>[];
@@ -403,7 +412,7 @@ class PassageSearchService extends ChangeNotifier {
         jsonEncode({
           'version': 1,
           'bookId': bookId,
-          'model': config.modelName,
+          'model': config.indexedWith,
           'transcript': _hash(row.cuesJson),
           'dim': dim,
           'passages': [
@@ -419,7 +428,7 @@ class PassageSearchService extends ChangeNotifier {
       );
       await tmp.rename(file.path);
       _cache[bookId] = _BookIndex(
-        config.modelName,
+        config.indexedWith,
         _hash(row.cuesJson),
         passages,
         vectors,
@@ -478,7 +487,7 @@ class PassageSearchService extends ChangeNotifier {
     final indexes = <String, _BookIndex>{};
     for (final id in books) {
       final index = await _load(id);
-      if (index != null && index.model == config.modelName) {
+      if (index != null && index.model == config.indexedWith) {
         indexes[id] = index;
       }
     }

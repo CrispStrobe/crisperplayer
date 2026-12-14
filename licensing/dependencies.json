@@ -407,7 +407,7 @@
       "notes": [
         "Own MIT wrapper around unmodified subsets of CrispASR, ggml and CrispEmbed (all MIT); see native/vendor/UPSTREAM*.json. No model is shipped; Whisper (MIT), multilingual-e5-small (MIT) and all-MiniLM-L6-v2 (Apache-2.0) weights are downloaded when the user asks for one."
       ],
-      "source_tree_sha256": "e00059a7a50b2d5063a3dbf81131402e79743a45c82b6830832e7901e8da425b"
+      "source_tree_sha256": "8398404a2dad04ae169f0dcd5bbf5a9453680bfe87dcc19c1c3a5f7e7d90c1fe"
     },
     {
       "name": "cross_file",

@@ -21,13 +21,12 @@ env:
   MODEL: ggml-tiny-q5_1.bin
   MODEL_SHA256: 818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7
   MODEL_URL: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny-q5_1.bin
+  EMBED: all-MiniLM-L6-v2-q8_0.gguf
+  EMBED_SHA256: bd3daf5b22531e68a696705d98b48079fedf534435dfdad16d250402a5b34a1f
+  EMBED_URL: https://huggingface.co/cstr/all-MiniLM-L6-v2-GGUF/resolve/f0673ed53d37dfda08c0407b257440450d816980/all-MiniLM-L6-v2-q8_0.gguf
 
 jobs:
   linux:
-    env:
-      EMBED: all-MiniLM-L6-v2-q8_0.gguf
-      EMBED_SHA256: bd3daf5b22531e68a696705d98b48079fedf534435dfdad16d250402a5b34a1f
-      EMBED_URL: https://huggingface.co/cstr/all-MiniLM-L6-v2-GGUF/resolve/f0673ed53d37dfda08c0407b257440450d816980/all-MiniLM-L6-v2-q8_0.gguf
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -81,6 +80,15 @@ jobs:
           mkdir -p ~/speech-model && cd ~/speech-model
           [ -f "$MODEL" ] || curl -fsSL --retry 4 -o "$MODEL" "$MODEL_URL"
           echo "$MODEL_SHA256  $MODEL" | sha256sum -c
+      - uses: actions/cache@v4
+        with:
+          path: ~/embed-model
+          key: all-MiniLM-L6-v2-q8_0
+      - name: Fetch the model for search by meaning
+        run: |
+          mkdir -p ~/embed-model && cd ~/embed-model
+          [ -f "$EMBED" ] || curl -fsSL --retry 4 -o "$EMBED" "$EMBED_URL"
+          echo "$EMBED_SHA256  $EMBED" | sha256sum -c
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools'
@@ -99,7 +107,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Transcribe WAV and AAC recordings on Android
+      - name: Transcribe recordings and compare texts on Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -108,4 +116,4 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: scripts/test_android_speech.sh build/speech "$HOME/speech-model/ggml-tiny-q5_1.bin"
+          script: scripts/test_android_speech.sh build/speech "$HOME/speech-model/ggml-tiny-q5_1.bin" "$HOME/embed-model/all-MiniLM-L6-v2-q8_0.gguf"

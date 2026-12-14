@@ -46,6 +46,8 @@ All notable changes to this project will be documented in this file.
 - **Search by meaning on phones**: the same on Android (64-bit) and iOS. The
   model for all languages also finds passages in another language than the
   question.
+- **Search by meaning with E5 models** on the desktop now tells passages from
+  questions, as these models expect. Affected books are indexed again.
 - **A–B replay**: mark a passage and have it repeat.
 - **Notes as Markdown**: export a book's bookmarks and notes by chapter,
   with timestamps.

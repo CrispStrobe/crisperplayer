@@ -122,6 +122,33 @@ void main() {
     expect(again.first.passage.text, contains('letter'));
   });
 
+  test(
+    'an E5 model is told what is a passage and what is a question',
+    () async {
+      await transcript('sea', [cue(0, 20, 'The vessel left the harbour.')]);
+      final e5 = await File(
+        '${store.path}/multilingual-e5.gguf',
+      ).writeAsString('');
+      final embed = FakeEmbed();
+      final search = service(embed, modelPath: e5.path);
+      await search.index('sea');
+      expect(embed.calls.last, containsAllInOrder(['--prefix', 'passage: ']));
+      await search.search('boats', bookId: 'sea');
+      expect(embed.calls.last, containsAllInOrder(['--prefix', 'query: ']));
+
+      // An index by an earlier version, which made no difference.
+      final file = store
+          .listSync(recursive: true)
+          .whereType<File>()
+          .firstWhere((f) => f.path.endsWith('.json'));
+      final old = jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      old['model'] = 'multilingual-e5.gguf';
+      await file.writeAsString(jsonEncode(old));
+      final later = service(FakeEmbed(), modelPath: e5.path);
+      expect(await later.state('sea'), PassageIndexState.stale);
+    },
+  );
+
   test('searches every indexed book and skips other models', () async {
     await transcript('a', [cue(0, 10, 'Bread from the oven.')]);
     await transcript('b', [cue(0, 10, 'A gale tore the sail.')]);

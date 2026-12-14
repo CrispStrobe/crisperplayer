@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Up next syncs** through your encrypted cloud folder: queue on one
+  device, find the same order on the others, even offline.
 - **Stream from Plex** without downloading first; your Plex token never
   appears in a player URL.
 - **Return Trail recap**: with a transcript, each passage to revisit shows

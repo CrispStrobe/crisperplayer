@@ -133,6 +133,13 @@ Select one track per PR after the dependencies are available. These use the user
 > older progress files and clients stay compatible. Queue sync and journal or
 > coverage roaming remain separate items. [Cloud sync](docs/CLOUD_SYNC.md)
 
+> **CP-13 queue checkpoint.** The Up next queue syncs as one ordered list of
+> content identities with a vector clock. Books a device lacks, or has not
+> measured yet, keep their place; deleting a book locally removes it nowhere
+> else; concurrent offline edits merge three-way against the last agreed list
+> and converge on both devices. Tests cover order, retention, convergence and
+> that no title reaches the folder. Journal and coverage roaming remain.
+
 > **CP-16 checkpoint.** Settings → Shortcuts to other services keeps
 > provider share links (HTTPS only; links with credentials or sign-in tokens
 > are refused) labeled with their destination and opened by the OS. They

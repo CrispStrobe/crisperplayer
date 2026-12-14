@@ -4,8 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
-- **Radio on Windows and Linux**: MP3 and AAC stations play, with titles.
-  AAC+ and HLS stations are not supported there yet and say so.
+- **Radio on Windows and Linux**: MP3, AAC and AAC+ stations play, with
+  titles. HLS stations are not supported there yet and say so.
+- **AAC on Windows and Linux** now uses the system's decoder. Windows has one;
+  on Linux, M4B/M4A books and AAC stations need GStreamer's AAC plugin
+  (`gstreamer1.0-libav` on Debian and Ubuntu). The app says so if it is missing.
 - **Stream on Windows and Linux**: M4B/M4A, FLAC, WAV and
   constant-bitrate MP3 books from your server play without downloading first.
   MP3 books with a variable bitrate still download.

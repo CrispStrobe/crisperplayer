@@ -359,10 +359,10 @@
         }
       ],
       "notes": [
-        "MIT applies to the independent Dart/native host. Glint decoder originals and patches retain MIT; AAC table data is reproducibly regenerated from pinned Apache-2.0 vo-aacenc inputs with complete notices. Miniaudio and the four-engine DSP closure retain their separate native identities and notices. Target artifact reviews remain unresolved; the package-level grant does not approve them.",
+        "MIT applies to the independent Dart/native host. Glint decoder originals and patches retain MIT; AAC is decoded by the operating system and none is bundled. Miniaudio and the four-engine DSP closure retain their separate native identities and notices. Target artifact reviews remain unresolved; the package-level grant does not approve them.",
         "Windows/Linux replace the media_kit/libmpv runtime with a bounded Dart worker, Glint frame decoding and native PCM output. Apple/Android continue using existing platform adapters."
       ],
-      "source_tree_sha256": "b25542dd73cd47a36e9e7561f44eaa119057f2ba28e02313130778cdda43c5e9"
+      "source_tree_sha256": "fce33c99aebae74d5fb383edd81af071289726d713491a82e7787b9f61e2d63a"
     },
     {
       "name": "crisperplayer",
@@ -3482,7 +3482,16 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder.dart",
-      "sha256": "c245a6456312462d46e2d81583cec7f178a01329989aec1deaeb95533b7ad907",
+      "sha256": "a5f3e32190ec9141a3c57ee1cdc15ae770c67a0a8ee71d7a605782e480a591b7",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "lib/src/decoder_aac.dart",
+      "sha256": "72a7b5bc0ec102c14f6d2218bb977aef4f094d3d5bd9c05b77ec0f790cf5823b",
       "platforms": [
         "linux",
         "windows"
@@ -3491,7 +3500,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder_cbr.dart",
-      "sha256": "832338419c0390d03b4a304a8336415451fbfa652120950247a9002d83b74161",
+      "sha256": "ec5d45c2cd962ec8ea23989018cac0503ab3f79a49f5c841971cd80c61dd443b",
       "platforms": [
         "linux",
         "windows"
@@ -3509,7 +3518,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder_live.dart",
-      "sha256": "f293d00db7811e4d1d9d2a7823e2887d00857866f090efb7e7c0247c1afb84d0",
+      "sha256": "ef7e43100d91a0e832d786a1f9666b853e7dfc46c2967d96ea7eb4574fd4cda5",
       "platforms": [
         "linux",
         "windows"
@@ -3518,7 +3527,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder_raw.dart",
-      "sha256": "86eee1d4ad819dcaa5b1f5885ad102e1afde5a7d4d6fd112fe50ff4dc249dfa5",
+      "sha256": "81b061f0253976a2581b81e182964292d38a25022def99a71642217dd7ca0a0d",
       "platforms": [
         "linux",
         "windows"
@@ -3644,7 +3653,7 @@
     {
       "package": "crisper_audio",
       "path": "native/CMakeLists.txt",
-      "sha256": "bad021435dbf4595402fa386aad1942b6a64dfcda73ee79157b4b990d37db34a",
+      "sha256": "28a3b695f6c7b2d2b61608b055fca32aaa76763ac127b837d6f33f5f0488041a",
       "platforms": [
         "linux",
         "windows"
@@ -3680,7 +3689,7 @@
     {
       "package": "crisper_audio",
       "path": "native/glint.cmake",
-      "sha256": "53f66e71139f052d2985605dbdc776b001d5c62c48147eb88421c3e9e6032b2a",
+      "sha256": "eba327f94f5478e02a90bfa4af1ed3b8a6cad329b651b4a89cb1e222a6cf4908",
       "platforms": [
         "linux",
         "windows"
@@ -3689,7 +3698,7 @@
     {
       "package": "crisper_audio",
       "path": "native/glint_bridge.cpp",
-      "sha256": "1566870c51eb21a9a7c8dd0fe95e1ef33acd2feac028bd3305a065ece5f5a558",
+      "sha256": "5ed40aa9a1479e2499fc66c5e8ac9c8d098a6812fc41fe44acb60e26850afa72",
       "platforms": [
         "linux",
         "windows"
@@ -3698,7 +3707,7 @@
     {
       "package": "crisper_audio",
       "path": "native/glint_bridge.h",
-      "sha256": "17492a91b6726063edce90b67fee534a28c335bb990f33025fd49a906e19f0d1",
+      "sha256": "e77e093f773de94c46dab14955189010c04fa0f4c76579c65b2b19a2324c51d2",
       "platforms": [
         "linux",
         "windows"
@@ -3719,6 +3728,49 @@
       "sha256": "d9755a99e5cd7d4e0c874d07c91016d056cf401d34134ef5c815425c855f921f",
       "platforms": [
         "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/system_aac.cpp",
+      "sha256": "43867cd83ec1277799a7a9dcb5e8e635a27a55e8111438cd1c66a632c1926bdd",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/system_aac.h",
+      "sha256": "082e0de0c2699f4327ea7f00e3cc8a37c6981b61ad21cef38d05d53fa37e9f4f",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/system_aac_backend.h",
+      "sha256": "9ffe47a5e81dcf6479e46cf8d1d6daba30845c545c9ddc17b0fae51d2b9d36d6",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/system_aac_linux.cpp",
+      "sha256": "0667f656f725567dea8979068c532b14368a39a46e15f3c81cd333f93eb1b304",
+      "platforms": [
+        "linux"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/system_aac_windows.cpp",
+      "sha256": "8093d86976c099f25c9279a018680321fd21a36e8f4430c0a85842a14dc46639",
+      "platforms": [
         "windows"
       ]
     },
@@ -3752,7 +3804,7 @@
     {
       "package": "crisper_audio",
       "path": "native/vendor/glint/UPSTREAM.json",
-      "sha256": "f9360f99d78ca807531cb26ff53ee15a1a2ad1277e752d5a4d0ba2ed77ea8e51",
+      "sha256": "a77f6607998accbf0b2294b90ee9eb14f05c42210eb4b138158c6681314cd377",
       "platforms": [
         "linux",
         "windows"
@@ -3761,7 +3813,7 @@
     {
       "package": "crisper_audio",
       "path": "native/vendor/glint/UPSTREAM.md",
-      "sha256": "9167a28c44a2e5d6e2396861138a5caf39fd7d744110b39b4c72b8d5a7f6755c",
+      "sha256": "96e8977176217192d2fc78fe59450e59dfab43272b1900fe43366041a23fc95a",
       "platforms": [
         "linux",
         "windows"
@@ -3770,97 +3822,7 @@
     {
       "package": "crisper_audio",
       "path": "native/vendor/glint/UPSTREAM.patch",
-      "sha256": "3e1ae8402e9a4657f03df6b6b5c9e5a64ba74c2c52096006c0b29df96b16bb91",
-      "platforms": [
-        "linux",
-        "windows"
-      ]
-    },
-    {
-      "package": "crisper_audio",
-      "path": "native/vendor/glint/provenance/AAC_TABLES.md",
-      "sha256": "775cc98f4e789baad8260feba1951715fd05bc7e40aae6753f73cdf3616ceb61",
-      "platforms": [
-        "linux",
-        "windows"
-      ]
-    },
-    {
-      "package": "crisper_audio",
-      "path": "native/vendor/glint/provenance/aac_tables.json",
-      "sha256": "1f32f516f4ff1b096e35b6210f5c42b34d0f0914a78cd035a38b1144bc648a4e",
-      "platforms": [
-        "linux",
-        "windows"
-      ]
-    },
-    {
-      "package": "crisper_audio",
-      "path": "native/vendor/glint/provenance/vo-aacenc/AACENC_NOTICE",
-      "sha256": "38751245389e1e23f73e6f5384b5cbe7fa972cc4410c5adc9c04b082a0b9561a",
-      "platforms": [
-        "linux",
-        "windows"
-      ]
-    },
-    {
-      "package": "crisper_audio",
-      "path": "native/vendor/glint/provenance/vo-aacenc/COPYING",
-      "sha256": "8b3f1762349248d444ab9acbafe73941254e36e1064954da56bb9ddbd5873ddb",
-      "platforms": [
-        "linux",
-        "windows"
-      ]
-    },
-    {
-      "package": "crisper_audio",
-      "path": "native/vendor/glint/provenance/vo-aacenc/NOTICE",
-      "sha256": "e2ae60e14bece975eeab49210fcaf4ee529b77e6ca13e7d6556b6bb203897b31",
-      "platforms": [
-        "linux",
-        "windows"
-      ]
-    },
-    {
-      "package": "crisper_audio",
-      "path": "native/vendor/glint/provenance/vo-aacenc/aac_rom.c",
-      "sha256": "bebae3b53f4de70055c6328a24e3fc3172f3b15d40eb9e4556d6d8c2d91cb8b6",
-      "platforms": [
-        "linux",
-        "windows"
-      ]
-    },
-    {
-      "package": "crisper_audio",
-      "path": "native/vendor/glint/provenance/vo-aacenc/tns.c",
-      "sha256": "473d54f31d5ac12529cf0a17caffbe5d6e53cf50849aba109ab1f9ba6d9f77fa",
-      "platforms": [
-        "linux",
-        "windows"
-      ]
-    },
-    {
-      "package": "crisper_audio",
-      "path": "native/vendor/glint/src/aac_decoder.cpp",
-      "sha256": "40529083556a2370834108b623c4665f91d37acccc2720fda7962b42e5019ddc",
-      "platforms": [
-        "linux",
-        "windows"
-      ]
-    },
-    {
-      "package": "crisper_audio",
-      "path": "native/vendor/glint/src/aac_decoder.hpp",
-      "sha256": "34b218fd358923d3d2eba47120247c8b457a4f0d585b7a6231dca0926ee74df6",
-      "platforms": [
-        "linux",
-        "windows"
-      ]
-    },
-    {
-      "package": "crisper_audio",
-      "path": "native/vendor/glint/src/aac_tables.hpp",
-      "sha256": "340a2848baf7347c0a9c8ea8e8bd60c2f2970772689795ab86f10e080ae24285",
+      "sha256": "9cf1abc4f79e4cf4a6dd5478b1b398b250d5d52ba2418ac056371704de6b3667",
       "platforms": [
         "linux",
         "windows"
@@ -3906,15 +3868,6 @@
       "package": "crisper_audio",
       "path": "native/vendor/glint/src/tables.hpp",
       "sha256": "a4012945bf1559895389f9f63d424c7e5de5eac230377bf6dc84bc35347e8cb9",
-      "platforms": [
-        "linux",
-        "windows"
-      ]
-    },
-    {
-      "package": "crisper_audio",
-      "path": "native/vendor/glint/tools/gen_aac_tables.py",
-      "sha256": "1cc2c412b077e819077e54a4bb01c91a40e98512afa39d6d3829b1a498d21f00",
       "platforms": [
         "linux",
         "windows"
@@ -3975,7 +3928,7 @@
     {
       "package": "crisperplayer",
       "path": ".github/workflows/native-audio.yml",
-      "sha256": "e5ef7cdd3f65afca7c67f03576fb4f98214662da7f4385cad5b394bac4886651",
+      "sha256": "319d9bd3c1dd62d068bca05f027b4c4af6a6a83a19c0cb6915081cca43e89168",
       "platforms": [
         "linux",
         "windows"
@@ -4048,7 +4001,7 @@
     {
       "package": "crisperplayer",
       "path": "assets/licenses/DESKTOP-AUDIO.txt",
-      "sha256": "1a3511643dd344507dfd9bcf63ec66cf5d7a6821209739a2fc2338f9250adf15",
+      "sha256": "c4550b19d2ad1ddebca96adab5013a80bbae2fc2b224a2a7f946a60fbf33b7e3",
       "platforms": [
         "linux",
         "windows"
@@ -4117,7 +4070,7 @@
     {
       "package": "crisperplayer",
       "path": "scripts/audit_native_audio.py",
-      "sha256": "7fc982899e791ce713ca8cdacc1066c1f07582601301f3ae180baaa8ca26953e",
+      "sha256": "709c1e38c1cd486ffa6cb8bf70c329560ed6680c7634d0abc289ed26a587f512",
       "platforms": [
         "linux",
         "windows"

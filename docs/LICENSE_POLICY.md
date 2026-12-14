@@ -46,13 +46,11 @@ patent rights unaffected. Keep this assessment distinct from the source and
 artifact reviews. See [the current primary-source findings and platform
 decision](AUDIO_PATENTS.md).
 
-The current Windows/Linux Glint AAC-LC implementation has unresolved patent
-coverage, including after the Apache table-provenance correction. Record that
-as a distribution blocker. Prefer OS-supplied AAC on Android, Apple and Windows;
-the Windows replacement is still planned. Do not add libxaac as a default
-bundled fallback until the distribution position is established. Linux AAC
-requires an explicit implementation/coverage decision. Neither use of an OS
-API nor dynamically loading a codec by itself proves downstream patent coverage.
+No AAC decoder is bundled. Windows uses Media Foundation, Linux an AAC plugin
+of an installed GStreamer, and Android and Apple their platform decoders. Do
+not add libxaac or another bundled AAC fallback until its distribution position
+is established. Neither use of an OS API nor dynamically loading a codec by
+itself proves downstream patent coverage.
 
 ## Project-owned code
 

@@ -7,9 +7,10 @@ bounded ring. The callback never invokes Dart, decodes a file, runs a stretch
 engine, allocates memory, or takes a control-thread lock.
 
 The package builds one library, `crisper_audio.dll` or `libcrisper_audio.so`,
-containing a decoder-only Glint source closure, the existing four-engine
+containing Glint's MP3 and FLAC decoders, the existing four-engine
 `just_audio/native/crisper_dsp` core, and the output host. It does not use mpv,
-FFmpeg, or SoLoud. Apple and Android keep their existing playback adapters;
+FFmpeg, or SoLoud, and contains no AAC decoder: `native/system_aac.h` reaches
+Media Foundation on Windows and an installed GStreamer plugin on Linux. Apple and Android keep their existing playback adapters;
 this plugin is not registered on those platforms. The native CMake project
 can also build on macOS for host tests.
 
@@ -26,7 +27,7 @@ waveform probes use the same bounded decoder.
 | --- | --- |
 | WAV | Mono/stereo integer PCM 8/16/24/32-bit and float 32/64-bit, including compatible extensible WAV |
 | MP3 | MPEG-1/2/2.5 Layer III; Xing/LAME delay and padding; reservoir and synthesis preroll for seeks |
-| ADTS AAC | Mono/stereo AAC-LC with supported coding tools; packet-frame duration and seek preroll |
+| ADTS AAC | Mono/stereo AAC-LC through the system decoder; packet-frame duration and seek preroll |
 | M4A/M4B/MP4 | Local, unencrypted, non-fragmented AAC-LC; paged sample tables, 64-bit chunk offsets and supported `elst`/`stts` presentation trims |
 | Native FLAC | Mono/stereo, 4–24-bit PCM, known STREAMINFO length; bounded frame decoding and CRC-validated frame seeking |
 
@@ -35,7 +36,7 @@ decoder never holds a whole book's compressed data or PCM. MP3/ADTS indexes
 retain at most 16,384 checkpoints. FLAC retains a 2 MiB compressed window and
 one block of at most 65,535 frames; larger compressed frames fail explicitly.
 
-HE-AAC/SBR/PS, ALAC, encrypted/fragmented MP4, multichannel audio, complex edit
+HE-AAC recordings (live HE-AAC works), ALAC, encrypted/fragmented MP4, multichannel audio, complex edit
 lists, Ogg Vorbis/Opus/Ogg-FLAC, unknown-length or 32-bit FLAC, and negative
 FLAC LPC shifts are outside this decoder's current scope. MP4 gapless trimming
 uses edit/sample timing; metadata present only in `iTunSMPB` is not applied.
@@ -62,13 +63,13 @@ covers dropped connections, chunked responses and servers without ranges.
 ## Live streams
 
 `NativeAudioPlayer.loadLive` plays an endless `http://` stream of MP3 or ADTS
-AAC-LC. `LiveHttpStream` takes only what the socket already holds (up to
+AAC, including HE-AAC v1 and v2. `LiveHttpStream` takes only what the socket already holds (up to
 about 1 MiB), removes chunked coding and ICY blocks, and dates each
 `StreamTitle` to its audio. The decoder starts at the first frame followed by
 a matching header and skips corrupt frames, up to 100 in a row. Snapshots
 report `live`, `title` and no duration; seeking is refused and speed is 1. A
 synchronous socket cannot distinguish a quiet peer from a closed one, so 10
-silent seconds end the stream. HE-AAC and HLS are refused by name.
+silent seconds end the stream. HLS is refused by name.
 `test/live_stream_test.dart` covers these against a local station.
 
 ## Native output contract
@@ -171,13 +172,9 @@ and any local decoder patches. The shared DSP core retains its own reviewed
 vendor manifest and the original Sonic, Chromium WSOLA, Signalsmith Stretch,
 Bungee Basic and supporting-library notices.
 
-Glint declares MIT. Its AAC numerical tables are now generated offline from
-two hash-checked files at a pinned Apache-2.0 vo-aacenc revision, with the full
-license and notices retained. All 45 arrays and 3,229 values match the original
-table body; the retained patch changes attribution and the generator's inputs.
-The provenance record distinguishes this reproducible source identity from the
-unknown original generator invocation. Matching sources and functional tests
-do not replace review of the exact distributed artifacts.
+Glint declares MIT. Its AAC sources are not included, and the audit below
+rejects them. Matching sources and functional tests do not replace review of
+the exact distributed artifacts.
 
 `scripts/audit_native_audio.py` inspects the actual desktop bundle, rejects
 bundled mpv/FFmpeg-family binaries, records the native artifact and source

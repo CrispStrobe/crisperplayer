@@ -1,26 +1,27 @@
 # Audio codec patents and native decoder direction
 
-Reviewed 11 November 2026. This records the engineering decision and the
+Reviewed 11 November 2026; AAC routes updated 14 December 2026. This records the engineering decision and the
 limits of the available evidence. It is not a patent clearance opinion.
 Source licenses, codec patents, and the exact distributed binary are separate
 questions. Passing the source/license audit does not answer all three.
 
 ## Current status
 
-The branch currently compiles Glint's **AAC-LC** decoder into Windows/Linux
-`crisper_audio`. It does not include HE-AAC or xHE-AAC. The AAC tables now have
-a reproducible Apache-2.0 source chain and retained notices; that resolved a
-source copyright/provenance issue, **not codec patent coverage**.
+No AAC decoder is bundled on any platform. Glint decodes MP3 and FLAC only; its
+AAC sources and tables were removed from this repository's build and vendored
+closure, and `scripts/audit_native_audio.py` rejects them if they return.
+Nothing falls back to a bundled decoder when the system has none: the app says
+what to install.
 
-No patent clearance has been established for this bundled AAC implementation.
-The `desktop-glint-decoders` native inventory records that unresolved issue as
-a distribution blocker. Development builds and functional tests are not a
-release approval. Merely hiding AAC in the UI or preferring another decoder
-does not remove the bundled implementation from a binary.
+- **Windows:** the Microsoft AAC decoder (Media Foundation).
+- **Linux:** the AAC plugin of an installed GStreamer (`avdec_aac`,
+  `fdkaacdec` or `faad`), loaded at run time. The app does not ship, install
+  or link it. Whether that installation is covered is the concern of whoever
+  supplies it; this document does not assert that it is.
+- **Android and Apple:** their platform media adapters, as before.
 
-Android and Apple continue using their platform media adapters. The Windows
-Media Foundation route below is a planned replacement, **not implemented by
-this documentation change**. No new decoder library has been added here.
+This removes the implementation we distribute from the question. It is not a
+patent clearance opinion for the operating systems' decoders.
 
 ## Source-license selection is necessary but insufficient
 
@@ -56,6 +57,12 @@ this implementation in each jurisdiction, nor whether an existing platform
 license covers this app.
 
 Consequently, AAC-LC's age is not sufficient evidence for calling it cleared.
+The case for AAC-LC is nevertheless much stronger than for AAC+: Fedora ships
+[an LC-only FDK build after Red Hat's legal review](https://bugzilla.redhat.com/show_bug.cgi?id=1501522)
+and leaves out SBR and PS. Against that, no licensor states that the AAC-LC
+patents have expired, and [a reading of the pool's 2018 list](https://hydrogenaudio.org/index.php/topic,118084.0.html)
+puts the last baseline AAC patent in 2028. Bundling AAC-LC again would be a
+decision for the owner, not a technical default.
 Adding newer AAC tools expands the implementation being assessed; restricting
 to LC does not itself establish an exemption. The Apache license on
 [Ittiam/AOSP libxaac](https://github.com/ittiam-systems/libxaac) does not resolve
@@ -79,32 +86,18 @@ DSP choices with an OS playback-speed implementation.
 | --- | --- | --- |
 | Android | Keep Media3/platform MediaCodec decoding and the existing PCM processors. | [Android's format matrix](https://developer.android.com/media/platform/supported-formats) documents AAC-LC and HE-AAC v1/v2 decoding, with xHE-AAC from Android 9. Check the actual device/format capability. Do not copy AOSP codec code into the app merely because it is available. |
 | iOS/macOS | Keep AVFoundation/AudioToolbox decoding and the Apple/native processor adapters. | [Apple's WWDC20 explanation](https://developer.apple.com/videos/play/wwdc2020/10158/) dates xHE file playback to iOS 13/macOS Catalina. Availability, channel support and container handling remain platform-specific. |
-| Windows | Replace bundled AAC decoding with Microsoft's Media Foundation decoder behind the bounded decoder interface. | Microsoft's [AAC transform](https://learn.microsoft.com/en-us/windows/win32/medfound/aac-decoder) provides LC/HE and float PCM. [Fraunhofer confirms](https://www.audioblog.iis.fraunhofer.com/xhe-aac-windows11) Microsoft licensed its xHE implementation for the Windows 11 2022 update. Query capabilities, including [Windows N / Media Feature Pack](https://support.microsoft.com/en-us/windows/experience/platform-variants/media-feature-pack-for-windows-n). Broader AAC support needs its own timing/parser tests. |
-| Linux | Keep permissive bundled decoders for the other supported formats; resolve AAC distribution explicitly. | No universal equivalent OS AAC service has been established for the supported Linux targets. A system FFmpeg/GStreamer installation, dynamically loaded plugin or user-installed codec is not by itself evidence of patent coverage or compliance with the new-decoder source policy. |
+| Windows | Done: Microsoft's Media Foundation decoder behind the bounded decoder interface. | Microsoft's [AAC transform](https://learn.microsoft.com/en-us/windows/win32/medfound/aac-decoder) provides LC/HE and float PCM. [Fraunhofer confirms](https://www.audioblog.iis.fraunhofer.com/xhe-aac-windows11) Microsoft licensed its xHE implementation for the Windows 11 2022 update. Query capabilities, including [Windows N / Media Feature Pack](https://support.microsoft.com/en-us/windows/experience/platform-variants/media-feature-pack-for-windows-n). Broader AAC support needs its own timing/parser tests. |
+| Linux | Done: permissive bundled decoders for the other formats; AAC only through an installed GStreamer plugin. | No universal equivalent OS AAC service has been established for the supported Linux targets. A system FFmpeg/GStreamer installation, dynamically loaded plugin or user-installed codec is not by itself evidence of patent coverage or compliance with the new-decoder source policy. |
 
-For Linux, the release choices are to establish coverage/clearance for the
-actual bundled AAC implementation, select a suitably licensed implementation
-and distribution arrangement, or exclude the AAC implementation from that
-release and report the unsupported codec clearly. No such removal or legal
-selection has been silently made by this documentation change. A fallback
-must not silently reintroduce bundled AAC when the selected OS codec is absent.
+### Implementation boundary
 
-### Windows implementation boundary
-
-Start with the existing AAC-LC mono/stereo scope, using the Microsoft AAC
-`IMFTransform` and the current bounded Dart packet/demux/trim accounting.
-Keep COM/Media Foundation lifetime on an owned native thread; a Dart worker
-isolate is not a promise of OS-thread affinity. Preserve exact source frames,
-preroll, cancellation, finite drain and the current decoder interface.
-
-A general Source Reader adapter is also possible, but its
-[seek API does not promise exact positions](https://learn.microsoft.com/en-us/windows/win32/api/mfreadwrite/nf-mfreadwrite-imfsourcereader-setcurrentposition).
-Presentation-duration metadata alone is not an exact PCM-frame ledger. Tests
-must establish trim/delay behavior, repeated seeks, missing-codec errors,
-corrupt input, teardown and all four DSP engines against a packaged Windows
-artifact. HE-AAC and xHE-AAC need capability-specific integration; the LC MFT
-documentation must not be treated as proof that that same transform accepts
-every later profile.
+`packages/crisper_audio/native/system_aac.h` is the whole interface: raw access
+units in, timestamped PCM out. The decoder's timestamps place every block, so
+one that buffers packets or drops a broken one cannot shift positions. Tests
+cover trim, repeated seeks, corrupt input, AAC+ and a missing codec on Linux,
+Windows and the macOS host build. On Windows the decoder is created in the
+process' multithreaded COM apartment, because a Dart isolate has no fixed
+thread. xHE-AAC is not supported on either desktop platform.
 
 ## Permissive additions with better documented format positions
 

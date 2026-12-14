@@ -130,9 +130,9 @@ Select one track per PR after the dependencies are available. These use the user
 > and PDF remain.
 
 > **CP-06 Windows/Linux checkpoint.** Live radio plays on the native desktop
-> backend: MP3 and AAC-LC stations through the relay, ICY titles in time with
+> backend: MP3, AAC and AAC+ stations through the relay, ICY titles in time with
 > the audio, non-blocking reads, and the existing reconnect. Tried with real
-> catalogue stations on the macOS host build. HE-AAC (SBR), HLS and a
+> catalogue stations on the macOS host build. HLS and a
 > physical Windows/Linux machine remain.
 > [Radio](docs/RADIO.md#windows-and-linux)
 
@@ -258,6 +258,6 @@ Select one track per PR after the dependencies are available. These use the user
 
 ## Release and validation work
 
-- **Desktop AAC.** The project's license audit records unresolved patent coverage for its bundled Windows/Linux Glint AAC-LC path. Qualify the proposed Windows OS decoder and select a distributable Linux configuration before promoting affected binaries. Independent MP3/WAV work can use existing supported paths. Record source and actual artifact evidence separately. [Codec assessment](docs/AUDIO_PATENTS.md) · [Dependency policy](docs/LICENSE_POLICY.md)
+- **Desktop AAC.** No AAC decoder is bundled any more: Windows uses Media Foundation, Linux an installed GStreamer plugin. Remaining: HE-AAC recordings (radio has it) and a check on a physical Windows PC. [Codec assessment](docs/AUDIO_PATENTS.md) · [Dependency policy](docs/LICENSE_POLICY.md)
 - **Accessibility and interruptions.** Exercise adding a book, navigating a chapter, pausing, resuming after an interruption and finding a bookmark with VoiceOver and TalkBack on physical devices. Record device, OS, processor and outcome. Validate car and background controls on their actual targets. [Companions](docs/COMPANIONS.md)
 - **Evidence for changes.** Extend the nearest unit or integration tests for each new operation. Use the real CLI/control service for desktop operations and Playwright for Pages. Keep CI independent of personal accounts and public servers. Record which platforms, server versions and device behaviors were exercised in the change that delivers them.

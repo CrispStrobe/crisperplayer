@@ -258,6 +258,6 @@ Select one track per PR after the dependencies are available. These use the user
 
 ## Release and validation work
 
-- **Desktop AAC.** No AAC decoder is bundled any more: Windows uses Media Foundation, Linux an installed GStreamer plugin. Remaining: HE-AAC recordings (radio has it) and a check on a physical Windows PC. [Codec assessment](docs/AUDIO_PATENTS.md) · [Dependency policy](docs/LICENSE_POLICY.md)
+- **Desktop AAC.** No AAC decoder is bundled any more: Windows uses Media Foundation, Linux an installed GStreamer plugin. AAC-LC and HE-AAC play in recordings and radio. Remaining: a check on a physical Windows PC. [Codec assessment](docs/AUDIO_PATENTS.md) · [Dependency policy](docs/LICENSE_POLICY.md)
 - **Accessibility and interruptions.** Exercise adding a book, navigating a chapter, pausing, resuming after an interruption and finding a bookmark with VoiceOver and TalkBack on physical devices. Record device, OS, processor and outcome. Validate car and background controls on their actual targets. [Companions](docs/COMPANIONS.md)
 - **Evidence for changes.** Extend the nearest unit or integration tests for each new operation. Use the real CLI/control service for desktop operations and Playwright for Pages. Keep CI independent of personal accounts and public servers. Record which platforms, server versions and device behaviors were exercised in the change that delivers them.

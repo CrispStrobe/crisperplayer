@@ -93,9 +93,27 @@ abstract class PcmDecoder {
             : _RawFrameSource.scan(reader);
       }
       final native = library ?? openNativeLibrary();
-      return source.codec == 1
-          ? _GlintDecoder(reader, source, native)
-          : _AacDecoder(reader, source, native);
+      if (source.codec == 1) return _GlintDecoder(reader, source, native);
+      return switch (source) {
+        _Mp4Source(:final track) => _AacDecoder(
+          reader,
+          source,
+          native,
+          coreRate: track.coreRate,
+          coreChannels: track.coreChannels,
+          sbr: track.sbr,
+        ),
+        // ADTS cannot announce HE-AAC. At these core rates it is expected, and
+        // plain AAC decodes the same way, only resampled to twice the rate.
+        _ => _AacDecoder(
+          reader,
+          source,
+          native,
+          coreRate: source.sampleRate,
+          coreChannels: source.channels,
+          sbr: source.sampleRate <= 24000,
+        ),
+      };
     } catch (_) {
       file.close();
       rethrow;
@@ -229,7 +247,7 @@ final class _Mp4Source implements _EncodedSource {
   @override
   int get sampleCount => track.sampleCount;
   @override
-  int get framesPerPacket => 1024;
+  int get framesPerPacket => track.sbr ? 2048 : 1024;
   @override
   int get totalFrames => track.totalFrames;
   @override
@@ -239,7 +257,7 @@ final class _Mp4Source implements _EncodedSource {
   @override
   bool get hasAdtsHeaders => false;
   @override
-  String get format => 'aac-mp4';
+  String get format => track.sbr ? 'aac-plus-mp4' : 'aac-mp4';
   @override
   _Packet packetAt(int index) {
     final p = track.packetAt(index);

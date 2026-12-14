@@ -8,17 +8,26 @@ import 'byte_source.dart';
 
 typedef Mp4AacPacket = ({int offset, int length, int startFrame, int frames});
 
-/// Seekable ISO-BMFF sample tables for one AAC-LC mono/stereo audio track.
+/// Seekable ISO-BMFF sample tables for one AAC-LC or HE-AAC mono/stereo track.
 ///
 /// Reads the tables from the file in bounded pages; neither `mdat` nor `moov`
 /// is retained in memory. Sparse checkpoints have a fixed maximum size even
 /// for multi-hour books. The caller owns [file], including its seek position.
-/// Fragmented/encrypted media, HE-AAC, ALAC, 960-frame AAC and timeline edits
+/// Fragmented/encrypted media, ALAC, 960-frame AAC and timeline edits
 /// that insert silence or change rate are rejected explicitly.
 final class Mp4AacTrack {
   final _Reader _reader;
+
+  /// Of the presentation, like every frame count here: with [sbr] twice
+  /// [coreRate].
   final int sampleRate;
   final int channels;
+
+  /// Of the AAC-LC core that HE-AAC extends.
+  final int coreRate, coreChannels;
+
+  /// The file says that it is HE-AAC. Some HE-AAC files do not say so.
+  final bool sbr;
   final int sampleCount;
   final int totalFrames;
   final int trimStartFrames;
@@ -39,6 +48,9 @@ final class Mp4AacTrack {
     this._reader,
     this.sampleRate,
     this.channels,
+    this.coreRate,
+    this.coreChannels,
+    this.sbr,
     this.sampleCount,
     this.totalFrames,
     this.trimStartFrames,
@@ -172,10 +184,15 @@ final class Mp4AacTrack {
     r.fullBoxZero(esds);
     if (esds.end - esds.data > 65536) _invalid('oversized AAC configuration');
     final config = _aacConfig(r.bytes(esds.data + 4, esds.end - esds.data - 4));
+    // Muxers that leave HE-AAC out of the configuration still name its rate.
+    final sbr =
+        config.sbr || (config.rate <= 24000 && rateHint == config.rate * 2);
+    final rate = sbr ? config.rate * 2 : config.rate;
+    final packetFrames = sbr ? 2048 : 1024;
     // The ASC is authoritative. Some muxers put 2 in a mono mp4a entry, but
     // contradictory non-placeholder sample-rate fields indicate a bad file.
     if (channelHint < 1 || channelHint > 2) _unsupported('multichannel AAC');
-    if (rateHint != 0 && rateHint != config.rate) {
+    if (rateHint != 0 && rateHint != rate && rateHint != config.rate) {
       _invalid('inconsistent AAC sample rate');
     }
     final sizes = _SampleSizes.open(r, children['stsz'], children['stz2']);
@@ -194,13 +211,16 @@ final class Mp4AacTrack {
       if (count == 0 || delta == 0 || timedSamples + count > sampleCount) {
         _invalid('invalid sample timing');
       }
-      final numerator = delta * config.rate;
+      final numerator = delta * rate;
       if (numerator % timing.scale != 0) {
         _unsupported('fractional AAC frame timing');
       }
       final frames = numerator ~/ timing.scale;
-      if (frames != 1024 &&
-          !(i == timeCount - 1 && count == 1 && frames > 0 && frames < 1024)) {
+      if (frames != packetFrames &&
+          !(i == timeCount - 1 &&
+              count == 1 &&
+              frames > 0 &&
+              frames < packetFrames)) {
         _unsupported('non-1024 AAC frame timing');
       }
       timedSamples += count;
@@ -232,7 +252,7 @@ final class Mp4AacTrack {
       // int multiplication wraps, even when the scaled quotient would fit.
       // Keep these rare metadata calculations wide until the source bound has
       // been applied; never let an invalid distant edit wrap into valid PCM.
-      final mediaNumerator = BigInt.from(mediaTime) * BigInt.from(config.rate);
+      final mediaNumerator = BigInt.from(mediaTime) * BigInt.from(rate);
       final mediaScale = BigInt.from(timing.scale);
       if (mediaNumerator % mediaScale != BigInt.zero) {
         _unsupported('fractional AAC trim');
@@ -243,13 +263,25 @@ final class Mp4AacTrack {
       }
       trimStart = trim.toInt();
       final presentation =
-          BigInt.from(segment) *
-          BigInt.from(config.rate) ~/
-          BigInt.from(movieScale);
+          BigInt.from(segment) * BigInt.from(rate) ~/ BigInt.from(movieScale);
       final available = timedFrames - trimStart;
       totalFrames = presentation > BigInt.from(available)
           ? available
           : presentation.toInt();
+    } else if (_itunesTrim(r, movie)
+        case (:final start, :final end, :final frames)?) {
+      // The three must add up to all packets. That also tells whether they
+      // count frames of the core or, with HE-AAC, of what is played.
+      final sum = start + frames + end;
+      final scale = sum == sampleCount * 1024 ? rate ~/ config.rate : 1;
+      if (frames > 0 && sum * scale == timedFrames) {
+        trimStart = start * scale;
+        totalFrames = frames * scale;
+        // The tag leaves out that decoding HE-AAC adds 481 core frames.
+        if (sbr && trimStart + 962 + totalFrames <= timedFrames) {
+          trimStart += 962;
+        }
+      }
     }
     if (totalFrames <= 0) _invalid('empty audio presentation');
     final stco = children['stco'];
@@ -306,8 +338,11 @@ final class Mp4AacTrack {
     if (firstSample != sampleCount) _invalid('chunk sample count mismatch');
     return Mp4AacTrack._(
       r,
+      rate,
+      config.parametricStereo ? 2 : config.channels,
       config.rate,
       config.channels,
+      sbr,
       sampleCount,
       totalFrames,
       trimStart,
@@ -350,8 +385,8 @@ final class Mp4AacTrack {
     return _last = (
       offset: offset,
       length: length,
-      startFrame: index * 1024,
-      frames: 1024,
+      startFrame: index * (sbr ? 2048 : 1024),
+      frames: sbr ? 2048 : 1024,
     );
   }
 
@@ -391,10 +426,48 @@ final class Mp4AacTrack {
   }
 }
 
+/// The encoder's lead-in and padding from the `iTunSMPB` tag that Apple's
+/// encoders write instead of an edit list. Null without a readable one.
+({int start, int end, int frames})? _itunesTrim(_Reader r, _Box movie) {
+  try {
+    final user = r.child(movie, 'udta');
+    final meta = user == null ? null : r.child(user, 'meta');
+    if (meta == null) return null;
+    for (final list in r.boxes(meta.data + 4, meta.end)) {
+      if (list.type != 'ilst') continue;
+      for (final item in r.children(list)) {
+        if (item.type != '----') continue;
+        final name = r.child(item, 'name'), data = r.child(item, 'data');
+        if (name == null ||
+            data == null ||
+            name.end - name.data != 12 ||
+            r.text(name.data + 4, 8, name.end) != 'iTunSMPB') {
+          continue;
+        }
+        final length = math.min(data.end - data.data - 8, 256);
+        final fields = r
+            .text(data.data + 8, length, data.end)
+            .trim()
+            .split(RegExp(r'\s+'));
+        if (fields.length < 4) return null;
+        final numbers = [
+          for (final field in fields.take(4)) int.tryParse(field, radix: 16),
+        ];
+        // Far above any recording, far below what could overflow.
+        if (numbers.any((n) => n == null || n < 0 || n > 1 << 40)) return null;
+        return (start: numbers[1]!, end: numbers[2]!, frames: numbers[3]!);
+      }
+    }
+  } on FormatException {
+    // A damaged tag must not stop the recording.
+  }
+  return null;
+}
+
 Never _invalid(String reason) =>
     throw FormatException('Invalid M4A/M4B: $reason');
 Never _unsupported(String reason) => throw UnsupportedError(
-  'M4A/M4B playback does not support $reason. This decoder supports unencrypted AAC-LC mono/stereo.',
+  'M4A/M4B playback does not support $reason. This decoder supports unencrypted AAC-LC and HE-AAC in mono or stereo.',
 );
 
 final class _Box {
@@ -627,7 +700,10 @@ final class _Run {
   const _Run(this.firstChunk, this.firstSample, this.endSample, this.perChunk);
 }
 
-({int rate, int channels, int rateIndex}) _aacConfig(Uint8List bytes) {
+/// The AAC-LC core, and whether SBR (HE-AAC) and parametric stereo (HE-AAC v2)
+/// extend it.
+({int rate, int channels, int rateIndex, bool sbr, bool parametricStereo})
+_aacConfig(Uint8List bytes) {
   Uint8List? asc;
   void descriptors(int begin, int end, int depth, {bool decoder = false}) {
     if (depth > 4) _invalid('AAC descriptor nesting');
@@ -680,7 +756,6 @@ final class _Run {
   final bits = _Bits(asc!);
   var type = bits.read(5);
   if (type == 31) type = 32 + bits.read(6);
-  var rateIndex = bits.read(4);
   const rates = [
     96000,
     88200,
@@ -696,16 +771,31 @@ final class _Run {
     8000,
     7350,
   ];
-  int rate;
-  if (rateIndex == 15) {
-    rate = bits.read(24);
-    rateIndex = rates.indexOf(rate);
-  } else {
-    if (rateIndex >= rates.length) _invalid('AAC sample rate');
-    rate = rates[rateIndex];
+  ({int index, int rate}) readRate() {
+    final index = bits.read(4);
+    if (index == 15) {
+      final rate = bits.read(24);
+      return (index: rates.indexOf(rate), rate: rate);
+    }
+    if (index >= rates.length) _invalid('AAC sample rate');
+    return (index: index, rate: rates[index]);
   }
+
+  final (index: rateIndex, :rate) = readRate();
   final channels = bits.read(4);
-  if (type != 2) _unsupported('AAC profile $type (AAC-LC required)');
+  var sbr = false, parametricStereo = false;
+  void checkExtendedRate() {
+    if (readRate().rate != rate * 2) _unsupported('HE-AAC at its core rate');
+    sbr = true;
+  }
+
+  if (type == 5 || type == 29) {
+    // HE-AAC wrapped around the configuration of its core.
+    parametricStereo = type == 29;
+    checkExtendedRate();
+    type = bits.read(5);
+  }
+  if (type != 2) _unsupported('AAC profile $type');
   if (rateIndex < 0 || rate < 8000) _unsupported('AAC sample rate $rate');
   if (channels != 1 && channels != 2) {
     _unsupported('AAC channel configuration $channels');
@@ -713,21 +803,34 @@ final class _Run {
   if (bits.read(1) != 0) _unsupported('960-frame AAC');
   if (bits.read(1) != 0) _unsupported('AAC core-coder dependency');
   if (bits.read(1) != 0) _unsupported('AAC extension flags');
-  if (bits.remaining >= 16) {
+  if (!sbr && bits.remaining >= 16) {
+    // HE-AAC announced after an AAC-LC configuration, for old players.
     final sync = bits.read(11);
     if (sync == 0x2b7) {
       final extension = bits.read(5);
       if (extension != 5) _unsupported('AAC extension profile $extension');
-      if (bits.read(1) != 0) _unsupported('HE-AAC/SBR');
+      if (bits.read(1) != 0) {
+        checkExtendedRate();
+        if (bits.remaining >= 12 && bits.read(11) == 0x548) {
+          parametricStereo = bits.read(1) != 0;
+        }
+      }
     } else if (sync != 0) {
       _unsupported('AAC configuration extension');
     }
   }
-  // Permit padding only; a PS/SBR extension is not silently treated as LC.
+  if (parametricStereo && channels != 1) _invalid('HE-AAC v2 channels');
+  // Permit padding only.
   while (bits.remaining > 0) {
     if (bits.read(1) != 0) _unsupported('AAC configuration extension');
   }
-  return (rate: rate, channels: channels, rateIndex: rateIndex);
+  return (
+    rate: rate,
+    channels: channels,
+    rateIndex: rateIndex,
+    sbr: sbr,
+    parametricStereo: parametricStereo,
+  );
 }
 
 final class _Bits {

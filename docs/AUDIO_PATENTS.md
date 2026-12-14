@@ -94,7 +94,7 @@ DSP choices with an OS playback-speed implementation.
 `packages/crisper_audio/native/system_aac.h` is the whole interface: raw access
 units in, timestamped PCM out. The decoder's timestamps place every block, so
 one that buffers packets or drops a broken one cannot shift positions. Tests
-cover trim, repeated seeks, corrupt input, AAC+ and a missing codec on Linux,
+cover trim, repeated seeks, corrupt input, AAC+ radio and recordings, and a missing codec on Linux,
 Windows and the macOS host build. On Windows the decoder is created in the
 process' multithreaded COM apartment, because a Dart isolate has no fixed
 thread. xHE-AAC is not supported on either desktop platform.

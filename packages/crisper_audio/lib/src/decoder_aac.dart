@@ -89,7 +89,8 @@ final class _SystemAac {
   final int coreRate, channels;
 
   /// Whether to announce HE-AAC, which plays at twice the core rate.
-  final bool sbr;
+  /// Takes effect with [reset].
+  bool sbr;
   final Pointer<Void> Function(Pointer<Uint8>, int, int, int, int) _create;
   final void Function(Pointer<Void>) _destroy;
   final int Function(Pointer<Void>, Pointer<Uint8>, int, int) _send;
@@ -213,23 +214,45 @@ final class _SystemAac {
   }
 }
 
-/// AAC-LC recordings (MP4/M4B or ADTS) on their exact source timeline.
+/// AAC-LC and HE-AAC recordings (MP4/M4B or ADTS) on their source timeline.
 ///
 /// The decoder's timestamps place every block, so a decoder that buffers
 /// packets, or drops a broken one, cannot shift the position.
 final class _AacDecoder implements PcmDecoder {
-  _AacDecoder(this._reader, this._source, DynamicLibrary library)
-    : _aac = _SystemAac(
-        library,
-        coreRate: _source.sampleRate,
-        channels: _source.channels,
-      ) {
-    _wantedRaw = _source.trimStartFrames;
+  _AacDecoder(
+    this._reader,
+    this._source,
+    DynamicLibrary library, {
+    required int coreRate,
+    required int coreChannels,
+    required bool sbr,
+  }) : _aac = _SystemAac(
+         library,
+         coreRate: coreRate,
+         channels: coreChannels,
+         sbr: sbr,
+       ),
+       _rate = _source.sampleRate,
+       _channels = _source.channels {
+    try {
+      final learn = sbr || coreRate <= 24000;
+      if (learn) _learnFormat();
+      _total = _scaled(_source.totalFrames);
+      _wantedRaw = _trim = _scaled(_source.trimStartFrames);
+      if (learn) seek(0);
+    } catch (_) {
+      _aac.dispose();
+      rethrow;
+    }
   }
 
   final _FileReader _reader;
   final _EncodedSource _source;
   final _SystemAac _aac;
+
+  /// Of the decoded audio. HE-AAC can double what the file says.
+  int _rate, _channels;
+  late final int _total, _trim;
   int _nextPacket = 0;
   int _position = 0;
 
@@ -240,15 +263,39 @@ final class _AacDecoder implements PcmDecoder {
   Object? _failure;
 
   @override
-  int get sampleRate => _source.sampleRate;
+  int get sampleRate => _rate;
   @override
-  int get channels => _source.channels;
+  int get channels => _channels;
   @override
-  int get totalFrames => _source.totalFrames;
+  int get totalFrames => _total;
   @override
   int get positionFrames => _position;
   @override
-  String get format => _source.format;
+  String get format => _rate > _aac.coreRate && !_source.format.contains('plus')
+      ? _source.format.replaceFirst('aac', 'aac-plus')
+      : _source.format;
+
+  int _scaled(int frames) => frames * _rate ~/ _source.sampleRate;
+
+  /// Only decoded audio tells whether a file that says nothing is HE-AAC, and
+  /// whether a mono core becomes stereo.
+  void _learnFormat() {
+    var frame = 0;
+    for (var i = 0; i < 8 && _hasMore; i++) {
+      final block = _blockAt(frame, anyFormat: true);
+      _rate = block.sampleRate;
+      _channels = i == 0 ? block.channels : math.max(_channels, block.channels);
+      if (_aac.channels == 2 || _channels == 2) break;
+      frame = block.first + block.frames;
+    }
+    if (_rate != _aac.coreRate && _rate != _aac.coreRate * 2) {
+      throw const FormatException('Unsupported AAC output format');
+    }
+    // After a seek, the decoder must know from the first packet on.
+    _aac.sbr = _rate > _aac.coreRate;
+  }
+
+  bool get _hasMore => _nextPacket < _source.sampleCount;
 
   void _checkOpen() {
     if (_disposed) throw StateError('Decoder has been disposed');
@@ -278,12 +325,7 @@ final class _AacDecoder implements PcmDecoder {
           target.fillRange(written * channels, (written + take) * channels, 0);
         } else {
           take = math.min(wanted - written, block.frames - at);
-          target.setRange(
-            written * channels,
-            (written + take) * channels,
-            block.pcm.asTypedList(block.frames * channels),
-            at * channels,
-          );
+          _copy(block, at, target, written, take);
         }
         written += take;
         _wantedRaw += take;
@@ -296,31 +338,69 @@ final class _AacDecoder implements PcmDecoder {
     }
   }
 
+  void _copy(_AacBlock block, int at, Float32List target, int to, int take) {
+    final pcm = block.pcm.asTypedList(block.frames * block.channels);
+    if (block.channels == channels) {
+      target.setRange(
+        to * channels,
+        (to + take) * channels,
+        pcm,
+        at * channels,
+      );
+      return;
+    }
+    // Parametric stereo can start later than the mono core it extends.
+    for (var i = 0; i < take; i++) {
+      if (channels == 2) {
+        target[(to + i) * 2] = target[(to + i) * 2 + 1] = pcm[at + i];
+      } else {
+        target[to + i] = (pcm[(at + i) * 2] + pcm[(at + i) * 2 + 1]) / 2;
+      }
+    }
+  }
+
   /// The decoded block containing [frame], or the first one after it.
-  _AacBlock _blockAt(int frame) {
+  _AacBlock _blockAt(int frame, {bool anyFormat = false}) {
     while (true) {
       final block = _block;
       if (block != null && frame < block.first + block.frames) return block;
       _block = null;
       final next = _aac.receive();
       if (next != null) {
-        if (next.sampleRate != sampleRate || next.channels != channels) {
-          throw const FormatException(
-            'This recording is HE-AAC, which is not supported here yet',
-          );
+        if (!anyFormat &&
+            (next.sampleRate != sampleRate ||
+                next.channels != channels && _aac.channels == 2)) {
+          throw const FormatException('The AAC audio changes its format');
         }
         _block = next;
+      } else if (_aac.ended && _aac.sbr && frame >= _total + _trim - 8192) {
+        // The filters of HE-AAC can swallow the last moment.
+        return _block = _silence(frame);
       } else if (_aac.ended) {
         throw const FormatException('Audio ends before declared duration');
-      } else if (_nextPacket < _source.sampleCount) {
-        _sendPacket(_source.packetAt(_nextPacket++));
+      } else if (_hasMore) {
+        _sendPacket(_nextPacket++);
       } else {
         _aac.finish();
       }
     }
   }
 
-  void _sendPacket(_Packet packet) {
+  _AacBlock _silence(int frame) {
+    const frames = 4096;
+    final pcm = _aac._pcm;
+    pcm.asTypedList(frames * channels).fillRange(0, frames * channels, 0);
+    return (
+      first: frame,
+      frames: frames,
+      sampleRate: sampleRate,
+      channels: channels,
+      pcm: pcm,
+    );
+  }
+
+  void _sendPacket(int index) {
+    final packet = _source.packetAt(index);
     var skip = 0;
     if (_source.hasAdtsHeaders) {
       skip = (_reader.bytes(packet.offset, 2)[1] & 1) == 1 ? 7 : 9;
@@ -328,7 +408,7 @@ final class _AacDecoder implements PcmDecoder {
     final length = packet.length - skip;
     _aac.send(
       length,
-      packet.startFrame,
+      index * 1024,
       (target) => _reader.readInto(packet.offset + skip, target, 0, length),
     );
   }
@@ -339,12 +419,22 @@ final class _AacDecoder implements PcmDecoder {
     if (sourceFrame < 0) throw RangeError.value(sourceFrame, 'sourceFrame');
     try {
       final wanted = math.min(sourceFrame, totalFrames);
-      final raw = wanted + _source.trimStartFrames;
-      final packet = math.min(raw ~/ 1024, _source.sampleCount);
+      final raw = wanted + _trim;
+      final packet = math.min(
+        raw ~/ (_aac.sbr ? 2048 : 1024),
+        _source.sampleCount,
+      );
       _aac.reset();
       _block = null;
-      // Two packets rebuild the overlap before the wanted one.
-      _nextPacket = math.max(0, packet - 2);
+      // Two packets rebuild the overlap before the wanted one. HE-AAC repeats
+      // what describes its upper half only every few packets, and what makes
+      // a mono core stereo about once a second.
+      final history = !_aac.sbr
+          ? 2
+          : _aac.channels == 2
+          ? 16
+          : 48;
+      _nextPacket = math.max(0, packet - history);
       _wantedRaw = raw;
       _position = wanted;
     } catch (error) {

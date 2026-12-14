@@ -1,6 +1,6 @@
 # Decoder regression fixtures
 
-The eight MP3/AAC media files contain four seconds of synthetic stereo chirps,
+The MP3/AAC media files contain four seconds of synthetic stereo chirps,
 two sine tones and low-level deterministic noise, generated for this project.
 They contain no third-party recording. The generated signal and fixture files
 are dedicated to the public domain (CC0-1.0).
@@ -26,13 +26,20 @@ FFmpeg was used solely as a fixture-generation tool, with `-map_metadata -1`:
 | stereo_lc.aac | `-c:a aac -b:a 64k -f adts` | `9c80ff04f4a8e98795d0c03ce107e6fe8f277496c959c9dee98f8caf7e1ca07f` |
 | stereo_lc.m4b | `-c:a aac -b:a 64k -movflags +faststart -f mp4` | `d34889b3c15b2fa497a68bdd84700d2c7366fcd49d200a0149800f692a443582` |
 
-Two AAC+ files for the radio tests come from the same signal through macOS'
-`afconvert -f adts`:
+AAC+ files come from the same signal through macOS'
+`afconvert`, with `-f adts` or, for M4B, `-f m4af`:
 
 | File | Encoder options | SHA-256 |
 | --- | --- | --- |
 | stereo_he.aac (HE-AAC) | `-d aach -b 48000` | `f5bd8a9b8eee9b210ddd190553afbad5a00b97a19a60526c3b8b596a517ab32e` |
 | stereo_he_v2.aac (HE-AAC v2) | `-d aacp -b 32000` | `4ca727a81030d3cf656f332239d1907124ca1a1b98101183a5d86dc1c9798a0f` |
+| stereo_he.m4b (HE-AAC) | `-d aach -b 48000` | `18407c025010d6ea9f8e17b57f4904426d02f6b07d5690fff508991b72ec2c20` |
+| stereo_he_v2.m4b (HE-AAC v2) | `-d aacp -b 32000` | `8b650fc0c3729dab110011cfecc8ec9783903086a1eecee295a66c165a3c85df` |
+
+`stereo_he_unsignalled.m4b`
+(`5d0c0916e6725fe7767e5cc74a3f9bb051b720fa039822b2b60de15523bbbad6`) is
+stereo_he.aac moved into MP4 with `ffmpeg -c copy -bsf:a aac_adtstoasc
+-map_metadata -1`. Its configuration does not mention HE-AAC, as in many files.
 
 Tests decode these files using the actual library: Glint for MP3 and FLAC, the
 operating system's decoder for AAC. They check

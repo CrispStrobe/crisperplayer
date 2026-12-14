@@ -1,10 +1,10 @@
 # On-device transcription (CP-11)
 
-The desktop app (macOS, Windows, Linux) can turn your own downloaded
+The app (macOS, Windows, Linux, Android, iOS) can turn your own downloaded
 recordings into timed text with [CrispASR](https://github.com/CrispStrobe/CrispASR).
 The text can be searched literally, and a tap jumps to that moment.
 
-## Setup
+## Setup on a computer
 
 **Settings → On-device transcription**: choose a `crispasr` program and a
 model, and optionally a language (`auto` or a code such as `en`). The app
@@ -18,6 +18,28 @@ bundles, downloads and uploads nothing:
 - **Only paths are stored** (in the app's preferences). No credentials are
   involved.
 
+## Setup on a phone
+
+A phone cannot run a separate program, so the recognizer is part of the app:
+CrispASR's Whisper core, about 1.3 MB ([`packages/crisper_speech`](../packages/crisper_speech/README.md)).
+No model is included. **Settings → On-device transcription** offers three:
+
+| Model | Download | |
+| --- | --- | --- |
+| Standard (`base`) | 82 MB | Good accuracy for most recordings |
+| Small (`tiny`) | 32 MB | Fastest, with more mistakes |
+| Accurate (`small`) | 190 MB | Fewest mistakes, several times slower |
+
+- **Nothing is fetched until you tap a model.** It comes from
+  [huggingface.co](https://huggingface.co/ggerganov/whisper.cpp), which sees the
+  phone's IP address. The app checks the file against a fixed checksum.
+- **Licence:** OpenAI's Whisper weights are MIT.
+- **Your own Whisper model** (`ggml-*.bin`) can be used instead, from a file.
+- Models stay out of the iCloud backup, and the bin button deletes them.
+- Keep the app open, or keep listening, while it works: the system stops apps
+  that sit in the background. A long book takes a while and uses the battery.
+- 32-bit Android phones are too slow for this; the app does not offer it there.
+
 ## Use
 
 In the player's menu, **Transcribe on this device** works through the
@@ -25,8 +47,7 @@ book's files one at a time:
 
 - **Progress:** the menu shows how many tracks are done.
 - **While it runs:** playback, bookmarks and everything else keep working.
-  It is a separate process.
-- **Cancel transcription** stops the process. Nothing is stored, and the
+- **Cancel transcription** stops it. Nothing is stored, and the
   temporary output is deleted.
 
 When it finishes:
@@ -82,9 +103,17 @@ CRISPER_ASR_BIN=/path/to/crispasr CRISPER_ASR_MODEL=/path/to/ggml-tiny.bin \
 
 It passed with CrispASR 0.8.55 and `ggml-tiny.bin`.
 
+For phones, `test/phone_transcription_test.dart` covers model downloads
+(checked, cut short, changed, cancelled), book time, cancelling and the setup
+sheet. `.github/workflows/speech.yml` transcribes real speech with the built-in
+recognizer on Linux, and a WAV and an AAC recording on an Android emulator.
+On 2026-12-14 a 15-minute spoken M4A was transcribed with the Apple build on a
+Mac: none of its 130 numbered sentences was lost or repeated where the
+five-minute parts meet.
+
 A transcript can also be searched by meaning: see
 [Search by meaning](PASSAGE_SEARCH.md).
 
 Still open:
 
-- mobile, which needs the library embedded rather than a separate program;
+- a run on physical phones;

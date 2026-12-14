@@ -75,7 +75,9 @@ Select one track per PR after the dependencies are available. These use the user
 > time, with cancellation that stores nothing, deletion of generated
 > transcripts, literal search and jump-to-time, in the app and CLI. The
 > live test with two spoken passages passed with CrispASR 0.8.55 and
-> Whisper tiny. Mobile (embedded library) remains.
+> Whisper tiny. On Android (64-bit) and iOS, CrispASR's Whisper core is built
+> into the app, with models downloaded on request. A run on physical phones
+> remains.
 > [Transcription](docs/TRANSCRIPTION.md)
 
 > **CP-12 partial checkpoint.** A–B replay in book time, across files;

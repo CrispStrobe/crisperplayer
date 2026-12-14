@@ -1,4 +1,5 @@
 import '../services/transcription/passage_search_service.dart';
+import '../services/transcription/speech_models.dart';
 import '../services/transcription/transcription_service.dart';
 import '../services/sync/folder_progress_service.dart';
 import '../services/sync/plex_progress_service.dart';
@@ -196,6 +197,13 @@ final playReportingProvider = ChangeNotifierProvider<PlayReportingService>((
   return service;
 });
 
+/// Models for the recognizer in the phone apps; null on a computer.
+final speechModelsProvider = Provider<SpeechModels?>((ref) {
+  final models = SpeechModels.forPhone();
+  if (models != null) ref.onDispose(models.dispose);
+  return models;
+});
+
 final transcriptionProvider = ChangeNotifierProvider<TranscriptionService>((
   ref,
 ) {
@@ -203,6 +211,7 @@ final transcriptionProvider = ChangeNotifierProvider<TranscriptionService>((
   return TranscriptionService(
     db: ref.watch(appDatabaseProvider),
     setup: () => settings.transcriberSetup,
+    models: ref.watch(speechModelsProvider),
   );
 });
 

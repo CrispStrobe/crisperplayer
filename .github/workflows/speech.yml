@@ -1,0 +1,95 @@
+name: Phone transcription
+
+on:
+  pull_request:
+    paths:
+      - 'packages/crisper_speech/**'
+      - 'scripts/test_android_speech.sh'
+      - '.github/workflows/speech.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: speech-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MODEL: ggml-tiny-q5_1.bin
+  MODEL_SHA256: 818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7
+  MODEL_URL: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny-q5_1.bin
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/speech-model
+          key: ggml-tiny-q5_1
+      - name: Fetch the model
+        run: |
+          mkdir -p ~/speech-model && cd ~/speech-model
+          [ -f "$MODEL" ] || curl -fsSL --retry 4 -o "$MODEL" "$MODEL_URL"
+          echo "$MODEL_SHA256  $MODEL" | sha256sum -c
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.4'
+          cache: true
+      - name: Build the recognizer
+        run: |
+          cmake -S packages/crisper_speech/native -B build/speech -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/speech --parallel
+      - run: flutter pub get
+      - name: Transcribe real speech through the Dart code
+        run: |
+          export CRISPER_SPEECH_LIBRARY_PATH="$PWD/build/speech/libcrisper_speech.so"
+          export CRISPER_SPEECH_MODEL="$HOME/speech-model/$MODEL"
+          export CRISPER_SPEECH_AUDIO="$PWD/packages/crisper_speech/test/fixtures/jfk.wav"
+          flutter test --no-pub packages/crisper_speech/test
+
+  android-emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/speech-model
+          key: ggml-tiny-q5_1
+      - name: Fetch the model
+        run: |
+          mkdir -p ~/speech-model && cd ~/speech-model
+          [ -f "$MODEL" ] || curl -fsSL --retry 4 -o "$MODEL" "$MODEL_URL"
+          echo "$MODEL_SHA256  $MODEL" | sha256sum -c
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - run: sdkmanager 'cmake;3.22.1' 'ndk;28.2.13676358'
+      - name: Build for the emulator
+        run: |
+          ndk="$ANDROID_HOME/ndk/28.2.13676358"
+          "$ANDROID_HOME/cmake/3.22.1/bin/cmake" -S packages/crisper_speech/android -B build/speech \
+            -DCMAKE_TOOLCHAIN_FILE="$ndk/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=x86_64 -DANDROID_PLATFORM=24 -DANDROID_STL=c++_shared \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCRISPER_SPEECH_TESTS=ON
+          "$ANDROID_HOME/cmake/3.22.1/bin/cmake" --build build/speech --parallel
+          cp "$ndk/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/x86_64-linux-android/libc++_shared.so" build/speech/
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Transcribe WAV and AAC recordings on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: scripts/test_android_speech.sh build/speech "$HOME/speech-model/ggml-tiny-q5_1.bin"

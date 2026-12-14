@@ -233,6 +233,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  crisper_speech:
+    dependency: "direct main"
+    description:
+      path: "packages/crisper_speech"
+      relative: true
+    source: path
+    version: "0.1.0"
   cross_file:
     dependency: transitive
     description:

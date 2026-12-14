@@ -55,7 +55,7 @@ jobs:
         env:
           CRISPER_SFTP_PYTHON: ${{ runner.temp }}/checks/bin/python
           CRISPER_SMB_PYTHON: ${{ runner.temp }}/checks/bin/python
-        run: flutter test --no-pub test packages/crisper_audio/test
+        run: flutter test --no-pub test packages/crisper_audio/test packages/crisper_speech/test
       - name: Browser player tests
         run: |
           npm ci

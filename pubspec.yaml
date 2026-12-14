@@ -28,6 +28,9 @@ dependencies:
   # Direct Dart transport, bounded Glint decoding and native PCM output.
   crisper_audio:
     path: packages/crisper_audio
+  # Transcription on phones: CrispASR's Whisper core, MIT.
+  crisper_speech:
+    path: packages/crisper_speech
   audio_service: ^0.18.18
 
   # Storage — drift for library/history/bookmarks (robust, migratable)

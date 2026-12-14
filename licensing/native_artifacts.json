@@ -688,6 +688,36 @@
         "Live SMB3 qualification (signing+encryption required, Samba 4.19) passed on the macOS host, the macOS app and the iOS simulator app with the bundled bridge; physical-device and production NAS (Windows Server, Synology/QNAP) qualification remain open.",
         "libsmb2 remains bundled as the fallback and for Android, so its LGPL obligations are unchanged."
       ]
+    },
+    {
+      "id": "phone-speech-recognizer",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "version": "CrispASR 0.8.59 Whisper core with its ggml revision",
+      "license_expression": "MIT",
+      "review_status": "needs_review",
+      "source": {
+        "repository": "https://github.com/CrispStrobe/CrispASR",
+        "revision": "c7c452ce549859b03a99a17f300c39f36d64f638"
+      },
+      "scope": "CPU-only Whisper inference compiled from vendored, unmodified sources. Audio is decoded by the operating system; no codec and no model is shipped.",
+      "evidence": [
+        {
+          "path": "packages/crisper_speech/native/vendor/UPSTREAM.json",
+          "sha256": "3aa52a3306dc07d2220f9d5eb77dad22433c2be9a7adc113547bbe5a5f4f30ad",
+          "note": "Upstream revisions and the hash of every vendored file."
+        },
+        {
+          "path": "packages/crisper_speech/LICENSE",
+          "sha256": "9f51a493a52518dfa1963eb322c2643515fe2037fd371b602e359a411079333d",
+          "note": "Notices of the wrapper, CrispASR, ggml and Whisper, shown on the app's licence page."
+        }
+      ],
+      "blockers": [
+        "Inspect the packaged Android library and the linked iOS app, and retain their hashes."
+      ]
     }
   ],
   "retired_desktop_audio": {

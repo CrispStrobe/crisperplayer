@@ -52,7 +52,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> {
     return PopupMenuItem(
       value: 'transcribeCancel',
       child: Text(
-        'Cancel transcription (${job.track} of ${job.tracks} tracks done)',
+        job.within > 0
+            ? 'Cancel transcription (${(job.progress * 100).floor()} %)'
+            : 'Cancel transcription '
+                  '(${job.track} of ${job.tracks} tracks done)',
       ),
     );
   }

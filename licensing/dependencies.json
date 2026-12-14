@@ -2,7 +2,7 @@
   "schema_version": 1,
   "reviewed_at": "2026-11-11",
   "root_package": "crisperplayer",
-  "root_pubspec_sha256": "899a35662484ec924e5a313121ebf6037e6283a561eec4023921463d46947bea",
+  "root_pubspec_sha256": "41f2ecd50708343d9cb3b889023b5f8307a686deb5e4ff6435edc86cbe3f52c0",
   "scope": "Package-level declared grants and exact resolved source/license evidence. Reviewed means the recorded package grant was identified; it is not approval of copied third-party code, native transitive payloads, final artifacts, patent rights, or store distribution. Known unresolved native closure is recorded separately. Dev-only graph branches are excluded; packages reachable through production dependencies remain included even if named test. The exact user-owned CrisperPlayer and crisp_storage identities have an explicit external-license policy exemption; their original license files and every external dependency remain checked.",
   "sdk": {
     "flutter_version": "3.44.4",
@@ -370,7 +370,7 @@
       "source": {
         "type": "root"
       },
-      "pubspec_sha256": "899a35662484ec924e5a313121ebf6037e6283a561eec4023921463d46947bea",
+      "pubspec_sha256": "41f2ecd50708343d9cb3b889023b5f8307a686deb5e4ff6435edc86cbe3f52c0",
       "license_expression": "AGPL-3.0-only",
       "review_status": "reviewed",
       "license_files": [
@@ -385,6 +385,29 @@
       ],
       "license_policy_scope": "user_owned",
       "ownership_authorization": "user-owned-crisperplayer-crisp-storage-2026-11-10"
+    },
+    {
+      "name": "crisper_speech",
+      "version": "0.1.0",
+      "source": {
+        "type": "path",
+        "path": "packages/crisper_speech",
+        "relative": true
+      },
+      "pubspec_sha256": "15b602a68a08efe2686a78db54fe7b7d30472177fcfc67d62bd18660d33dae11",
+      "license_expression": "MIT",
+      "review_status": "reviewed",
+      "license_files": [
+        {
+          "package": "crisper_speech",
+          "path": "LICENSE",
+          "sha256": "9f51a493a52518dfa1963eb322c2643515fe2037fd371b602e359a411079333d"
+        }
+      ],
+      "notes": [
+        "Own MIT wrapper around an unmodified subset of CrispASR and ggml (both MIT); see native/vendor/UPSTREAM.json. No model is shipped; Whisper weights (MIT, OpenAI) are downloaded when the user asks for one."
+      ],
+      "source_tree_sha256": "44cbafe6685b5c96487c14e67490f56c5fa86456686297df7a5a6d1da16893d2"
     },
     {
       "name": "cross_file",
@@ -3359,6 +3382,13 @@
         "linux",
         "windows"
       ]
+    },
+    {
+      "id": "phone-speech-recognizer",
+      "platforms": [
+        "android",
+        "ios"
+      ]
     }
   ],
   "native_build_inputs": [
@@ -3910,6 +3940,47 @@
       ]
     },
     {
+      "package": "crisper_speech",
+      "path": "android/CMakeLists.txt",
+      "sha256": "e41b0165b86824fa8ab8a24b6f3444ca4aebde4a3e7a01751b7af190a580f105",
+      "platforms": [
+        "android"
+      ]
+    },
+    {
+      "package": "crisper_speech",
+      "path": "android/build.gradle.kts",
+      "sha256": "058d6e611c822e114ad96613feb70728e72afcee12fcf53648822d26a21bbc47",
+      "platforms": [
+        "android"
+      ]
+    },
+    {
+      "package": "crisper_speech",
+      "path": "ios/crisper_speech.podspec",
+      "sha256": "65083e60bbe499d242b82b6904e75a7db22eb522b612220e270fd19a01bb1ef7",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "package": "crisper_speech",
+      "path": "native/speech.cmake",
+      "sha256": "fc53ca2fd25bbbd7ef3c2cef95deed4c622276b72fc732ab7e11694818f6e134",
+      "platforms": [
+        "android"
+      ]
+    },
+    {
+      "package": "crisper_speech",
+      "path": "native/vendor/UPSTREAM.json",
+      "sha256": "3aa52a3306dc07d2220f9d5eb77dad22433c2be9a7adc113547bbe5a5f4f30ad",
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    {
       "package": "crisperplayer",
       "path": ".github/workflows/android-audio.yml",
       "sha256": "fb3012fc128dc72e5895e29327a32f4886138929d86a35ea7eaade6f61e86f7a",
@@ -4010,7 +4081,7 @@
     {
       "package": "crisperplayer",
       "path": "ios/Podfile.lock",
-      "sha256": "052fbe07b5c154e21dc8fc33f794131fa77b054497acddfabb81f45dbf60e598",
+      "sha256": "3fd70b370d5afdac90c225bb064e61cdc4adfa86ee1c4319933cd16ce0d49490",
       "platforms": [
         "ios"
       ]

@@ -40,6 +40,9 @@ All notable changes to this project will be documented in this file.
   it is about, with CrispEmbed on your computer, and jump to it.
 - **On-device transcription** (desktop): transcribe your downloaded books
   with CrispASR, search the text and jump to any line.
+- **On-device transcription on phones**: the same on Android (64-bit) and iOS,
+  with the recognizer built in. Pick a model in Settings; it is downloaded only
+  when you tap it, and your audio stays on the phone.
 - **A–B replay**: mark a passage and have it repeat.
 - **Notes as Markdown**: export a book's bookmarks and notes by chapter,
   with timestamps.

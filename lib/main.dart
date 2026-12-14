@@ -1,3 +1,5 @@
+import 'package:crisper_speech/crisper_speech.dart';
+
 import 'services/transcription/passage_search_service.dart';
 import 'services/transcription/transcription_service.dart';
 import 'screens/browser_upload_screen.dart';
@@ -185,6 +187,7 @@ Future<void> main() async {
       autoDownloadLimitBytes: () =>
           settings.podcastStorageLimitMb * 1024 * 1024,
     );
+    if (Platform.isAndroid || Platform.isIOS) await CrisperSpeech.prepare();
     final transcriber = TranscriptionService(
       db: database,
       setup: () => settings.transcriberSetup,

@@ -17,6 +17,7 @@ import '../services/transcription/passage_search_service.dart';
 import '../services/transcription/transcription_service.dart';
 import '../widgets/about_app_dialog.dart';
 import '../widgets/embedder_setup_dialog.dart';
+import '../widgets/phone_transcriber_setup.dart';
 import '../widgets/transcriber_setup_dialog.dart';
 import '../widgets/credential_storage_sheet.dart';
 import '../widgets/listening_journal_view.dart';
@@ -216,12 +217,21 @@ class SettingsScreen extends ConsumerWidget {
               leading: const Icon(Icons.subtitles_outlined),
               title: const Text('On-device transcription'),
               subtitle: Text(
-                ref.watch(settingsProvider).transcriberSetup.isComplete
+                ref.watch(speechModelsProvider) != null
+                    ? ref.watch(settingsProvider).transcriberSetup.model == ''
+                          ? 'Choose a model'
+                          : 'Ready'
+                    : ref.watch(settingsProvider).transcriberSetup.isComplete
                     ? 'CrispASR is set up'
                     : 'Choose a CrispASR program and model',
               ),
-              onTap: () =>
-                  showTranscriberSetup(context, ref.read(settingsProvider)),
+              onTap: () {
+                final settings = ref.read(settingsProvider);
+                final models = ref.read(speechModelsProvider);
+                models == null
+                    ? showTranscriberSetup(context, settings)
+                    : showPhoneTranscriberSetup(context, settings, models);
+              },
             ),
           if (PassageSearchService.supported)
             ListTile(

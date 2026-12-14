@@ -43,7 +43,7 @@ jobs:
         env:
           CRISPER_SFTP_PYTHON: ${{ runner.temp }}/release-checks/bin/python
           CRISPER_SMB_PYTHON: ${{ runner.temp }}/release-checks/bin/python
-        run: nice -n 10 flutter test test packages/crisper_audio/test
+        run: nice -n 10 flutter test test packages/crisper_audio/test packages/crisper_speech/test
       - name: SMB mock-server tests with the Rust and Auto engines
         env:
           CRISPER_SMB_PYTHON: ${{ runner.temp }}/release-checks/bin/python

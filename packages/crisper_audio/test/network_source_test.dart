@@ -126,6 +126,10 @@ Future<Read> decode(
 void main() {
   late FakeServer server;
   tearDown(() => server.stop());
+  // AAC and FLAC need the native library; WAV decodes in Dart.
+  final skipNative = Platform.environment['CRISPER_AUDIO_LIBRARY_PATH'] == null
+      ? 'Set CRISPER_AUDIO_LIBRARY_PATH to the native library'
+      : null;
 
   for (final name in [
     'stereo_lc.m4b',
@@ -148,6 +152,7 @@ void main() {
           expect(b.pcm, a.pcm, reason: 'seek to $at');
         }
       },
+      skip: skipNative,
     );
   }
 
@@ -204,7 +209,7 @@ void main() {
     final local = await decode(path);
     expect(remote.pcm, local.pcm);
     expect(remote.stats['reconnects'], greaterThanOrEqualTo(3));
-  });
+  }, skip: skipNative);
 
   test(
     'a connection that keeps failing ends with an error, not silence',
@@ -247,6 +252,7 @@ void main() {
         ),
       );
     },
+    skip: skipNative,
   );
 
   test('MP3 is refused over the network with a reason', () async {

@@ -248,12 +248,12 @@ void main() {
     expect(await NativeAudioBackend.playable(local), local);
     final relayed = Uri.parse(
       await NativeAudioBackend.playable(
-        'https://abs.example.org/api/items/1/file/2?token=abc',
+        'https://abs.example.org/api/items/1/file/2?token=not-in-the-url',
       ),
     );
     expect(relayed.scheme, 'http');
     expect(relayed.host, '127.0.0.1');
-    expect(relayed.toString(), isNot(contains('abc')));
+    expect(relayed.toString(), isNot(contains('not-in-the-url')));
   });
 
   test(

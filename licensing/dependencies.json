@@ -362,7 +362,7 @@
         "MIT applies to the independent Dart/native host. Glint decoder originals and patches retain MIT; AAC table data is reproducibly regenerated from pinned Apache-2.0 vo-aacenc inputs with complete notices. Miniaudio and the four-engine DSP closure retain their separate native identities and notices. Target artifact reviews remain unresolved; the package-level grant does not approve them.",
         "Windows/Linux replace the media_kit/libmpv runtime with a bounded Dart worker, Glint frame decoding and native PCM output. Apple/Android continue using existing platform adapters."
       ],
-      "source_tree_sha256": "cfbcefe8d56e14831ff9825a73cdfccfb4cfc8542495c37258a8779a8a959808"
+      "source_tree_sha256": "ba8df35a371afff7a76d481bc42e30db61651c3e2e12003fd345eb3904975bd3"
     },
     {
       "name": "crisperplayer",

@@ -4,11 +4,16 @@ import 'package:crisper_audio/crisper_audio.dart';
 import 'package:just_audio/just_audio.dart'
     show LoopMode, PlayerState, ProcessingState;
 
+import '../server/stream_proxy.dart';
 import 'audio_backend.dart';
 
 /// Desktop transport. Dart owns decoding, seeking and the DSP pipeline; native
 /// code owns the output callback. No just_audio desktop platform is registered.
-class NativeAudioBackend implements AudioBackend {
+///
+/// Streamed books play too (CP-02d): every remote URL goes through the
+/// loopback [StreamProxy], which owns TLS and stall timeouts, and the
+/// decoder reads it with bounded range requests.
+class NativeAudioBackend implements AudioBackend, RemoteStreamBackend {
   final NativeAudioPlayer _player;
   final _positions = StreamController<Duration>.broadcast(sync: true);
   final _states = StreamController<PlayerState>.broadcast(sync: true);
@@ -42,6 +47,28 @@ class NativeAudioBackend implements AudioBackend {
 
   @override
   bool get supportsSkipSilence => false;
+  @override
+  bool get supportsRemoteStreams => true;
+
+  /// A path the decoder can open: files and loopback URLs as they are, any
+  /// other http(s) URL through the loopback relay.
+  static Future<String> playable(String path) async {
+    final uri = Uri.tryParse(path);
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+      return path;
+    }
+    if (uri.scheme == 'http' &&
+        (uri.host == '127.0.0.1' || uri.host == 'localhost')) {
+      return path;
+    }
+    final name = uri.pathSegments.isEmpty ? 'audio' : uri.pathSegments.last;
+    return (await StreamProxy.instance.register(
+      uri,
+      const {},
+      name: name,
+    )).toString();
+  }
+
   @override
   Duration get position => _player.position;
   @override
@@ -77,7 +104,10 @@ class NativeAudioBackend implements AudioBackend {
     required int index,
     required Duration position,
   }) async {
-    await _transport(_player.load(paths, index: index, position: position));
+    final playablePaths = [for (final p in paths) await playable(p)];
+    await _transport(
+      _player.load(playablePaths, index: index, position: position),
+    );
   }
 
   @override

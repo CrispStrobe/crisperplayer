@@ -30,11 +30,39 @@ connected (also if the connection was removed and added again).
 | Android | just_audio / Media3 | Yes |
 | iOS, macOS, standard speed processor | just_audio / AVQueuePlayer | Yes |
 | iOS, macOS, portable speed processor | Portable engine (files only) | No: download, or choose a standard processor |
-| Windows, Linux | Native pipeline (files only) | No: download (CP-02d) |
+| Windows, Linux | Native pipeline, bounded network reader | Yes for M4B/M4A, FLAC and WAV; MP3/AAC files: download ([details](#windows-and-linux)) |
 
 `crisperplayer status` reports `streaming` and `canStream`. The chosen speed
 processor is never switched silently; a backend that cannot stream says so.
 Waveforms are measured from files and appear after download.
+
+## Windows and Linux
+
+The desktop decoder (CP-02d) reads a streamed track with HTTP range
+requests through the loopback relay, the same relay that keeps credentials
+out of URLs. Every remote URL goes through it, so TLS and stalled servers
+are handled there; the decoder itself only reads plain HTTP from
+`127.0.0.1`.
+
+- **Starts and seeks without downloading.** A miss fetches the needed
+  64 KiB block and the next seven in one request on a kept-alive connection.
+  A seek costs one request. In the tests, starting ten minutes of audio read
+  under 5% of the file, as did a seek to 90%.
+- **Bounded.** At most 8 MiB of the recording is held per track; the oldest
+  blocks are dropped first. A test plays a whole recording through a 1 MiB
+  limit and checks the peak.
+- **Same audio as from a file.** Decoded PCM from the stream equals the local
+  file sample for sample, from the start and after seeks (M4B, 16- and 24-bit
+  FLAC, WAV), on the same source clock.
+- **Lost connections** are retried three times on a new connection, with
+  growing pauses, and then reported as an error rather than silence. The
+  relay ends a response when the server sends nothing for 20 seconds, so a
+  stalled server becomes a retry, not a hang.
+- **Formats.** M4B/M4A/MP4 (AAC-LC, `moov` anywhere in the file), FLAC and
+  WAV. MP3 and ADTS AAC need every frame header read to build their seek
+  index, which over a network means a whole download first; they are refused
+  with a message to download the book instead. A server that ignores range
+  requests can start a track but cannot seek in it.
 
 ## Servers
 

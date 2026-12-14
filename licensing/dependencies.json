@@ -362,7 +362,7 @@
         "MIT applies to the independent Dart/native host. Glint decoder originals and patches retain MIT; AAC table data is reproducibly regenerated from pinned Apache-2.0 vo-aacenc inputs with complete notices. Miniaudio and the four-engine DSP closure retain their separate native identities and notices. Target artifact reviews remain unresolved; the package-level grant does not approve them.",
         "Windows/Linux replace the media_kit/libmpv runtime with a bounded Dart worker, Glint frame decoding and native PCM output. Apple/Android continue using existing platform adapters."
       ],
-      "source_tree_sha256": "914411bae6e468e244ae3624999960278434a610bdf92085c64be17a6c75347c"
+      "source_tree_sha256": "cfbcefe8d56e14831ff9825a73cdfccfb4cfc8542495c37258a8779a8a959808"
     },
     {
       "name": "crisperplayer",
@@ -3463,6 +3463,15 @@
     },
     {
       "package": "crisper_audio",
+      "path": "lib/src/byte_source.dart",
+      "sha256": "313154527878a591037c84601acbe76adc901a1d7baa60bd073f4472db08f715",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
       "path": "lib/src/cancellation.dart",
       "sha256": "ff06eb7946c256421b8f987a693dc525b36e2faa66b9610cb22335d27d51b809",
       "platforms": [
@@ -3473,7 +3482,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder.dart",
-      "sha256": "bb4fbd3ca06a121d93a7592844cdf2bc2a230be0a717caca6e30401c87e3b887",
+      "sha256": "614eeb1c01f85b94ce4995a17113e333bb63b5ba489e4a201c9171e358c03969",
       "platforms": [
         "linux",
         "windows"
@@ -3482,7 +3491,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder_flac.dart",
-      "sha256": "94d36055ac9218028b919be9ebc99ada9a401ca3a436c8acd867dfc495799e92",
+      "sha256": "ef5dc8dca94568061f8158235538127225dac97eeb654b6a2902b40ce44cac04",
       "platforms": [
         "linux",
         "windows"
@@ -3500,7 +3509,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder_wav.dart",
-      "sha256": "bb1e0676032ddce61b8c2b2bb8854c4b3cebbab527a4aa7a9f418b137f473fa7",
+      "sha256": "1382622071fea9f7c2adb957704bf420461960e5e98c89f1db115ac4a6678691",
       "platforms": [
         "linux",
         "windows"
@@ -3527,7 +3536,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/mp4_aac.dart",
-      "sha256": "18ee8eb2cceb265d0d190d3692b11a88cc698bc0d9a09308b3ac6568eb99a6c0",
+      "sha256": "76766bd36b9923a070b39b04bb3ed5334ff3be3071cdb81bed6e789034f8732b",
       "platforms": [
         "linux",
         "windows"

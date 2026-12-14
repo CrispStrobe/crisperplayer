@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:crisper_audio/crisper_audio.dart';
 import 'package:crisperplayer/services/audio/native_audio_backend.dart';
+import 'package:crisperplayer/services/server/stream_proxy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart' show ProcessingState, PlayerState;
 
@@ -158,6 +159,102 @@ void main() {
     },
     skip: skip,
   );
+
+  test(
+    'a streamed book plays and seeks through the loopback relay, with the '
+    'server credentials only on the relayed requests; a stall is resumed',
+    () async {
+      final wav = await writeTestWav(
+        File('${directory.path}/remote.wav'),
+        seconds: 600,
+      );
+      final bytes = wav.readAsBytesSync();
+      final auth = <String?>[];
+      var served = 0, requests = 0;
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((r) async {
+        requests++;
+        auth.add(r.headers.value('authorization'));
+        final m = RegExp(
+          r'bytes=(\d+)-(\d*)',
+        ).firstMatch(r.headers.value('range') ?? '')!;
+        final from = int.parse(m[1]!);
+        final to = m[2]!.isEmpty
+            ? bytes.length - 1
+            : int.parse(m[2]!).clamp(0, bytes.length - 1);
+        r.response
+          ..statusCode = 206
+          ..headers.set('content-range', 'bytes $from-$to/${bytes.length}')
+          ..contentLength = to - from + 1;
+        if (requests == 3) {
+          // Half the answer, then silence: the relay's idle timeout ends it.
+          r.response.add(bytes.sublist(from, from + (to - from) ~/ 2));
+          await r.response.flush();
+          await Future<void>.delayed(const Duration(seconds: 3));
+          return;
+        }
+        served += to - from + 1;
+        r.response.add(bytes.sublist(from, to + 1));
+        await r.response.close();
+      });
+      StreamProxy.instance.idleTimeout = const Duration(milliseconds: 500);
+      addTearDown(
+        () => StreamProxy.instance.idleTimeout = const Duration(seconds: 20),
+      );
+      final url = await StreamProxy.instance.register(
+        Uri.parse('http://127.0.0.1:${server.port}/book/remote.wav'),
+        {'Authorization': 'Basic c2VjcmV0'},
+        name: 'remote.wav',
+      );
+      final player = NativeAudioPlayer(libraryPath: library, testOutput: true);
+      final backend = NativeAudioBackend(player: player);
+      addTearDown(backend.dispose);
+      expect(backend.supportsRemoteStreams, isTrue);
+      await backend.load(
+        [url.toString()],
+        index: 0,
+        position: const Duration(seconds: 500),
+      );
+      expect(backend.duration, const Duration(seconds: 600));
+      expect(backend.position, const Duration(seconds: 500));
+      await backend.play();
+      var presented = 0;
+      // Through the stall (request 3) and on: two seconds of real decoding.
+      for (var i = 0; i < 400 && presented < 32000; i++) {
+        presented += await player.pump(800);
+      }
+      expect(presented, greaterThanOrEqualTo(32000));
+      expect(
+        backend.position,
+        greaterThanOrEqualTo(const Duration(seconds: 502)),
+      );
+      await backend.seek(const Duration(seconds: 10), index: 0);
+      expect(backend.position, const Duration(seconds: 10));
+      await backend.pause();
+      // A seek fetches only what is near it, never the whole recording.
+      expect(served, lessThan(bytes.length ~/ 5));
+      expect(requests, greaterThanOrEqualTo(3));
+      expect(auth.toSet(), {'Basic c2VjcmV0'});
+      expect(url.host, '127.0.0.1');
+      expect(url.toString(), isNot(contains('c2VjcmV0')));
+    },
+    skip: skip,
+  );
+
+  test('remote URLs are relayed; files and loopback URLs are not', () async {
+    expect(await NativeAudioBackend.playable('/books/a.m4b'), '/books/a.m4b');
+    const local = 'http://127.0.0.1:9/x/a.m4b';
+    expect(await NativeAudioBackend.playable(local), local);
+    final relayed = Uri.parse(
+      await NativeAudioBackend.playable(
+        'https://abs.example.org/api/items/1/file/2?token=abc',
+      ),
+    );
+    expect(relayed.scheme, 'http');
+    expect(relayed.host, '127.0.0.1');
+    expect(relayed.toString(), isNot(contains('abc')));
+  });
 
   test(
     'initialization failure is replayed to a later coordinator subscriber',

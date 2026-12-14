@@ -132,7 +132,7 @@ reconnecting) while radio plays. The same operations are available as
 | --- | --- | --- |
 | Android | yes | Media3/ExoPlayer through just_audio |
 | iOS, macOS | yes | AVPlayer through just_audio. With an optional portable speed processor selected, radio uses a second, standard player, because those processors read downloaded files only. |
-| Windows, Linux | yes | Not yet. The direct native transport reads only local files. Live playback waits for the bounded network reader in CP-02d. |
+| Windows, Linux | yes | Not yet. The native decoder now streams seekable recordings (CP-02d), but live streams have no length or seek index; they need a separate live reader. |
 
 Apple builds set `NSAllowsArbitraryLoadsForMedia` so that plain-HTTP stations
 can play. This exception covers AVFoundation media loads only, not other app

@@ -4,6 +4,8 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'byte_source.dart';
+
 typedef Mp4AacPacket = ({int offset, int length, int startFrame, int frames});
 
 /// Seekable ISO-BMFF sample tables for one AAC-LC mono/stereo audio track.
@@ -52,6 +54,11 @@ final class Mp4AacTrack {
 
   static Mp4AacTrack open(
     RandomAccessFile file, {
+    void Function()? checkCancelled,
+  }) => openSource(FileByteSource(file), checkCancelled: checkCancelled);
+
+  static Mp4AacTrack openSource(
+    ByteSource file, {
     void Function()? checkCancelled,
   }) {
     final r = _Reader(file, checkCancelled);
@@ -397,18 +404,17 @@ final class _Box {
 }
 
 final class _Reader {
-  final RandomAccessFile file;
+  final ByteSource file;
   final int length;
   final void Function()? checkCancelled;
-  _Reader(this.file, this.checkCancelled) : length = file.lengthSync();
+  _Reader(this.file, this.checkCancelled) : length = file.length;
   Uint8List bytes(int at, int count, [int? end]) {
     checkCancelled?.call();
     if (at < 0 || count < 0 || count > 65544 || at > (end ?? length) - count) {
       _invalid('truncated metadata');
     }
-    file.setPositionSync(at);
-    final result = file.readSync(count);
-    if (result.length != count) _invalid('truncated file');
+    final result = Uint8List(count);
+    file.readInto(at, result, 0, count);
     return result;
   }
 

@@ -193,6 +193,6 @@ final class _WavDecoder implements PcmDecoder {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    reader.file.closeSync();
+    reader.file.close();
   }
 }

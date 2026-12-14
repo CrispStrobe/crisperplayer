@@ -362,6 +362,6 @@ final class _FlacDecoder implements PcmDecoder {
     if (_disposed) return;
     _disposed = true;
     _freeNative();
-    reader.file.closeSync();
+    reader.file.close();
   }
 }

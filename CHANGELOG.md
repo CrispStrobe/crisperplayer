@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Stream on Windows and Linux**: M4B/M4A, FLAC and WAV books from your
+  server play without downloading first. MP3 books still download.
 - **Read PDFs aloud**: text-based PDFs, by chapter, without running heads
   or page numbers. `crisperplayer read-text FILE` shows what will be read.
 - **Read aloud on Windows and Linux**: Windows' built-in voices, and

@@ -131,38 +131,12 @@ def verify_glint_sources(glint_root: Path, glint: dict) -> tuple[set[str], list[
     actual_glint = {path.relative_to(glint_root).as_posix() for path in glint_root.rglob("*") if path.is_file()}
     require(actual_glint == expected_glint | expected_provenance | metadata,
             "Unlisted or missing Glint source files")
-    require({"LICENSE", "src/mp3_decoder.cpp", "src/aac_decoder.cpp"} <= expected_glint,
+    require({"LICENSE", "src/mp3_decoder.cpp"} <= expected_glint,
             "Glint decoder/license closure is incomplete")
+    # AAC comes from the operating system; none may be bundled (AUDIO_PATENTS.md).
+    require(not any("aac" in name.lower() for name in actual_glint),
+            "Glint closure contains AAC sources")
     return expected_glint, provenance
-
-
-def verify_glint_regeneration(glint_root: Path, glint: dict) -> dict | None:
-    if not glint.get("provenance_files"):
-        require("regeneration" not in glint, "Glint regeneration has no verified provenance inputs")
-        return None
-    regeneration = glint.get("regeneration", {})
-    require(regeneration.get("output") == "src/aac_tables.hpp" and
-            regeneration.get("command") == ["python3", "tools/gen_aac_tables.py", "--check"] and
-            regeneration.get("requires_network") is False,
-            "Unsupported or incomplete Glint offline regeneration contract")
-    selected = {entry["path"] for entry in glint["selected_files"]}
-    require({"tools/gen_aac_tables.py", "src/aac_tables.hpp"} <= selected,
-            "Glint regeneration script or output is not hash-verified")
-    inputs = regeneration.get("inputs", [])
-    source_inputs = {entry["path"] for entry in glint["provenance_files"] if entry["kind"] == "source_input"}
-    require(isinstance(inputs, list) and bool(inputs) and len(inputs) == len(set(inputs)) and
-            set(inputs) == source_inputs, "Glint regeneration inputs do not match verified provenance")
-    # Only the known, hash-verified generator is executed, after every source
-    # closure has passed. It checks immutable local inputs and writes no files.
-    result = subprocess.run(
-        [sys.executable, "-B", "tools/gen_aac_tables.py", "--check"],
-        cwd=glint_root, capture_output=True, text=True, encoding="utf-8",
-        errors="replace", timeout=30,
-    )
-    require(result.returncode == 0,
-            "Glint offline table regeneration failed: " + (result.stderr or result.stdout).strip())
-    return {"passed": True, "requires_network": False,
-            "output": regeneration["output"], "command": regeneration["command"], "inputs": inputs}
 
 
 def verify_source_manifests(repo: Path = REPO) -> dict:
@@ -200,10 +174,11 @@ def verify_source_manifests(repo: Path = REPO) -> dict:
     owned = [native / path for path in (
         "CMakeLists.txt", "glint.cmake", "crisper_output.cpp", "crisper_output.h",
         "miniaudio_impl.c", "miniaudio_config.h", "dsp_link.cpp",
-        "glint_bridge.cpp", "glint_bridge.h")]
+        "glint_bridge.cpp", "glint_bridge.h", "system_aac.cpp", "system_aac.h",
+        "system_aac_backend.h", "system_aac_windows.cpp", "system_aac_linux.cpp",
+        "system_aac_apple.cpp")]
     owned += [dsp_root / path for path in (
         "CMakeLists.txt", "crisper_dsp.cpp", "crisper_dsp.h", "wsola/wsola.cpp", "wsola/wsola.h")]
-    glint_regeneration = verify_glint_regeneration(glint_root, glint)
     return {
         "verified": True,
         "manifests": {path.relative_to(repo).as_posix(): sha256(path)
@@ -214,7 +189,7 @@ def verify_source_manifests(repo: Path = REPO) -> dict:
                   "selected_license_expression": glint.get("selected_license_expression", glint["declared_license"]),
                   "files_verified": len(expected_glint), "provenance_caveat": glint.get("provenance_caveat"),
                   "provenance_files_verified": len(glint_provenance),
-                  "provenance_files": glint_provenance, "regeneration": glint_regeneration,
+                  "provenance_files": glint_provenance,
                   "flac_required": "src/flac_decoder.cpp" in expected_glint},
         "dsp": {"files_verified": len(expected_dsp), "components": [
             {"id": item["id"], "revision": item["revision"], "license": item["license_expression"]}
@@ -363,17 +338,27 @@ def probe_library(path: Path, *, require_flac: bool = False) -> dict:
                             [pointer, ct.POINTER(ct.c_uint8), i32, floats, ct.POINTER(FrameInfo), ct.c_int64])
         invalid = (ct.c_uint8 * 8)()
         decoded = (f32 * 2304)()
-        for codec in (1, 2):
-            handle = glint_create(codec)
-            require(bool(handle), f"Glint codec {codec} creation failed")
-            try:
-                info = FrameInfo()
-                require(glint_decode(handle, invalid, len(invalid), decoded, ct.byref(info), 0) < 0,
-                        "Glint accepted an invalid compressed frame")
-            finally:
-                glint_destroy(handle)
+        handle = glint_create(1)
+        require(bool(handle), "Glint MP3 creation failed")
+        try:
+            info = FrameInfo()
+            require(glint_decode(handle, invalid, len(invalid), decoded, ct.byref(info), 0) < 0,
+                    "Glint accepted an invalid compressed frame")
+        finally:
+            glint_destroy(handle)
+        require(not glint_create(2), "The library contains a bundled AAC decoder")
+        # The system's AAC decoder may be missing; its absence must be explained.
+        aac_create = bind(library, "ca_aac_create", pointer,
+                          [ct.POINTER(ct.c_uint8), i32, i32, i32, i32])
+        aac_destroy = bind(library, "ca_aac_destroy", None, [pointer])
+        aac_error = bind(library, "ca_aac_error", ct.c_char_p, [])
+        handle = aac_create((ct.c_uint8 * 2)(0x12, 0x10), 2, 44100, 2, 0)
+        system_aac = "available" if handle else (aac_error() or b"").decode("utf-8")
+        require(bool(system_aac), "A missing system AAC decoder is not explained")
+        if handle:
+            aac_destroy(handle)
 
-        codecs = ["mp3", "aac-lc"]
+        codecs = ["mp3"]
         if require_flac:
             class FlacInfo(ct.Structure):
                 _fields_ = [("first_frame", ct.c_int64), ("frames", i32), ("encoded_bytes", i32)]
@@ -392,7 +377,7 @@ def probe_library(path: Path, *, require_flac: bool = False) -> dict:
             codecs.append("flac")
         return {"passed": True, "output_abi": abi, "sink": "manual",
                 "checks": ["bounded queue", "PCM equality", "underrun clock", "pause", "reset", "cancellation"],
-                "engines": engines, "glint_decoders": codecs,
+                "engines": engines, "glint_decoders": codecs, "system_aac": system_aac,
                 "glint_check": "Decoder ABI and invalid-frame rejection; valid codec fixtures run in Dart CI"}
 
 

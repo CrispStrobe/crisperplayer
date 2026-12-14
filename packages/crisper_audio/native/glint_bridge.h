@@ -18,7 +18,7 @@ typedef struct ca_glint_frame_info {
     int32_t frame_bytes;
 } ca_glint_frame_info;
 
-// codec: 1 = MPEG Layer III, 2 = ADTS AAC-LC. Returns NULL on failure.
+// codec: 1 = MPEG Layer III, the only one. Returns NULL on failure.
 CA_GLINT_EXPORT void* ca_glint_create(int32_t codec);
 CA_GLINT_EXPORT void ca_glint_destroy(void* context);
 // Exactly one complete compressed frame. The caller supplies room for

@@ -287,7 +287,7 @@ final class _RawFrameSource implements _EncodedSource {
   @override
   int get framesPerPacket => header.frames;
   @override
-  bool get needsAdts => false;
+  bool get hasAdtsHeaders => codec == 2;
   @override
   String get format => codec == 1 ? 'mp3' : 'aac-adts';
 

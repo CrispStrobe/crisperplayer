@@ -15,21 +15,21 @@ abstract interface class LivePcmDecoder implements PcmDecoder {
 /// small enough that microsecond conversions stay within 64 bits.
 const liveTotalFrames = 1 << 40;
 
-/// MP3 or ADTS AAC-LC frames from a [LiveHttpStream], decoded in order.
+/// MP3 or ADTS AAC (with AAC+) frames from a [LiveHttpStream], decoded in order.
 ///
 /// Joining a broadcast lands mid-frame: the first sync is accepted only when
 /// another valid header follows it, and MP3 frames still waiting for their
 /// bit-reservoir history are skipped. A corrupt frame is skipped too; many in
 /// a row, or no audio in the first 256 KiB, end the stream with an error.
 final class _LiveDecoder implements LivePcmDecoder {
-  _LiveDecoder._(this._stream, DynamicLibrary library)
-    : _create = library.lookupFunction<_CreateNative, _CreateDart>(
+  _LiveDecoder._(this._stream, this._library)
+    : _create = _library.lookupFunction<_CreateNative, _CreateDart>(
         'ca_glint_create',
       ),
-      _destroy = library.lookupFunction<_DestroyNative, _DestroyDart>(
+      _destroy = _library.lookupFunction<_DestroyNative, _DestroyDart>(
         'ca_glint_destroy',
       ),
-      _decode = library.lookupFunction<_DecodeNative, _DecodeDart>(
+      _decode = _library.lookupFunction<_DecodeNative, _DecodeDart>(
         'ca_glint_decode',
       );
 
@@ -55,6 +55,7 @@ final class _LiveDecoder implements LivePcmDecoder {
   }
 
   final LiveHttpStream _stream;
+  final DynamicLibrary _library;
   final _CreateDart _create;
   final _DestroyDart _destroy;
   final _DecodeDart _decode;
@@ -63,6 +64,16 @@ final class _LiveDecoder implements LivePcmDecoder {
   Pointer<Float> _pcm = nullptr;
   Pointer<_GlintFrameInfo> _info = nullptr;
   late _FrameHeader _format;
+
+  /// The system's decoder, for AAC stations.
+  _SystemAac? _aac;
+
+  /// The decoded audio's rate and channels; AAC+ doubles the core rate and
+  /// can turn one coded channel into stereo.
+  int _rate = 0, _channels = 0;
+
+  /// Where the current block is: [_pcm], or the system decoder's.
+  Pointer<Float> _block = nullptr;
   int _packet = 0, _position = 0, _bufferAt = 0, _bufferFrames = 0;
   int _lostBytes = 0, _badFrames = 0;
   bool _frameReady = true;
@@ -101,13 +112,7 @@ final class _LiveDecoder implements LivePcmDecoder {
       skipped += at;
       if (found != null) {
         _format = found;
-        _compressed = calloc<Uint8>(8191);
-        _pcm = calloc<Float>(1152 * 2);
-        _info = calloc<_GlintFrameInfo>();
-        _context = _create(found.codec);
-        if (_context == nullptr) {
-          throw StateError('Cannot allocate Glint decoder');
-        }
+        found.codec == 1 ? _openMp3() : _openAac();
         return;
       }
       if (_stream.closed || skipped > 256 * 1024) {
@@ -120,16 +125,49 @@ final class _LiveDecoder implements LivePcmDecoder {
     }
   }
 
+  void _openMp3() {
+    _compressed = calloc<Uint8>(8191);
+    _pcm = calloc<Float>(1152 * 2);
+    _info = calloc<_GlintFrameInfo>();
+    _context = _create(_format.codec);
+    if (_context == nullptr) throw StateError('Cannot allocate Glint decoder');
+    _block = _pcm;
+    _rate = _format.sampleRate;
+    _channels = _format.channels;
+  }
+
+  void _openAac() {
+    _aac = _SystemAac(
+      _library,
+      coreRate: _format.sampleRate,
+      channels: _format.channels,
+      // ADTS cannot announce AAC+. At these core rates it is expected, and
+      // plain AAC decodes the same way, only resampled to twice the rate.
+      sbr: _format.sampleRate <= 24000,
+    );
+    // Only decoded audio tells the real output format.
+    while (!_next()) {
+      if (_stream.closed) {
+        throw const FormatException('The station ended before any audio');
+      }
+      _stream.wait();
+    }
+  }
+
   @override
-  int get sampleRate => _format.sampleRate;
+  int get sampleRate => _rate;
   @override
-  int get channels => _format.channels;
+  int get channels => _channels;
   @override
   int get totalFrames => liveTotalFrames;
   @override
   int get positionFrames => _position;
   @override
-  String get format => _format.codec == 1 ? 'mp3-live' : 'aac-adts-live';
+  String get format => _aac == null
+      ? 'mp3-live'
+      : _rate > _format.sampleRate
+      ? 'aac-plus-live'
+      : 'aac-adts-live';
   @override
   String? get title => _stream.title;
   @override
@@ -150,7 +188,7 @@ final class _LiveDecoder implements LivePcmDecoder {
           .setRange(
             written * channels,
             (written + take) * channels,
-            _pcm.asTypedList(_bufferFrames * channels),
+            _block.asTypedList(_bufferFrames * channels),
             _bufferAt * channels,
           );
       written += take;
@@ -160,26 +198,42 @@ final class _LiveDecoder implements LivePcmDecoder {
     return written;
   }
 
-  /// Decodes the next frame; false when none is complete yet.
-  bool _next() {
+  /// Decodes the next block; false when the station has not sent enough.
+  bool _next() => _frameReady = _aac == null ? _nextMp3() : _nextAac(_aac!);
+
+  /// The next frame's header once the frame arrived whole, or null.
+  _FrameHeader? _frame() {
     while (true) {
       _stream.poll();
-      if (_stream.available < 7) return _frameReady = false;
+      if (_stream.available < 7) return null;
       final h = _frameHeader(_stream.peek(7));
-      if (h == null ||
-          h.codec != _format.codec ||
-          h.sampleRate != _format.sampleRate ||
-          h.channels != _format.channels) {
-        // Lost sync (a dropped byte, a stray tag): look for the next frame.
-        _stream.skip(1);
-        if (++_lostBytes > 64 * 1024) {
-          throw const FormatException('The station stream lost its framing');
-        }
-        continue;
+      if (h != null &&
+          h.codec == _format.codec &&
+          h.sampleRate == _format.sampleRate &&
+          h.channels == _format.channels) {
+        return _stream.available < h.bytes ? null : h;
       }
-      if (_stream.available < h.bytes) return _frameReady = false;
-      final input = _compressed.asTypedList(h.bytes);
-      input.setRange(0, h.bytes, _stream.peek(h.bytes));
+      // Lost sync (a dropped byte, a stray tag): look for the next frame.
+      _stream.skip(1);
+      if (++_lostBytes > 64 * 1024) {
+        throw const FormatException('The station stream lost its framing');
+      }
+    }
+  }
+
+  void _countBadFrame() {
+    if (++_badFrames > 100) {
+      throw const FormatException('The station stream is corrupt');
+    }
+  }
+
+  bool _nextMp3() {
+    while (true) {
+      final h = _frame();
+      if (h == null) return false;
+      _compressed
+          .asTypedList(h.bytes)
+          .setRange(0, h.bytes, _stream.peek(h.bytes));
       _stream.skip(h.bytes);
       final frames = _decode(
         _context,
@@ -190,17 +244,7 @@ final class _LiveDecoder implements LivePcmDecoder {
         _packet++,
       );
       if (frames < 0 || (frames != 0 && frames != h.frames)) {
-        _badFrames++;
-        // The bridge's code for an SBR extension in an AAC frame.
-        if (frames == -4 && _badFrames >= 3) {
-          throw const FormatException(
-            'This station uses AAC+ (HE-AAC), which direct playback does not '
-            'support',
-          );
-        }
-        if (_badFrames > 100) {
-          throw const FormatException('The station stream is corrupt');
-        }
+        _countBadFrame();
         continue;
       }
       _lostBytes = _badFrames = 0;
@@ -208,7 +252,53 @@ final class _LiveDecoder implements LivePcmDecoder {
       if (frames == 0) continue;
       _bufferAt = 0;
       _bufferFrames = frames;
-      return _frameReady = true;
+      return true;
+    }
+  }
+
+  bool _nextAac(_SystemAac aac) {
+    while (true) {
+      try {
+        final block = aac.receive();
+        if (block != null) {
+          if (_rate == 0) {
+            _rate = block.sampleRate;
+            _channels = block.channels;
+          } else if (block.sampleRate != _rate || block.channels != _channels) {
+            throw const NetworkSourceException(
+              'The station changed its format',
+            );
+          }
+          _lostBytes = _badFrames = 0;
+          _block = block.pcm;
+          _bufferAt = 0;
+          _bufferFrames = block.frames;
+          return true;
+        }
+        final h = _frame();
+        if (h == null) return false;
+        final length = h.bytes - h.headerBytes;
+        if (length > 0) {
+          aac.send(
+            length,
+            _packet * 1024,
+            (target) => target.setRange(
+              0,
+              length,
+              _stream.peek(h.bytes),
+              h.headerBytes,
+            ),
+          );
+        }
+        _packet++;
+        _stream.skip(h.bytes);
+      } on FormatException {
+        // A broken frame: skip it and go on with a fresh decoder.
+        _countBadFrame();
+        final h = _frame();
+        if (h != null) _stream.skip(h.bytes);
+        aac.reset();
+      }
     }
   }
 
@@ -230,6 +320,7 @@ final class _LiveDecoder implements LivePcmDecoder {
     _context = nullptr;
     _compressed = _pcm = nullptr;
     _info = nullptr;
+    _aac?.dispose();
     _stream.close();
   }
 }

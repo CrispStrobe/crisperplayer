@@ -380,12 +380,22 @@ void main() {
             expect(decoder.positionFrames, at);
             final n = decoder.readFrames(output, 211);
             final actual = output.asTypedList(n * decoder.channels);
+            // System AAC decoders synthesize noise bands anew after a seek;
+            // the position is still exact, and a shift by one frame fails.
+            final aac = c.$2.startsWith('aac');
+            var error = 0.0, energy = 0.0;
             for (var i = 0; i < actual.length; i++) {
+              final wanted = reference[at * decoder.channels + i];
+              error += math.pow(actual[i] - wanted, 2);
+              energy += wanted * wanted;
               expect(
                 actual[i],
-                closeTo(reference[at * decoder.channels + i], 1e-6),
+                closeTo(wanted, aac ? 0.03 : 1e-6),
                 reason: '${c.$1}: seek frame $at, scalar $i',
               );
+            }
+            if (aac && n == 211 && energy > 0.01) {
+              expect(error / energy, lessThan(0.01), reason: 'seek to $at');
             }
           }
           decoder.seek(decoder.totalFrames);
@@ -606,26 +616,54 @@ void main() {
   );
 
   test(
-    'AAC corruption throws, cannot masquerade as EOF, and failure stays latched',
+    'a broken AAC packet cannot shift or shorten the recording',
     () {
-      final data = File(fixture('stereo_lc.aac')).readAsBytesSync();
-      final size = ((data[3] & 3) << 11) | (data[4] << 3) | (data[5] >> 5);
-      data.fillRange(
-        7,
-        size,
-        0,
-      ); // Header intact; impossible/incomplete channel block.
-      final file = File('${tmp.path}/broken.aac')..writeAsBytesSync(data);
-      final decoder = PcmDecoder.open(
-        file.path,
-        library: DynamicLibrary.open(libraryPath!),
-      );
-      try {
-        expect(() => decoder.readFrames(output, 20), throwsFormatException);
-        expect(() => decoder.readFrames(output, 20), throwsStateError);
-      } finally {
-        decoder.dispose();
+      final clean = File(fixture('stereo_lc.aac')).readAsBytesSync();
+      final broken = Uint8List.fromList(clean);
+      var at = 0;
+      for (var packet = 0; ; packet++) {
+        final size =
+            ((clean[at + 3] & 3) << 11) |
+            (clean[at + 4] << 3) |
+            (clean[at + 5] >> 5);
+        if (packet == 40) {
+          // Header intact, impossible channel data.
+          broken.fillRange(at + 7, at + size, 0xff);
+          break;
+        }
+        at += size;
       }
+      Float32List all(Uint8List data) {
+        final file = File('${tmp.path}/case.aac')..writeAsBytesSync(data);
+        final decoder = PcmDecoder.open(
+          file.path,
+          library: DynamicLibrary.open(libraryPath!),
+        );
+        try {
+          final pcm = Float32List(decoder.totalFrames * 2);
+          var read = 0;
+          while (true) {
+            final n = decoder.readFrames(output, 4096);
+            if (n == 0) break;
+            pcm.setRange(read * 2, (read + n) * 2, output.asTypedList(n * 2));
+            read += n;
+          }
+          expect(read, decoder.totalFrames);
+          return pcm;
+        } finally {
+          decoder.dispose();
+        }
+      }
+
+      final a = all(clean), b = all(broken);
+      expect(b.length, a.length);
+      // From a few packets later on it is the same audio at the same place.
+      var error = 0.0, energy = 0.0;
+      for (var i = 48 * 1024 * 2; i < a.length - 4096; i++) {
+        error += math.pow(a[i] - b[i], 2);
+        energy += a[i] * a[i];
+      }
+      expect(error / energy, lessThan(0.01));
     },
     skip: skipNative,
   );

@@ -1,10 +1,9 @@
-# Decoder-only Glint closure. No CLI, encoders, host ISA tuning or GPL codec.
+# Decoder-only Glint closure. No AAC, CLI, encoders, host ISA tuning or GPL codec.
 # OBJECT is intentional: Dart FFI symbols have no native link-time callers.
 set(CRISPER_GLINT_ROOT "${CMAKE_CURRENT_LIST_DIR}/vendor/glint")
 add_library(crisper_glint OBJECT
   "${CMAKE_CURRENT_LIST_DIR}/glint_bridge.cpp"
   "${CRISPER_GLINT_ROOT}/src/mp3_decoder.cpp"
-  "${CRISPER_GLINT_ROOT}/src/aac_decoder.cpp"
   "${CRISPER_GLINT_ROOT}/src/flac_decoder.cpp"
 )
 set_target_properties(crisper_glint PROPERTIES

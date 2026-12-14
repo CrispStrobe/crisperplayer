@@ -85,10 +85,10 @@ interruptions and long-book behavior on each target before release.
 ## Provenance and distribution
 
 Source and notices live beside the new package. The original portable DSP
-closure is reused without duplicating vendor files. Glint's AAC tables now
-regenerate offline from pinned Apache-2.0 vo-aacenc inputs with the complete
-license/notices. The table values are unchanged and the source history is
-recorded in the Glint provenance manifest.
+closure is reused without duplicating vendor files. Glint supplies
+MP3 and FLAC only. AAC needs no build dependency: Windows has the decoder, and
+on Linux the GStreamer plugin is loaded at run time. The codec tests need one
+(`gstreamer1.0-libav` on Debian and Ubuntu).
 The normal distribution checker still blocks unreviewed artifacts and missing
 source/notice obligations. Removing the audio mpv/FFmpeg path does not remove
 unrelated LGPL system/application dependencies.

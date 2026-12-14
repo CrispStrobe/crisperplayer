@@ -148,7 +148,7 @@ final class _CbrMp3Source implements _EncodedSource {
   @override
   int get framesPerPacket => header.frames;
   @override
-  bool get needsAdts => false;
+  bool get hasAdtsHeaders => false;
   @override
   String get format => 'mp3';
 

@@ -393,7 +393,7 @@
         },
         {
           "path": "docs/AUDIO_PATENTS.md",
-          "sha256": "cc16053a6d2424b2ea56f4ffafa6034f25f5b0ae7702ab411523f4c54070a269",
+          "sha256": "ca6c660dda00ef3da9eb99a931e9b314ecde931504398eca906d93d90280f9be",
           "note": "Dated primary-source patent findings and OS-first AAC direction. Source-license identification is separate from patent coverage; no patent clearance is asserted."
         }
       ],
@@ -478,13 +478,13 @@
         "windows"
       ],
       "version": "Pinned Glint 7b458cff0fc9c397f671c422db4770c72fc22f5c selected decoders with documented bounded-frame patches",
-      "license_expression": "MIT AND Apache-2.0",
+      "license_expression": "MIT",
       "declared_license_expression": "MIT",
       "review_status": "needs_review",
-      "source_review_status": "pinned_with_reproducible_apache_tables",
+      "source_review_status": "pinned_with_reversible_patch",
       "license_review_status": "reviewed_selected_source_grants",
       "artifact_review_status": "pending_target_artifact_validation",
-      "scope": "Selected Glint decoder source closure with documented bounded-frame patches. AAC numerical tables are generated offline from immutable, hash-verified Apache-2.0 vo-aacenc inputs, with all 45 arrays and 3,229 values unchanged and complete original notices. Historical reproducing revisions are recorded separately from the unknown original invocation. No encoders, whole-file convenience decoder, FFmpeg or mpv runtime is compiled. AAC patent coverage has not been established; see the separately recorded patent review status and distribution blocker.",
+      "scope": "Glint's MP3 and FLAC frame decoders with documented bounded-frame patches. No AAC decoder, encoders, whole-file convenience decoder, FFmpeg or mpv runtime is compiled; audit_native_audio.py rejects AAC sources. AAC is decoded by the operating system (Media Foundation, or an installed GStreamer plugin loaded at run time), which is neither linked nor shipped.",
       "source": {
         "repository": "https://github.com/CrispStrobe/glint",
         "revision": "7b458cff0fc9c397f671c422db4770c72fc22f5c"
@@ -492,13 +492,13 @@
       "evidence": [
         {
           "path": "packages/crisper_audio/native/vendor/glint/UPSTREAM.json",
-          "sha256": "f9360f99d78ca807531cb26ff53ee15a1a2ad1277e752d5a4d0ba2ed77ea8e51",
+          "sha256": "a77f6607998accbf0b2294b90ee9eb14f05c42210eb4b138158c6681314cd377",
           "note": "Exact original/current file hashes, upstream commit and local patch identity; separately checked by audit_native_audio.py."
         },
         {
           "path": "packages/crisper_audio/native/vendor/glint/UPSTREAM.md",
-          "sha256": "9167a28c44a2e5d6e2396861138a5caf39fd7d744110b39b4c72b8d5a7f6755c",
-          "note": "Selected codec scope, local modifications and reproducible Apache AAC-table source treatment."
+          "sha256": "96e8977176217192d2fc78fe59450e59dfab43272b1900fe43366041a23fc95a",
+          "note": "Selected codec scope and local modifications."
         },
         {
           "path": "packages/crisper_audio/native/vendor/glint/LICENSE",
@@ -507,38 +507,13 @@
         },
         {
           "path": "assets/licenses/DESKTOP-AUDIO.txt",
-          "sha256": "1a3511643dd344507dfd9bcf63ec66cf5d7a6821209739a2fc2338f9250adf15",
-          "note": "In-app decoder/output grants, including complete Apache table-source license and original notices."
-        },
-        {
-          "path": "packages/crisper_audio/native/vendor/glint/provenance/aac_tables.json",
-          "sha256": "1f32f516f4ff1b096e35b6210f5c42b34d0f0914a78cd035a38b1144bc648a4e",
-          "note": "Immutable original/current source pins, historical reproducing pair, Apache-only offline regeneration and unchanged table/body fingerprints."
-        },
-        {
-          "path": "packages/crisper_audio/native/vendor/glint/provenance/AAC_TABLES.md",
-          "sha256": "775cc98f4e789baad8260feba1951715fd05bc7e40aae6753f73cdf3616ceb61",
-          "note": "Source mapping, exact reconstruction method, scoped license selection and retained notices."
-        },
-        {
-          "path": "packages/crisper_audio/native/vendor/glint/provenance/vo-aacenc/COPYING",
-          "sha256": "8b3f1762349248d444ab9acbafe73941254e36e1064954da56bb9ddbd5873ddb",
-          "note": "Exact Apache-2.0 grant for the selected numerical table sources."
-        },
-        {
-          "path": "packages/crisper_audio/native/vendor/glint/provenance/vo-aacenc/NOTICE",
-          "sha256": "e2ae60e14bece975eeab49210fcaf4ee529b77e6ca13e7d6556b6bb203897b31",
-          "note": "Complete upstream root notice, retained without claiming unrelated Unicode data is selected."
-        },
-        {
-          "path": "packages/crisper_audio/native/vendor/glint/provenance/vo-aacenc/AACENC_NOTICE",
-          "sha256": "38751245389e1e23f73e6f5384b5cbe7fa972cc4410c5adc9c04b082a0b9561a",
-          "note": "Complete original AAC encoder-source notice for the selected table inputs."
+          "sha256": "c4550b19d2ad1ddebca96adab5013a80bbae2fc2b224a2a7f946a60fbf33b7e3",
+          "note": "In-app decoder/output grants."
         },
         {
           "path": "licensing/evidence/direct_native_audio_2026-11-11.json",
           "sha256": "d0aaba5996120d483e2dd3bb02a5cf101fd9a5565bbbed24d6f6c3599cc0f5e6",
-          "note": "Actual Linux host artifact hash, source/runtime audit, offline Apache table regeneration and functional validation. Manual/null output only; not target-device or release approval."
+          "note": "Historical Linux host audit, made while Glint AAC-LC was still compiled in."
         },
         {
           "path": "licensing/evidence/native_audio_ci_2026-11-11.json",
@@ -547,15 +522,14 @@
         },
         {
           "path": "docs/AUDIO_PATENTS.md",
-          "sha256": "cc16053a6d2424b2ea56f4ffafa6034f25f5b0ae7702ab411523f4c54070a269",
-          "note": "Dated primary-source patent findings and OS-first AAC direction. Source-license identification is separate from patent coverage; no patent clearance is asserted."
+          "sha256": "ca6c660dda00ef3da9eb99a931e9b314ecde931504398eca906d93d90280f9be",
+          "note": "Dated patent findings and the system-decoder route for AAC; no patent clearance is asserted."
         }
       ],
       "blockers": [
-        "Validate final Windows/Linux packaged codec binaries, dependency closure, exact source/build correspondence and delivered notices. Host decoder/seek tests and reproducible source tables do not approve target artifacts.",
-        "Establish the patent/distribution position for the currently compiled Glint AAC-LC implementation on Windows/Linux. Reproducible Apache table provenance is a copyright/source result, not AAC patent clearance. Prefer a validated OS decoder on Windows; resolve Linux coverage or exclude the implementation from that release."
+        "Validate final Windows/Linux packaged codec binaries, dependency closure, exact source/build correspondence and delivered notices. Host decoder/seek tests and reproducible source tables do not approve target artifacts."
       ],
-      "patent_review_status": "not_established"
+      "patent_review_status": "not_applicable_no_bundled_aac"
     },
     {
       "id": "desktop-native-output",
@@ -593,7 +567,7 @@
         },
         {
           "path": "scripts/audit_native_audio.py",
-          "sha256": "7fc982899e791ce713ca8cdacc1066c1f07582601301f3ae180baaa8ca26953e",
+          "sha256": "709c1e38c1cd486ffa6cb8bf70c329560ed6680c7634d0abc289ed26a587f512",
           "note": "Loads actual native payload, exercises all four engines and output clock, queue and decoder ABI; verifies source hashes and rejects mpv/FFmpeg-family payloads."
         },
         {
@@ -853,7 +827,7 @@
           },
           {
             "path": "assets/licenses/DESKTOP-AUDIO.txt",
-            "sha256": "11b3ca220217f9d4a09acca95a54635cf5a6e1e28f8e41fc50f23e403dd0eb95",
+            "sha256": "c4550b19d2ad1ddebca96adab5013a80bbae2fc2b224a2a7f946a60fbf33b7e3",
             "note": "Retains historical binary evidence and LGPL obligations while explaining the controlled build and capability-gated processors."
           },
           {

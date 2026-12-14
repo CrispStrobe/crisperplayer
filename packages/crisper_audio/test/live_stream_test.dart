@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:crisper_audio/src/decoder.dart';
@@ -243,17 +244,32 @@ Future<String> seekError(Uri uri) => Isolate.run(() {
   }
 });
 
-/// Where [window] occurs in [pcm], or -1. AAC noise is seeded by the packet
-/// number, which a listener joining late cannot know: equal within rounding.
+/// Where the stereo [window] occurs in [pcm], or -1: within 1% of its energy,
+/// because system AAC decoders synthesize noise bands anew every time.
 int find(List<double> pcm, List<double> window) {
+  final limit = 0.01 * window.fold(0.0, (sum, v) => sum + v * v);
   outer:
-  for (var i = 0; i + window.length <= pcm.length; i++) {
+  for (var i = 0; i + window.length <= pcm.length; i += 2) {
+    var error = 0.0;
     for (var j = 0; j < window.length; j++) {
-      if ((pcm[i + j] - window[j]).abs() > 1e-6) continue outer;
+      final d = pcm[i + j] - window[j];
+      error += d * d;
+      if (error > limit) continue outer;
     }
     return i;
   }
   return -1;
+}
+
+/// The power of [frequency] in one channel of 44.1 kHz stereo [pcm].
+double tone(List<double> pcm, int channel, double frequency) {
+  var re = 0.0, im = 0.0;
+  for (var i = 0; i * 2 + 1 < pcm.length; i++) {
+    final phase = 2 * math.pi * frequency * i / 44100;
+    re += pcm[i * 2 + channel] * math.cos(phase);
+    im += pcm[i * 2 + channel] * math.sin(phase);
+  }
+  return re * re + im * im;
 }
 
 void main() {
@@ -316,6 +332,24 @@ void main() {
     },
     skip: skipNative,
   );
+
+  for (final name in ['stereo_he.aac', 'stereo_he_v2.aac']) {
+    test('AAC+ plays in full: $name', () async {
+      final bytes = File(fixture(name)).readAsBytesSync();
+      station = FakeStation(bytes)..metaint = 4000;
+      final read = await listen(await station.start());
+      // Twice the core rate, and stereo even from a mono core (v2).
+      expect(read.format, 'aac-plus-live');
+      expect((read.sampleRate, read.channels), (44100, 2));
+      // Nothing is lost, not even what the decoder holds at the end.
+      expect(read.pcm.length / 2 / 44100, inInclusiveRange(3.9, 4.4));
+      for (final (channel, hz) in [(0, 740.0), (1, 1260.0)]) {
+        final power = tone(read.pcm, channel, hz);
+        expect(power, greaterThan(5 * tone(read.pcm, channel, hz - 10)));
+        expect(power, greaterThan(5 * tone(read.pcm, channel, hz + 10)));
+      }
+    }, skip: skipNative);
+  }
 
   test('a quiet station returns nothing without blocking or ending', () async {
     final bytes = File(fixture('stereo_lc.aac')).readAsBytesSync();

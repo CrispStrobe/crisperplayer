@@ -6,9 +6,8 @@ It is a source/build inventory, not a claim that every release artifact has
 completed its license review.
 
 Codec patents are tracked separately in [the patent and OS-decoder
-record](AUDIO_PATENTS.md). In particular, the currently bundled Glint AAC-LC
-decoder has **not** received patent clearance; resolving the Apache table
-provenance did not establish patent coverage.
+record](AUDIO_PATENTS.md). AAC is decoded by
+the operating system on every platform; no AAC decoder is bundled.
 
 ## media_kit is MIT
 

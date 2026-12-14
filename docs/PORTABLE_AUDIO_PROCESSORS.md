@@ -58,8 +58,8 @@ stale queues rather than mixing speed mappings.
 The streaming codec path supports PCM/float WAV, MPEG-1/2/2.5 Layer III
 MP3, AAC-LC ADTS, unencrypted AAC-LC in M4A/M4B/MP4, and native FLAC. MP3 seeks restore the
 reservoir/synthesis state with preroll; MP4 uses on-disk paged sample tables,
-64-bit chunk offsets, and supported priming/presentation trims. AAC seek noise
-state is per decoder and tied to the absolute packet ordinal. FLAC supports
+64-bit chunk offsets, and supported priming/presentation trims. AAC is
+decoded by the operating system and placed by its timestamps. FLAC supports
 known-length mono/stereo 4–24-bit streams, a bounded compressed window and
 CRC-validated frame seeking.
 
@@ -112,12 +112,7 @@ in [the shared manifest](../packages/just_audio/native/crisper_dsp/vendor/manife
 The independent host and Dart code are MIT. miniaudio's exact 0.11.25 header,
 MIT-0/public-domain notices and source hash are retained. Glint's selected source
 and local patches have original/current file hashes and a reversible patch.
-Glint declares MIT. The AAC-table provenance gap noted by CrispAudio has a
-reproducible source correction here: the generator uses only hash-checked
-Apache-2.0 vo-aacenc inputs at an immutable revision, with original notices.
-The 45 arrays and 3,229 values are unchanged; the source record preserves the
-old header/generator identities and the local patch. It does not claim to know
-the historical generator invocation. Native artifact review remains separate.
+Glint declares MIT; its AAC code is not included. Native artifact review remains separate.
 
 The new desktop audio dependency graph removes media_kit/libmpv and FFmpeg. This
 does not remove LGPL components from the rest of the application or the host OS.

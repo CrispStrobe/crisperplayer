@@ -33,8 +33,7 @@ class NativeAudioAuditTest(unittest.TestCase):
     def glint_manifest(self):
         manifest = {"commit": "a" * 40, "selected_files": [],
                     "patch_file": "UPSTREAM.patch", "provenance_files": []}
-        for name in ("LICENSE", "src/mp3_decoder.cpp", "src/aac_decoder.cpp",
-                     "src/aac_tables.hpp", "tools/gen_aac_tables.py"):
+        for name in ("LICENSE", "src/mp3_decoder.cpp", "src/flac_decoder.cpp"):
             source = self.put(name, name.encode())
             manifest["selected_files"].append({"path": name, "vendored_sha256": audit.sha256(source)})
         manifest["patch_sha256"] = audit.sha256(self.put("UPSTREAM.patch"))
@@ -144,7 +143,7 @@ class NativeAudioAuditTest(unittest.TestCase):
             self.provenance("provenance/README.md", "documentation"),
         ]
         selected, provenance = audit.verify_glint_sources(self.bundle, manifest)
-        self.assertEqual(len(selected), 5)
+        self.assertEqual(len(selected), 3)
         self.assertEqual(len(provenance), 5)
         for entry in manifest["provenance_files"]:
             with self.subTest(path=entry["path"]):
@@ -184,42 +183,13 @@ class NativeAudioAuditTest(unittest.TestCase):
                     audit.verify_glint_sources(self.bundle, manifest)
                 entry[field] = original
 
-    def test_offline_regeneration_failure_or_unapproved_command_cannot_pass(self):
+    def test_bundled_aac_source_is_rejected(self):
         manifest = self.glint_manifest()
-        manifest["provenance_files"] = [self.provenance("provenance/input.c")]
-        manifest["regeneration"] = {
-            "output": "src/aac_tables.hpp",
-            "command": ["python3", "tools/gen_aac_tables.py", "--check"],
-            "requires_network": False,
-            "inputs": ["provenance/input.c"],
-        }
-        audit.verify_glint_sources(self.bundle, manifest)
-        failed = subprocess.CompletedProcess([], 1, stdout="", stderr="generated header differs")
-        with patch.object(audit.subprocess, "run", return_value=failed) as run:
-            with self.assertRaisesRegex(audit.AuditError, "generated header differs"):
-                audit.verify_glint_regeneration(self.bundle, manifest)
-        self.assertEqual(run.call_args.kwargs["cwd"], self.bundle)
-        self.assertEqual(run.call_args.args[0],
-                         [sys.executable, "-B", "tools/gen_aac_tables.py", "--check"])
-        for field, value in (("requires_network", True), ("command", ["python3", "other.py"])):
-            original = manifest["regeneration"][field]
-            manifest["regeneration"][field] = value
-            with patch.object(audit.subprocess, "run") as run:
-                with self.assertRaisesRegex(audit.AuditError, "regeneration contract"):
-                    audit.verify_glint_regeneration(self.bundle, manifest)
-                run.assert_not_called()
-            manifest["regeneration"][field] = original
-        manifest["regeneration"]["inputs"] = ["unlisted/input.c"]
-        with patch.object(audit.subprocess, "run") as run:
-            with self.assertRaisesRegex(audit.AuditError, "inputs do not match verified"):
-                audit.verify_glint_regeneration(self.bundle, manifest)
-            run.assert_not_called()
-
-    def test_old_source_manifest_needs_no_generator_execution(self):
-        manifest = self.glint_manifest()
-        with patch.object(audit.subprocess, "run") as run:
-            self.assertIsNone(audit.verify_glint_regeneration(self.bundle, manifest))
-            run.assert_not_called()
+        source = self.put("src/aac_decoder.cpp")
+        manifest["selected_files"].append(
+            {"path": "src/aac_decoder.cpp", "vendored_sha256": audit.sha256(source)})
+        with self.assertRaisesRegex(audit.AuditError, "contains AAC"):
+            audit.verify_glint_sources(self.bundle, manifest)
 
     def test_native_crash_or_missing_success_cannot_pass(self):
         for result in (
@@ -252,7 +222,7 @@ class NativeAudioAuditTest(unittest.TestCase):
 
     def test_flac_source_requirement_cannot_be_silently_skipped(self):
         result = subprocess.CompletedProcess(
-            [], 0, stdout='{"passed": true, "glint_decoders": ["mp3", "aac-lc"]}', stderr=""
+            [], 0, stdout='{"passed": true, "glint_decoders": ["mp3"]}', stderr=""
         )
         with patch.object(audit.subprocess, "run", return_value=result) as run:
             with self.assertRaisesRegex(audit.AuditError, "requires FLAC"):

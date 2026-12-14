@@ -10,6 +10,7 @@ import 'library.dart';
 import 'live_stream.dart';
 import 'mp4_aac.dart';
 
+part 'decoder_aac.dart';
 part 'decoder_cbr.dart';
 part 'decoder_raw.dart';
 part 'decoder_wav.dart';
@@ -91,7 +92,10 @@ abstract class PcmDecoder {
             ? _CbrMp3Source.open(reader)
             : _RawFrameSource.scan(reader);
       }
-      return _GlintDecoder(reader, source, library ?? openNativeLibrary());
+      final native = library ?? openNativeLibrary();
+      return source.codec == 1
+          ? _GlintDecoder(reader, source, native)
+          : _AacDecoder(reader, source, native);
     } catch (_) {
       file.close();
       rethrow;
@@ -210,7 +214,7 @@ abstract interface class _EncodedSource {
   int get totalFrames;
   int get trimStartFrames;
   int get codec;
-  bool get needsAdts;
+  bool get hasAdtsHeaders;
   String get format;
   _Packet packetAt(int index);
 }
@@ -233,7 +237,7 @@ final class _Mp4Source implements _EncodedSource {
   @override
   int get codec => 2;
   @override
-  bool get needsAdts => true;
+  bool get hasAdtsHeaders => false;
   @override
   String get format => 'aac-mp4';
   @override
@@ -382,13 +386,11 @@ final class _GlintDecoder implements PcmDecoder {
     while (_nextPacket < _source.sampleCount) {
       final ordinal = _nextPacket++;
       final packet = _source.packetAt(ordinal);
-      final prefix = _source.needsAdts ? 7 : 0;
-      if (packet.length <= 0 || packet.length > 8191 - prefix) {
+      if (packet.length <= 0 || packet.length > 8191) {
         throw const FormatException('Compressed frame exceeds decoder limit');
       }
-      final input = _compressed.asTypedList(packet.length + prefix);
-      if (prefix != 0) _writeAdts(input, packet.length + prefix);
-      _reader.readInto(packet.offset, input, prefix, packet.length);
+      final input = _compressed.asTypedList(packet.length);
+      _reader.readInto(packet.offset, input, 0, packet.length);
       final frames = _decode(
         _context,
         _compressed,
@@ -420,20 +422,6 @@ final class _GlintDecoder implements PcmDecoder {
       return;
     }
     throw const FormatException('Audio packet table ends prematurely');
-  }
-
-  void _writeAdts(Uint8List target, int size) {
-    final rateIndex = _aacRates.indexOf(sampleRate);
-    if (rateIndex < 0 || channels < 1 || channels > 2) {
-      throw const FormatException('AAC configuration cannot be framed as ADTS');
-    }
-    target[0] = 0xff;
-    target[1] = 0xf1;
-    target[2] = 0x40 | (rateIndex << 2) | (channels >> 2);
-    target[3] = ((channels & 3) << 6) | (size >> 11);
-    target[4] = (size >> 3) & 0xff;
-    target[5] = ((size & 7) << 5) | 0x1f;
-    target[6] = 0xfc;
   }
 
   @override

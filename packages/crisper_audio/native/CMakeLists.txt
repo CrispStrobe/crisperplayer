@@ -5,7 +5,16 @@ project(crisper_audio_native VERSION 0.1.0 LANGUAGES C CXX)
 option(CRISPER_AUDIO_TESTS "Build native output regressions" OFF)
 set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
-add_library(crisper_audio SHARED crisper_output.cpp miniaudio_impl.c dsp_link.cpp)
+# AAC comes from the operating system; see system_aac.h.
+if(WIN32)
+  set(CRISPER_SYSTEM_AAC system_aac_windows.cpp)
+elseif(APPLE)
+  set(CRISPER_SYSTEM_AAC system_aac_apple.cpp)
+else()
+  set(CRISPER_SYSTEM_AAC system_aac_linux.cpp)
+endif()
+add_library(crisper_audio SHARED crisper_output.cpp miniaudio_impl.c dsp_link.cpp
+  system_aac.cpp ${CRISPER_SYSTEM_AAC})
 target_compile_features(crisper_audio PRIVATE c_std_11 cxx_std_20)
 target_include_directories(crisper_audio PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 set_target_properties(crisper_audio PROPERTIES

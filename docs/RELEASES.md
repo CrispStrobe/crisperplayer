@@ -7,8 +7,8 @@ New binary and TestFlight builds enforce the
 distribution authority covers CrisperPlayer and `crisp_storage`; their own
 AGPL declarations are not blockers and are not being replaced. External native
 LGPL artifacts require matching-source and distribution evidence. The direct
-desktop audio path removes the previous mpv/FFmpeg payload. Glint's AAC tables
-now have reproducible Apache-2.0 inputs; target artifact reviews remain open. Other
+desktop audio path removes the previous mpv/FFmpeg payload. No AAC decoder
+is bundled; target artifact reviews remain open. Other
 application/system libraries retain their separate requirements.
 
 Run `flutter pub get`, then
@@ -48,7 +48,8 @@ only an executable. `BUILD.json` records the version, build and exact Git revisi
   notarization setup is still required for routine Gatekeeper-trusted distribution.
 - **Linux x64:** extract the tar archive, install runtime dependencies (for Ubuntu/Debian:
   `sudo apt install libgtk-3-0 libsecret-1-0 libasound2t64`), then run
-  `CrisperPlayer/crisperplayer`. Other distributions may use different package names.
+  `CrisperPlayer/crisperplayer`. For M4B/M4A books and AAC radio also install
+  `gstreamer1.0-libav gstreamer1.0-plugins-base`. Other distributions may use different package names.
   These binaries are built on Ubuntu 24.04 and require compatible system libraries.
 - **CLI:** desktop archives include `cli/bin/crisperplayer` (`.exe` on Windows).
   Keep the complete CLI bundle together. Start the GUI first: the CLI controls its

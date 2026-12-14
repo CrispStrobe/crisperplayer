@@ -58,7 +58,8 @@ are handled there; the decoder itself only reads plain HTTP from
   growing pauses, and then reported as an error rather than silence. The
   relay ends a response when the server sends nothing for 20 seconds, so a
   stalled server becomes a retry, not a hang.
-- **Formats.** M4B/M4A/MP4 (AAC-LC, `moov` anywhere in the file), FLAC, WAV
+- **Formats.** M4B/M4A/MP4 (AAC-LC, `moov` anywhere in the file; on Linux it needs
+  [GStreamer's AAC plugin](RADIO.md#windows-and-linux)), FLAC, WAV
   and MP3 with a constant bitrate. For MP3 the position of every frame is
   computed, then checked against the stream at three points and at its exact
   end. If they do not match (a variable bitrate, joined files) the book must be

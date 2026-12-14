@@ -10,10 +10,8 @@ instruction as its policy basis, without inventing published exception text.
 External native provenance and distribution requirements remain unresolved.
 
 The [audio patent record](../docs/AUDIO_PATENTS.md) separately documents current
-format positions and OS-decoder choices. Glint AAC-LC remains compiled into
-Windows/Linux and has unresolved patent coverage; its native inventory entry
-retains an explicit distribution blocker. The Apache table-provenance result
-does not clear codec patents. A recorded `patent_review_status` is descriptive
+format positions and OS-decoder choices. No AAC decoder is compiled
+into any build; Windows and Linux use the system's. A recorded `patent_review_status` is descriptive
 evidence, not an automated legal opinion; the explicit blocker participates in
 the existing enforced distribution check.
 
@@ -123,11 +121,8 @@ inventory has ten native components; retired mpv/FFmpeg identities remain in
 `native_artifacts.json.retired_desktop_audio` as historical evidence.
 
 The new host's source license is separate from its native payloads. Glint has
-original/current hashes and a reversible local patch. Its AAC table generator
-uses only pinned Apache-2.0 vo-aacenc inputs; all 45 numerical arrays and 3,229
-values are unchanged. Complete upstream license/notice files and reproducible
-source evidence are retained. The original generator invocation is not known;
-the record identifies a reproducing source revision and the current inputs.
+original/current hashes and a reversible local patch. It contains the
+MP3 and FLAC decoders only.
 The full miniaudio
 MIT-0/Unlicense alternatives are retained; this inventory explicitly selects
 Unlicense. Miniaudio's decoding, encoding, resource manager and high-level

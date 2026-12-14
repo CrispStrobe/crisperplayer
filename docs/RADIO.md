@@ -132,7 +132,7 @@ reconnecting) while radio plays. The same operations are available as
 | --- | --- | --- |
 | Android | yes | Media3/ExoPlayer through just_audio |
 | iOS, macOS | yes | AVPlayer through just_audio. With an optional portable speed processor selected, radio uses a second, standard player, because those processors read downloaded files only. |
-| Windows, Linux | yes | Native decoder: MP3 and AAC-LC stations ([limits](#windows-and-linux)) |
+| Windows, Linux | yes | Native decoder: MP3, AAC and AAC+ stations ([limits](#windows-and-linux)) |
 
 Apple builds set `NSAllowsArbitraryLoadsForMedia` so that plain-HTTP stations
 can play. This exception covers AVFoundation media loads only, not other app
@@ -140,25 +140,28 @@ traffic. Android already permits cleartext traffic for local servers.
 
 ## Windows and Linux
 
-The native decoder plays MP3 and AAC-LC (ADTS) stations through the app's
+The native decoder plays MP3, AAC and AAC+ stations through the app's
 loopback relay, which handles HTTPS and redirects. It joins a broadcast
 mid-frame, removes ICY metadata and shows each title when its audio is
 reached. It never blocks on a quiet station: Stop is immediate and also ends
 the download. A station that sends nothing for 10 seconds counts as dropped,
 and the usual automatic reconnect takes over.
 
-Not supported, each with a message that says so:
+AAC and AAC+ are decoded by the system: by Windows itself (N editions need the
+Media Feature Pack), and on Linux by GStreamer's AAC plugin, which many desktops
+already have (`gstreamer1.0-libav` on Debian and Ubuntu). Without it, the app
+names the package to install; MP3 stations play regardless.
 
-- **AAC+ (HE-AAC)**, about one in eight stations of the bundled catalogue.
-  The decoder has no SBR; playing only the core layer would sound dull.
-- **HLS** (`.m3u8`) stations, about 7%, and Ogg streams.
+Not supported, with a message that says so: **HLS** (`.m3u8`) stations, about
+7%, and Ogg streams.
 
 Very old SHOUTcast servers that answer `ICY 200 OK` instead of HTTP are
 refused by the relay's HTTP client.
 
 Tried on 2026-12-14 with catalogue stations: HTTPS stations on the macOS build
 of the native library, plain-HTTP ones on Ubuntu 24.04 through PulseAudio (a
-virtual output). A Windows machine and physical sound cards remain to be tried.
+virtual output). Of 32 random AAC and AAC+ stations, 30 decoded on Ubuntu
+24.04 on 2026-12-14. A Windows machine and physical sound cards remain to be tried.
 
 ## Browsing and filters
 
@@ -239,7 +242,7 @@ No dependency was added. Playlist parsing, the directory client and the
 AirPlay picker bridge are project code. Streams play through the existing MIT
 just_audio fork and the platforms' own media frameworks, and the session policy
 is set through the existing MIT `audio_session` package. The AAC patent note in [`AUDIO_PATENTS.md`](AUDIO_PATENTS.md)
-concerns the bundled desktop decoder, which radio does not use.
+describes which decoder each platform uses.
 
 ## Stored data
 

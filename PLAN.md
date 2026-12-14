@@ -140,6 +140,14 @@ Select one track per PR after the dependencies are available. These use the user
 > and converge on both devices. Tests cover order, retention, convergence and
 > that no title reaches the folder. Journal and coverage roaming remain.
 
+> **CP-13 coverage checkpoint.** Opt-in **Share the listening map** syncs
+> each book's per-track heard ranges by content identity. Ranges join by
+> union without filling gaps; a clear on one device (a vector of clears per
+> book) clears the shared map everywhere, while concurrent clears keep both
+> sides' later listening. Turning it off removes this device's older
+> snapshots. Tests cover opt-in on both sides, union, clear propagation and
+> the purge. Journal roaming remains.
+
 > **CP-16 checkpoint.** Settings → Shortcuts to other services keeps
 > provider share links (HTTPS only; links with credentials or sign-in tokens
 > are refused) labeled with their destination and opened by the OS. They

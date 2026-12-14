@@ -112,6 +112,23 @@ one vector clock for the whole list.
 Snapshots written before queue sync still load, and older clients ignore
 the extra field.
 
+### Listening map (opt-in)
+
+**Share the listening map** (off by default, in the sync panel) adds each
+book's [listening map](LISTENING_MAP.md) to the encrypted snapshots: per
+track, the ranges heard, in milliseconds, matched by audio content. It
+travels only between devices that both have it turned on.
+
+- Ranges heard on different devices are joined. A gap is never filled.
+- Clearing a book's history on one device clears its shared map on all of
+  them. Listening on another device that had not yet synced since that
+  clear is cleared with it. Two devices clearing at the same time keep what
+  each heard afterwards.
+- Turning sharing off keeps the local map. The next sync publishes a
+  snapshot without it and removes this device's older snapshots, so no copy
+  stays in the folder.
+- At most 4,000 ranges per track are kept. Gapless listening needs one.
+
 ## Desktop CLI
 
 Use `call … -` to read JSON from stdin, particularly for credentials/passphrases.
@@ -127,6 +144,7 @@ crisperplayer call folder-sync-status '{}'
 crisperplayer call folder-sync-configure -
 # stdin: {"connectionId":"ID","folder":"/CrisperPlayerSync","passphrase":"YOUR SHARED PASSPHRASE"}
 crisperplayer call folder-sync-now '{}'
+crisperplayer call folder-sync-coverage '{"enabled":true}'  # share the listening map
 crisperplayer call folder-sync-resolve '{"bookId":"ID","choice":"local"}'
 # To choose an incoming candidate, use its opaque `choice` from folder-sync-status.
 crisperplayer call folder-sync-configure '{}'

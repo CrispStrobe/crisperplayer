@@ -384,13 +384,20 @@ class DesktopControlService {
       case 'folder-sync-status' ||
           'folder-sync-configure' ||
           'folder-sync-now' ||
+          'folder-sync-coverage' ||
           'folder-sync-resolve':
         final service = folderSync;
         if (service == null) {
           throw const FormatException('Folder progress sync is unavailable');
         }
         await service.init();
-        if (command == 'folder-sync-configure') {
+        if (command == 'folder-sync-coverage') {
+          final enabled = args['enabled'];
+          if (enabled is! bool) {
+            throw const FormatException('enabled must be true or false');
+          }
+          await service.setShareCoverage(enabled);
+        } else if (command == 'folder-sync-configure') {
           await service.configure(
             connectionId: args['connectionId'] as String?,
             folder: args['folder'] as String? ?? '',

@@ -59,8 +59,11 @@ Restores merge ranges without double-counting or depending on database-local
 row IDs. Managed audio adoption updates coverage paths. Deleting a book or
 clearing its listening history removes its coverage.
 
-Coverage is not added to optional cloud progress sync; a remote resume position
-does not establish which intervening audio played. Audio is never uploaded by
+A remote resume position never adds coverage: it does not establish which
+intervening audio played. The map itself can travel between your devices only
+if you turn on **Share the listening map** in encrypted cloud progress sync
+([details](CLOUD_SYNC.md#listening-map-opt-in)); then the ranges heard on each
+device are joined, still never filling a gap. Audio is never uploaded by
 this feature. The separate Pages browser player does not yet have this map.
 
 To retain **when** each passage played, enable the separate optional

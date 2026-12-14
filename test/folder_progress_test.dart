@@ -585,4 +585,87 @@ void main() {
       expect(onB.toSet(), {'new', 'one', 'two'});
     });
   });
+
+  group('listening map roaming', () {
+    Future<void> heard(PlaybackHarness h, int fromS, int toS) async {
+      final track = (await h.db.tracksFor('book')).single;
+      await h.db.mergeCoverageRange(
+        bookId: 'book',
+        filePath: track.filePath,
+        startMs: fromS * 1000,
+        endMs: toS * 1000,
+      );
+    }
+
+    Future<List<(int, int)>> map(PlaybackHarness h) async => [
+      for (final r in await h.db.coverageFor('book'))
+        (r.startMs ~/ 1000, r.endMs ~/ 1000),
+    ];
+
+    int snapshotsOf(String device) =>
+        files.keys.where((k) => k.contains('crisper-state-$device-')).length;
+
+    test('stays on the device unless both choose to share it', () async {
+      await heard(a, 0, 10);
+      await sa.synchronize();
+      await sb.setShareCoverage(true);
+      await sb.synchronize();
+      expect(await map(b), isEmpty);
+      expect(sa.status()['shareCoverage'], isFalse);
+    });
+
+    test('shared maps join without filling gaps', () async {
+      await sa.setShareCoverage(true);
+      await sb.setShareCoverage(true);
+      await heard(a, 0, 10);
+      await heard(b, 50, 60);
+      await sa.synchronize();
+      await sb.synchronize();
+      await sa.synchronize();
+      expect(await map(a), [(0, 10), (50, 60)]);
+      expect(await map(b), [(0, 10), (50, 60)]);
+      // Nothing changes on a quiet round.
+      await sb.synchronize();
+      await sa.synchronize();
+      expect(await map(a), [(0, 10), (50, 60)]);
+      expect(sa.issues, isEmpty);
+    });
+
+    test('clearing history on one device clears the shared map', () async {
+      await sa.setShareCoverage(true);
+      await sb.setShareCoverage(true);
+      await heard(a, 0, 10);
+      await sa.synchronize();
+      await sb.synchronize();
+      expect(await map(b), [(0, 10)]);
+      await a.db.clearHistoryForBook('book');
+      await heard(a, 70, 80);
+      await sa.synchronize();
+      await sb.synchronize();
+      expect(await map(b), [(70, 80)]);
+      // B does not bring the old range back.
+      await sa.synchronize();
+      expect(await map(a), [(70, 80)]);
+    });
+
+    test('turning sharing off leaves no snapshot with the map', () async {
+      await sa.setShareCoverage(true);
+      await heard(a, 0, 10);
+      await sa.synchronize();
+      await heard(a, 20, 30);
+      await sa.synchronize();
+      final device = files.keys
+          .map((k) => RegExp(r'crisper-state-([a-f0-9-]{36})-').firstMatch(k))
+          .whereType<RegExpMatch>()
+          .first[1]!;
+      expect(snapshotsOf(device), 2);
+      await sa.setShareCoverage(false);
+      await sa.synchronize();
+      expect(snapshotsOf(device), 1, reason: 'older copies removed');
+      expect(await map(a), [(0, 10), (20, 30)], reason: 'the local map stays');
+      await sb.setShareCoverage(true);
+      await sb.synchronize();
+      expect(await map(b), isEmpty);
+    });
+  });
 }

@@ -234,24 +234,27 @@ void main() {
         ),
       ),
     );
-    Future<void> tap(Finder target) async {
-      await tester.runAsync(() async {
-        await tester.tap(target);
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
+    // Files are read and deleted for real, so wait for what must follow.
+    Future<void> tap(Finder target, bool Function() done) async {
+      await tester.runAsync(() => tester.tap(target));
+      for (var i = 0; i < 500 && !done(); i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
       await tester.pumpAndSettle();
     }
 
-    // The sheet lists the folder as it opens: real file access.
-    await tester.runAsync(() async {
-      await tester.tap(find.text('open'));
-      await tester.pump();
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    });
-    await tester.pumpAndSettle();
+    int downloads() => find.byIcon(Icons.download).evaluate().length;
+
+    await tap(find.text('open'), () => downloads() == 2);
     expect(find.textContaining('82 MB'), findsOneWidget);
     expect(find.byIcon(Icons.download), findsNWidgets(2));
-    await tap(find.byKey(const Key('speech-model-ggml-tiny-q5_1.bin')));
+    await tap(
+      find.byKey(const Key('speech-model-ggml-tiny-q5_1.bin')),
+      () => h.settings.transcriberSetup.model != '',
+    );
     expect(h.settings.transcriberSetup.model, 'ggml-tiny-q5_1.bin');
     await tester.enterText(find.byKey(const Key('asr-language')), 'german');
     await tester.pump();
@@ -260,7 +263,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('asr-language')), 'DE');
     await tester.pump();
     expect(h.settings.transcriberSetup.language, 'de');
-    await tap(find.byTooltip('Delete Small'));
+    await tap(find.byTooltip('Delete Small'), () => downloads() == 3);
     expect(h.settings.transcriberSetup.model, '');
     expect(find.byIcon(Icons.download), findsNWidgets(3));
   });

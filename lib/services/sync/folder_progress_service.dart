@@ -8,12 +8,14 @@ import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
+import '../../models/listening_journal.dart';
 import '../db/app_database.dart';
 import '../library_service.dart';
 import '../server/credential_store.dart';
 import '../server/remote_library_service.dart';
 import 'bookmark_record.dart';
 import 'coverage_record.dart';
+import 'journal_record.dart';
 import 'progress_record.dart';
 import 'queue_record.dart';
 
@@ -61,7 +63,13 @@ class FolderProgressService extends ChangeNotifier {
   final Map<String, CoverageRecord> _coverage = {};
   final Map<String, CoverageRecord> _coverageSeen = {};
 
-  /// After turning coverage sharing off, the next upload removes every
+  /// Opt-in listening-journal roaming: the shared entries per book, and the
+  /// entry ids this device had at its last sync (fewer means a clear).
+  bool shareJournal = false;
+  Map<String, JournalBookRecord> _journal = {};
+  final Map<String, Set<String>> _journalSeen = {};
+
+  /// After turning coverage or journal sharing off, the next upload removes every
   /// older snapshot of this device, so no copy of the map stays behind.
   bool _purgeOlder = false;
   final Map<String, dynamic> _fingerprints = {};
@@ -146,6 +154,15 @@ class FolderProgressService extends ChangeNotifier {
           (e.value as Map).cast<String, dynamic>(),
         );
       }
+      shareJournal = data['shareJournal'] == true;
+      for (final e in ((data['journal'] as Map?) ?? const {}).entries) {
+        _journal[e.key as String] = JournalBookRecord.fromJson(
+          (e.value as Map).cast<String, dynamic>(),
+        );
+      }
+      for (final e in ((data['journalSeen'] as Map?) ?? const {}).entries) {
+        _journalSeen[e.key as String] = {...(e.value as List).cast<String>()};
+      }
       for (final e in ((data['coverageSeen'] as Map?) ?? const {}).entries) {
         _coverageSeen[e.key as String] = CoverageRecord.fromJson(
           (e.value as Map).cast<String, dynamic>(),
@@ -185,6 +202,11 @@ class FolderProgressService extends ChangeNotifier {
         'purgeOlder': _purgeOlder,
         'coverage': {
           for (final e in _coverage.entries) e.key: e.value.toJson(),
+        },
+        'shareJournal': shareJournal,
+        'journal': {for (final e in _journal.entries) e.key: e.value.toJson()},
+        'journalSeen': {
+          for (final e in _journalSeen.entries) e.key: e.value.toList(),
         },
         'coverageSeen': {
           for (final e in _coverageSeen.entries) e.key: e.value.toJson(),
@@ -263,6 +285,20 @@ class FolderProgressService extends ChangeNotifier {
     shareCoverage = share;
     _coverage.clear();
     _coverageSeen.clear();
+    if (!share) _purgeOlder = true;
+    await _save();
+    if (!_disposed) notifyListeners();
+  });
+
+  /// Shares the listening journal with the other devices (off by default).
+  /// Turning it off forgets the shared entries here and removes this
+  /// device's older snapshots at the next sync; the local journal stays.
+  Future<void> setShareJournal(bool share) => _serial(() async {
+    await init();
+    if (shareJournal == share) return;
+    shareJournal = share;
+    _journal = {};
+    _journalSeen.clear();
     if (!share) _purgeOlder = true;
     await _save();
     if (!_disposed) notifyListeners();
@@ -421,6 +457,8 @@ class FolderProgressService extends ChangeNotifier {
       var queueChanged = await _scanQueue(locals);
       if (shareCoverage) await _scanCoverage(locals);
       final coverageChanged = <String>{};
+      if (shareJournal) await _scanJournal(locals);
+      final journalChanged = <String>{};
       // Dirty progress and vector clocks survive even if every network call fails.
       await _save();
       final entries = await client.browse(folder);
@@ -461,6 +499,9 @@ class FolderProgressService extends ChangeNotifier {
         queueChanged = _receiveQueue(incoming['queue']) || queueChanged;
         if (shareCoverage) {
           coverageChanged.addAll(_receiveCoverage(incoming['coverage']));
+        }
+        if (shareJournal) {
+          journalChanged.addAll(_receiveJournal(incoming['journal']));
         }
         for (final entry in rows.entries) {
           final key = entry.key as String;
@@ -559,6 +600,7 @@ class FolderProgressService extends ChangeNotifier {
       }
       if (queueChanged) await _applyQueue(locals);
       if (shareCoverage) await _applyCoverage(locals, coverageChanged);
+      if (shareJournal) await _applyJournal(locals, journalChanged);
       // Records for books imported since they arrived.
       for (final e in _bookmarks.entries) {
         if (!_present.contains(e.key)) {
@@ -577,14 +619,24 @@ class FolderProgressService extends ChangeNotifier {
                   e.key: e.value.toJson(),
             }
           : null;
+      final journal = shareJournal
+          ? {
+              for (final e in _journal.entries)
+                if (e.value.entries.isNotEmpty || e.value.clearedBeforeMs > 0)
+                  e.key: e.value.toJson(),
+            }
+          : null;
       final digest = sha256
-          .convert(utf8.encode(jsonEncode([rows, marks, ?queue, ?coverage])))
+          .convert(
+            utf8.encode(jsonEncode([rows, marks, ?queue, ?coverage, ?journal])),
+          )
           .toString();
       if ((digest != _published || _purgeOlder) &&
           (rows.isNotEmpty ||
               marks.isNotEmpty ||
               queue != null ||
               (coverage?.isNotEmpty ?? false) ||
+              (journal?.isNotEmpty ?? false) ||
               _purgeOlder)) {
         _generation++;
         await _save();
@@ -600,6 +652,7 @@ class FolderProgressService extends ChangeNotifier {
               'bookmarks': marks,
               'queue': ?queue,
               'coverage': ?coverage,
+              'journal': ?journal,
             }),
           ),
         );
@@ -620,7 +673,8 @@ class FolderProgressService extends ChangeNotifier {
         if (jsonEncode(verified['books']) != jsonEncode(rows) ||
             jsonEncode(verified['bookmarks']) != jsonEncode(marks) ||
             jsonEncode(verified['queue']) != jsonEncode(queue) ||
-            jsonEncode(verified['coverage']) != jsonEncode(coverage)) {
+            jsonEncode(verified['coverage']) != jsonEncode(coverage) ||
+            jsonEncode(verified['journal']) != jsonEncode(journal)) {
           throw const FormatException('Progress upload verification failed');
         }
         _published = digest;
@@ -747,6 +801,150 @@ class FolderProgressService extends ChangeNotifier {
           (i) => i,
         ).any((i) => next[i] != current[i])) {
       await library.db.replaceQueue(next);
+    }
+  }
+
+  /// The local journal entries of [local], by id, with track indexes.
+  Future<Map<String, JournalEntryRecord>> _localJournal(
+    ({Book book, List<BookTrack> tracks}) local,
+  ) async {
+    final index = {for (final t in local.tracks) t.filePath: t.trackIndex};
+    final db = library.db;
+    final rows = await (db.select(
+      db.listeningJournal,
+    )..where((r) => r.bookId.equals(local.book.id))).get();
+    return {
+      for (final row in rows)
+        if (index[row.filePath] case final i?)
+          if (row.targetFilePath == null || index[row.targetFilePath] != null)
+            if (JournalEntryRecord.idPattern.hasMatch(row.id))
+              row.id: JournalEntryRecord(
+                kind: row.kind,
+                index: i,
+                startMs: row.startMs,
+                endMs: row.endMs,
+                targetIndex: row.targetFilePath == null
+                    ? null
+                    : index[row.targetFilePath],
+                targetPositionMs: row.targetPositionMs,
+                startedAtMs: row.startedAtMs,
+                endedAtMs: row.endedAtMs,
+                utcOffsetMinutes: row.utcOffsetMinutes,
+                speed: row.speed,
+                reason: row.reason,
+              ),
+    };
+  }
+
+  /// Adds this device's entries, or records a clear when entries that were
+  /// here at the last sync are gone.
+  Future<void> _scanJournal(
+    Map<String, ({Book book, List<BookTrack> tracks})> locals,
+  ) async {
+    for (final MapEntry(key: key, value: local) in locals.entries) {
+      final entries = await _localJournal(local);
+      var record = _journal[key] ?? const JournalBookRecord();
+      final seen = _journalSeen[key];
+      if (seen != null && seen.any((id) => !entries.containsKey(id))) {
+        // Entries recorded after the clear survive it.
+        final cut = entries.isEmpty
+            ? DateTime.now().millisecondsSinceEpoch
+            : entries.values.map((e) => e.startedAtMs).reduce(min);
+        record = record.cleared(cut);
+      }
+      record = record.adding(entries);
+      if (record.entries.isNotEmpty || record.clearedBeforeMs > 0) {
+        _journal[key] = record;
+      }
+    }
+    _journal = JournalBookRecord.trim(_journal);
+  }
+
+  /// Takes in another device's journal; returns the books that changed.
+  Set<String> _receiveJournal(Object? data) {
+    if (data == null) return const {}; // not shared by that device
+    if (data is! Map || data.length > 10000) {
+      throw const FormatException('Invalid journal records');
+    }
+    final changed = <String>{};
+    for (final entry in data.entries) {
+      final key = entry.key;
+      if (key is! String || !RegExp(r'^[a-f0-9]{64}$').hasMatch(key)) {
+        throw const FormatException('Invalid book identity');
+      }
+      final incoming = JournalBookRecord.fromJson(
+        (entry.value as Map).cast<String, dynamic>(),
+      );
+      final local = _journal[key];
+      final merged = local == null
+          ? incoming
+          : JournalBookRecord.merge(local, incoming);
+      if (local != null && merged.same(local)) continue;
+      _journal[key] = merged;
+      changed.add(key);
+    }
+    _journal = JournalBookRecord.trim(_journal);
+    return changed;
+  }
+
+  /// Makes each changed book's local journal match the shared one: a clear
+  /// elsewhere removes older entries here; new or grown entries are saved.
+  Future<void> _applyJournal(
+    Map<String, ({Book book, List<BookTrack> tracks})> locals,
+    Set<String> changed,
+  ) async {
+    final db = library.db;
+    for (final MapEntry(key: key, value: local) in locals.entries) {
+      final record = _journal[key];
+      if (record == null) continue;
+      if (changed.contains(key)) {
+        if (record.clearedBeforeMs > 0) {
+          await (db.delete(db.listeningJournal)..where(
+                (r) =>
+                    r.bookId.equals(local.book.id) &
+                    r.startedAtMs.isSmallerThanValue(record.clearedBeforeMs),
+              ))
+              .go();
+        }
+        final here = await _localJournal(local);
+        for (final MapEntry(key: id, value: e) in record.entries.entries) {
+          final mine = here[id];
+          if (mine != null &&
+              mine.endedAtMs >= e.endedAtMs &&
+              mine.endMs >= e.endMs) {
+            continue;
+          }
+          if (e.index >= local.tracks.length ||
+              (e.targetIndex ?? 0) >= local.tracks.length) {
+            continue;
+          }
+          try {
+            await db.saveJournalEntry(
+              ListeningJournalEntry.fromJson({
+                'id': id,
+                'bookId': local.book.id,
+                'kind': e.kind,
+                'bookTitle': local.book.title,
+                'filePath': local.tracks[e.index].filePath,
+                'startMs': e.startMs,
+                'endMs': e.endMs,
+                if (e.targetIndex != null)
+                  'targetFilePath': local.tracks[e.targetIndex!].filePath,
+                'targetPositionMs': ?e.targetPositionMs,
+                'startedAtMs': e.startedAtMs,
+                'endedAtMs': e.endedAtMs,
+                'utcOffsetMinutes': e.utcOffsetMinutes,
+                'speed': e.speed,
+                'reason': ?e.reason,
+              }),
+              restoring: true,
+            );
+          } on FormatException {
+            // An entry this version cannot represent stays where it is.
+          }
+        }
+      }
+      _journalSeen[key] = (await _localJournal(local)).keys.toSet();
     }
   }
 
@@ -1025,6 +1223,7 @@ class FolderProgressService extends ChangeNotifier {
     'connectionId': connectionId,
     'folder': folder,
     'shareCoverage': shareCoverage,
+    'shareJournal': shareJournal,
     'issues': Map.of(issues),
     'conflicts': {
       for (final e in conflicts.entries)

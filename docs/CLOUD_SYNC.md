@@ -129,6 +129,24 @@ travels only between devices that both have it turned on.
   stays in the folder.
 - At most 4,000 ranges per track are kept. Gapless listening needs one.
 
+### Listening journal (opt-in)
+
+**Share the listening journal** (off by default) adds your
+[listening journal](LISTENING_JOURNAL.md) entries to the encrypted
+snapshots. It travels only between devices that both have it on.
+
+- Entries name the track by position in the book, matched by audio
+  content. Book and chapter titles are not synced; the receiving device
+  shows its own book title.
+- An entry that keeps growing while you listen arrives with its latest end.
+- Clearing a book's journal or history on one device removes the entries
+  that started before then on every device. Entries recorded afterwards
+  stay.
+- Only the newest 5,000 entries across all books are shared. Older entries
+  stay on the devices that have them and are not deleted anywhere.
+- Turning sharing off keeps the local journal and removes it from the
+  folder at the next sync, older snapshots included.
+
 ## Desktop CLI
 
 Use `call … -` to read JSON from stdin, particularly for credentials/passphrases.
@@ -145,6 +163,7 @@ crisperplayer call folder-sync-configure -
 # stdin: {"connectionId":"ID","folder":"/CrisperPlayerSync","passphrase":"YOUR SHARED PASSPHRASE"}
 crisperplayer call folder-sync-now '{}'
 crisperplayer call folder-sync-coverage '{"enabled":true}'  # share the listening map
+crisperplayer call folder-sync-journal '{"enabled":true}'   # share the listening journal
 crisperplayer call folder-sync-resolve '{"bookId":"ID","choice":"local"}'
 # To choose an incoming candidate, use its opaque `choice` from folder-sync-status.
 crisperplayer call folder-sync-configure '{}'

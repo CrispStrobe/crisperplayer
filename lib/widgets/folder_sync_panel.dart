@@ -187,6 +187,20 @@ class _FolderSyncPanelState extends ConsumerState<FolderSyncPanel> {
                 ? null
                 : (v) => _run(() => sync.setShareCoverage(v)),
           ),
+        if (sync.enabled)
+          SwitchListTile(
+            key: const Key('folder-sync-journal'),
+            title: const Text('Share the listening journal'),
+            subtitle: const Text(
+              'When you listened, on all your devices: the newest 5,000 '
+              'entries, without titles. Turning it off removes it from the '
+              'folder at the next sync.',
+            ),
+            value: sync.shareJournal,
+            onChanged: _busy
+                ? null
+                : (v) => _run(() => sync.setShareJournal(v)),
+          ),
         if (_error != null)
           Padding(padding: const EdgeInsets.all(12), child: Text(_error!)),
         for (final entry in sync.conflicts.entries)

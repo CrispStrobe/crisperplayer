@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Share your listening journal** between your devices (opt-in,
+  encrypted, without titles).
 - **Share your listening map** between your devices (opt-in, encrypted):
   see what you have heard of a book, wherever you heard it.
 - **Up next syncs** through your encrypted cloud folder: queue on one

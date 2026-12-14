@@ -385,6 +385,7 @@ class DesktopControlService {
           'folder-sync-configure' ||
           'folder-sync-now' ||
           'folder-sync-coverage' ||
+          'folder-sync-journal' ||
           'folder-sync-resolve':
         final service = folderSync;
         if (service == null) {
@@ -397,6 +398,12 @@ class DesktopControlService {
             throw const FormatException('enabled must be true or false');
           }
           await service.setShareCoverage(enabled);
+        } else if (command == 'folder-sync-journal') {
+          final enabled = args['enabled'];
+          if (enabled is! bool) {
+            throw const FormatException('enabled must be true or false');
+          }
+          await service.setShareJournal(enabled);
         } else if (command == 'folder-sync-configure') {
           await service.configure(
             connectionId: args['connectionId'] as String?,

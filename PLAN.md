@@ -146,7 +146,14 @@ Select one track per PR after the dependencies are available. These use the user
 > book) clears the shared map everywhere, while concurrent clears keep both
 > sides' later listening. Turning it off removes this device's older
 > snapshots. Tests cover opt-in on both sides, union, clear propagation and
-> the purge. Journal roaming remains.
+> the purge.
+
+> **CP-13 journal checkpoint.** Opt-in **Share the listening journal**
+> syncs entries by id and content identity, without titles; growing entries
+> keep their latest end, a clear removes earlier entries everywhere while
+> later ones survive, and only the newest 5,000 are shared (older ones are
+> never deleted elsewhere). Turning it off purges this device's snapshots.
+> CP-13 is complete.
 
 > **CP-16 checkpoint.** Settings → Shortcuts to other services keeps
 > provider share links (HTTPS only; links with credentials or sign-in tokens

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:crisperplayer/services/podcast/podcast_extras.dart';
 import 'package:crisperplayer/services/transcription/passage_search_service.dart';
 import 'package:crisperplayer/widgets/transcript_sheet.dart';
@@ -171,6 +173,60 @@ void main() {
         );
         await tester.pump();
       }
+    }
+  });
+
+  testWidgets('indexing a long book shows progress and can be cancelled', (
+    tester,
+  ) async {
+    final h = PlaybackHarness();
+    await tester.runAsync(h.init);
+    final index = Completer<void>();
+    double? progress;
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TranscriptSheet(
+              svc: h.playback,
+              buildMeaningIndex: () => index.future,
+              searchMeaning: (_) async => fail('nothing is indexed'),
+              meaningProgress: () => progress,
+              cancelMeaningIndex: () =>
+                  index.completeError(StateError('Indexing cancelled')),
+              cues: const [
+                TranscriptCue(
+                  Duration.zero,
+                  Duration(seconds: 4),
+                  'Seven ships.',
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.enterText(
+        find.byKey(const Key('transcript-search')),
+        'fleet',
+      );
+      await tester.tap(find.byKey(const Key('transcript-meaning')));
+      await tester.pump();
+      double? shown() => tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value;
+      expect(shown(), isNull);
+      progress = 0.4;
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(shown(), 0.4);
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Indexing cancelled'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+    } finally {
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(h.dispose);
     }
   });
 }

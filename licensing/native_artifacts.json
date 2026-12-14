@@ -702,7 +702,7 @@
         "repository": "https://github.com/CrispStrobe/CrispASR",
         "revision": "c7c452ce549859b03a99a17f300c39f36d64f638"
       },
-      "scope": "CPU-only Whisper inference compiled from vendored, unmodified sources. Audio is decoded by the operating system; no codec and no model is shipped.",
+      "scope": "CPU-only Whisper and text-embedding inference compiled from vendored, unmodified sources and an own encoder. Audio is decoded by the operating system; no codec and no model is shipped.",
       "evidence": [
         {
           "path": "packages/crisper_speech/native/vendor/UPSTREAM.json",
@@ -710,9 +710,14 @@
           "note": "Upstream revisions and the hash of every vendored file."
         },
         {
+          "path": "packages/crisper_speech/native/vendor/UPSTREAM-crispembed.json",
+          "sha256": "b8d0ffb7f2d32b88ad637e0490aa56bfc84c2bf41062af287cce46ea650fe6f6",
+          "note": "The same for the tokenizers from CrispEmbed."
+        },
+        {
           "path": "packages/crisper_speech/LICENSE",
-          "sha256": "9f51a493a52518dfa1963eb322c2643515fe2037fd371b602e359a411079333d",
-          "note": "Notices of the wrapper, CrispASR, ggml and Whisper, shown on the app's licence page."
+          "sha256": "623118c01e221fc70ae3d5b5bd621b7477f901132e213e0b38df219ef562b93f",
+          "note": "Notices of the wrapper, CrispASR, ggml, CrispEmbed and Whisper, shown on the app's licence page."
         }
       ],
       "blockers": [

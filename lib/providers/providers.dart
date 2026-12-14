@@ -204,6 +204,13 @@ final speechModelsProvider = Provider<SpeechModels?>((ref) {
   return models;
 });
 
+/// Text-embedding models in the phone apps; null on a computer.
+final embeddingModelsProvider = Provider<SpeechModels?>((ref) {
+  final models = SpeechModels.forPhone('embedding-models');
+  if (models != null) ref.onDispose(models.dispose);
+  return models;
+});
+
 final transcriptionProvider = ChangeNotifierProvider<TranscriptionService>((
   ref,
 ) {
@@ -223,6 +230,7 @@ final passageSearchProvider = ChangeNotifierProvider<PassageSearchService>((
     db: ref.watch(appDatabaseProvider),
     setup: () => settings.embedderSetup,
     storeDir: ref.watch(libraryServiceProvider).storageDirectory,
+    models: ref.watch(embeddingModelsProvider),
   );
 });
 

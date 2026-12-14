@@ -1,0 +1,21 @@
+{
+  "repository": "https://github.com/CrispStrobe/CrispEmbed",
+  "revision": "5180e26ed8376cae28d9c2772c3776dbe22224b6",
+  "license": "MIT",
+  "modified": false,
+  "scope": "The WordPiece and SentencePiece tokenizers only. The PyTorch notice in LICENSE belongs to src/qwen35_norm.cpp, which is not included.",
+  "files": {
+    "LICENSE": "a70d0ab5fb2dbab83d1a63071776891e6dfc7ba6e3063b3940c21274c1225a3e",
+    "src/core/bert_norm.h": "ae7aa607ce51b5d7dd6016be35ee96cf1680074ee6a6efaa35fedc7414243cbf",
+    "src/core/bert_pretok.h": "e31e007d401c0ee2a5bf3e095061768ba347fdbaae93b40bd1fa0c27ad2b30cd",
+    "src/core/env_gate.h": "2370e31636ea25bc1e5ca63e1e606f4cd3c07c65e0f4d1347b2ec6daf57eaa0e",
+    "src/core/spm_norm.h": "5720f657ed8bad8b94f2057585dc83064356f7f6636145d4ba3eb313b7622263",
+    "src/core/unicode_bert_norm.h": "0063c28720e6d209e4be297c1644aa1246560a69d6d7ee6264e967cc0e9682bb",
+    "src/core/unicode_categ.h": "32015ee5940c48e8fa4f727c7adbc89fbba8564c74700733fabd70d9d5183553",
+    "src/core/unicode_lower.h": "477356a74c030dc99d6add209305253dacb56fb703623371fdd76e76b3b89e04",
+    "src/core/unicode_spm_norm.h": "606fbcda55504f2164b9324622a4e3c5002681dbc50f895a523c51bcf3757f55",
+    "src/tokenizer.cpp": "cb804f1f6303461d93b71f8fa5ce9dbcd2c9fd6ced64d4ae1a863a4c07e7eb1f",
+    "src/tokenizer.h": "a9cd85cf05ba4ee92f69bcd0ae3a1213cd76c87c25d43d3e7a740754f9619599",
+    "src/tokenizer_spm.cpp": "a77de20d206ee877901a09f82d516c4daec25dc9a03e50fb2bddd0013987437d"
+  }
+}

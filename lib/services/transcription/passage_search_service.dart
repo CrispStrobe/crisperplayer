@@ -3,15 +3,21 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:crisper_speech/crisper_speech.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 import '../db/app_database.dart';
 import '../podcast/podcast_extras.dart';
+import 'speech_models.dart';
 import 'transcription_service.dart' show ProcessStarter;
 
-/// The user's own CrispEmbed program and text-embedding model, by path.
-/// Nothing is bundled or downloaded by the app.
+/// Starts the embedder built into the phone apps; replaceable in tests.
+typedef EmbedStarter =
+    EmbedRun Function({required String model, required List<String> texts});
+
+/// On a computer, the user's own CrispEmbed program and text-embedding model,
+/// by path. On a phone the embedder is built in and [model] names a file.
 class EmbedderSetup {
   final String executable;
   final String model;
@@ -21,6 +27,45 @@ class EmbedderSetup {
   bool get isComplete => executable.isNotEmpty && model.isNotEmpty;
 
   String get modelName => model.split(RegExp(r'[\\/]')).last;
+
+  /// What the model expects in front of a question and of a passage, or null
+  /// for models trained without it. From CrispEmbed's table, by file name.
+  ({String query, String passage})? get prefixes {
+    final name = modelName.toLowerCase();
+    bool has(String pattern) => name.contains(RegExp(pattern));
+    const instruction =
+        'Represent this sentence for searching relevant passages: ';
+    if (has('bge-') && !has('reranker|m3')) {
+      return (query: instruction, passage: '');
+    }
+    if (has(r'\be5\b') || has('most-embed-de')) {
+      return (query: 'query: ', passage: 'passage: ');
+    }
+    if (has('arctic-embed')) {
+      return (query: has('-v2') ? 'query: ' : instruction, passage: '');
+    }
+    if (has('nomic-(embed|v2)')) {
+      return (query: 'search_query: ', passage: 'search_document: ');
+    }
+    if (has('jina-v5')) return (query: 'Query: ', passage: 'Passage: ');
+    if (has('f2llm-v2')) {
+      return (
+        query:
+            'Instruct: Given a question, retrieve passages that can help '
+            'answer the question.\nQuery: ',
+        passage: '',
+      );
+    }
+    if (has(r'lfm2(\.5)?-(embed|colbert)')) {
+      return (query: 'query: ', passage: 'document: ');
+    }
+    return null;
+  }
+
+  /// What an index was made with. Earlier, CrispEmbed treated passages as
+  /// questions, so books indexed with such a model are indexed again.
+  String get indexedWith =>
+      prefixes == null ? modelName : '$modelName, passage prefix';
 }
 
 /// A stretch of a transcript, searched as one unit.
@@ -121,7 +166,7 @@ class _BookIndex {
 
 /// Search a book's transcript by meaning (CP-12): passages are embedded on
 /// this device with CrispEmbed, and the vectors stay in a file beside the
-/// library. Nothing is sent anywhere. Desktop only, like the transcriber.
+/// library. Nothing is sent anywhere.
 class PassageSearchService extends ChangeNotifier {
   final AppDatabase db;
   final EmbedderSetup Function() setup;
@@ -129,19 +174,32 @@ class PassageSearchService extends ChangeNotifier {
   final Future<Directory> Function() storeDir;
   final Future<Directory> Function() _scratch;
 
+  /// Set on phones, where no separate program can run.
+  final SpeechModels? models;
+  final EmbedStarter _embedder;
+
   PassageSearchService({
     required this.db,
     required this.setup,
     required this.storeDir,
     ProcessStarter? start,
     Future<Directory> Function()? scratch,
+    this.models,
+    EmbedStarter? embedder,
   }) : _start = start ?? Process.start,
+       _embedder = embedder ?? CrisperSpeech.embed,
        _scratch =
            scratch ?? (() => Directory.systemTemp.createTemp('crisp-embed-'));
 
   final _cache = <String, _BookIndex>{};
   String? _indexing;
   Process? _process;
+  EmbedRun? _run;
+  int _total = 0;
+
+  /// How much of the book being indexed is done, where that is known.
+  double? get progress =>
+      _run == null || _total == 0 ? null : _run!.done / _total;
   bool _cancelled = false;
   bool _disposed = false;
 
@@ -149,7 +207,14 @@ class PassageSearchService extends ChangeNotifier {
   String? get indexing => _indexing;
 
   static bool get supported =>
-      !kIsWeb && (Platform.isMacOS || Platform.isLinux || Platform.isWindows);
+      !kIsWeb &&
+      (Platform.isMacOS ||
+          Platform.isLinux ||
+          Platform.isWindows ||
+          CrisperSpeech.available);
+
+  /// Whether a model (and on a computer the program) was chosen.
+  bool get isSetUp => models == null ? setup().isComplete : setup().model != '';
 
   Future<File> _file(String bookId) async {
     final dir = await storeDir();
@@ -211,26 +276,56 @@ class PassageSearchService extends ChangeNotifier {
     final row = await _transcript(bookId);
     if (row == null) return PassageIndexState.stale;
     return index.transcript == _hash(row.cuesJson) &&
-            index.model == setup().modelName
+            index.model == setup().indexedWith
         ? PassageIndexState.current
         : PassageIndexState.stale;
   }
 
   void _check(EmbedderSetup config) {
     if (!supported) {
-      throw UnsupportedError('Search by meaning needs the desktop app.');
+      throw UnsupportedError('This device cannot search by meaning.');
     }
-    if (!config.isComplete) {
-      throw StateError('Choose the CrispEmbed program and a model in Settings');
+    if (!isSetUp) {
+      throw StateError(
+        models == null
+            ? 'Choose the CrispEmbed program and a model in Settings'
+            : 'Choose a model in Settings, under Search by meaning',
+      );
     }
   }
 
   Future<void> _checkFiles(EmbedderSetup config) async {
-    if (!await File(config.executable).exists()) {
+    final models = this.models;
+    if (models == null && !await File(config.executable).exists()) {
       throw StateError('The CrispEmbed program was not found');
     }
-    if (!await File(config.model).exists()) {
+    final model = models == null
+        ? File(config.model)
+        : await models.file(config.model);
+    if (!await model.exists()) {
       throw StateError('The embedding model was not found');
+    }
+  }
+
+  Future<List<Float32List>> _embedHere(
+    EmbedderSetup config,
+    List<String> texts, {
+    required bool cancellable,
+  }) async {
+    final model = await models!.file(config.model);
+    // Cancelled while the files were looked at, before there was a run.
+    if (cancellable && _cancelled) throw StateError('Indexing cancelled');
+    final run = _embedder(model: model.path, texts: texts);
+    if (cancellable) {
+      _run = run;
+      _total = texts.length;
+    }
+    try {
+      return await run.result;
+    } on SpeechException catch (e) {
+      throw StateError(e.cancelled ? 'Indexing cancelled' : e.message);
+    } finally {
+      if (cancellable) _run = null;
     }
   }
 
@@ -240,6 +335,15 @@ class PassageSearchService extends ChangeNotifier {
     List<String> texts, {
     bool cancellable = false,
   }) async {
+    // Only an index run can be cancelled: those are passages, not a question.
+    final prefix = cancellable
+        ? config.prefixes?.passage
+        : config.prefixes?.query;
+    if (models != null) {
+      return _embedHere(config, [
+        for (final text in texts) '${prefix ?? ''}$text',
+      ], cancellable: cancellable);
+    }
     final scratch = await _scratch();
     try {
       final input = File('${scratch.path}${Platform.pathSeparator}input.txt');
@@ -253,6 +357,8 @@ class PassageSearchService extends ChangeNotifier {
         '-f',
         input.path,
         '--json',
+        // Left alone, CrispEmbed takes every text for a question.
+        if (prefix != null) ...['--prefix', prefix],
       ]);
       if (cancellable) _process = process;
       final tail = <String>[];
@@ -335,7 +441,7 @@ class PassageSearchService extends ChangeNotifier {
         jsonEncode({
           'version': 1,
           'bookId': bookId,
-          'model': config.modelName,
+          'model': config.indexedWith,
           'transcript': _hash(row.cuesJson),
           'dim': dim,
           'passages': [
@@ -351,7 +457,7 @@ class PassageSearchService extends ChangeNotifier {
       );
       await tmp.rename(file.path);
       _cache[bookId] = _BookIndex(
-        config.modelName,
+        config.indexedWith,
         _hash(row.cuesJson),
         passages,
         vectors,
@@ -367,6 +473,7 @@ class PassageSearchService extends ChangeNotifier {
     if (_indexing == null) return;
     _cancelled = true;
     _process?.kill();
+    _run?.cancel();
   }
 
   /// Ids of books with an index on disk.
@@ -409,7 +516,7 @@ class PassageSearchService extends ChangeNotifier {
     final indexes = <String, _BookIndex>{};
     for (final id in books) {
       final index = await _load(id);
-      if (index != null && index.model == config.modelName) {
+      if (index != null && index.model == config.indexedWith) {
         indexes[id] = index;
       }
     }

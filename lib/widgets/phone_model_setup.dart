@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../services/settings_service.dart';
+import '../services/transcription/passage_search_service.dart';
 import '../services/transcription/speech_models.dart';
 import '../services/transcription/transcription_service.dart';
 
@@ -12,32 +13,90 @@ Future<void> showPhoneTranscriberSetup(
   BuildContext context,
   SettingsService settings,
   SpeechModels models,
-) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  showDragHandle: true,
-  useSafeArea: true,
-  builder: (_) => _PhoneTranscriberSetup(settings: settings, models: models),
+) => _show(
+  context,
+  _PhoneModelSetup(
+    models: models,
+    catalogue: SpeechModel.all,
+    title: 'On-device transcription',
+    text:
+        'Turns your downloaded recordings into text on this phone. The '
+        'audio never leaves it. This needs a Whisper model by OpenAI (MIT '
+        'licence), which is downloaded from huggingface.co when you tap '
+        'it.',
+    chosen: settings.transcriberSetup.model,
+    language: settings.transcriberSetup.language,
+    onChanged: (model, language) =>
+        settings.transcriberSetup = TranscriberSetup(
+          executable: settings.transcriberSetup.executable,
+          model: model,
+          language: language!,
+        ),
+  ),
 );
 
-class _PhoneTranscriberSetup extends StatefulWidget {
-  final SettingsService settings;
+/// Chooses the model for search by meaning on the phone.
+Future<void> showPhoneEmbedderSetup(
+  BuildContext context,
+  SettingsService settings,
+  SpeechModels models,
+) => _show(
+  context,
+  _PhoneModelSetup(
+    models: models,
+    catalogue: SpeechModel.embedding,
+    title: 'Search by meaning',
+    text:
+        'Finds passages in a transcript by what they are about. It works on '
+        'this phone; neither the transcript nor your question leaves it. '
+        'This needs a model, which is downloaded from huggingface.co when '
+        'you tap it.',
+    chosen: settings.embedderSetup.model,
+    onChanged: (model, _) => settings.embedderSetup = EmbedderSetup(
+      executable: settings.embedderSetup.executable,
+      model: model,
+    ),
+  ),
+);
+
+Future<void> _show(BuildContext context, Widget sheet) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (_) => sheet,
+    );
+
+class _PhoneModelSetup extends StatefulWidget {
   final SpeechModels models;
-  const _PhoneTranscriberSetup({required this.settings, required this.models});
+  final List<SpeechModel> catalogue;
+  final String title, text, chosen;
+
+  /// Null where the model needs none.
+  final String? language;
+  final void Function(String model, String? language) onChanged;
+  const _PhoneModelSetup({
+    required this.models,
+    required this.catalogue,
+    required this.title,
+    required this.text,
+    required this.chosen,
+    this.language,
+    required this.onChanged,
+  });
 
   @override
-  State<_PhoneTranscriberSetup> createState() => _PhoneTranscriberSetupState();
+  State<_PhoneModelSetup> createState() => _PhoneModelSetupState();
 }
 
-class _PhoneTranscriberSetupState extends State<_PhoneTranscriberSetup> {
-  late final _language = TextEditingController(
-    text: widget.settings.transcriberSetup.language,
-  );
-  late String _chosen = widget.settings.transcriberSetup.model;
+class _PhoneModelSetupState extends State<_PhoneModelSetup> {
+  late final _language = TextEditingController(text: widget.language);
+  late String _chosen = widget.chosen;
   List<String> _installed = const [];
   String? _error;
   bool _languageValid = true;
-  late String _code = widget.settings.transcriberSetup.language;
+  late String? _code = widget.language;
 
   @override
   void initState() {
@@ -58,11 +117,7 @@ class _PhoneTranscriberSetupState extends State<_PhoneTranscriberSetup> {
     if (mounted) setState(() => _installed = installed);
   }
 
-  void _save() => widget.settings.transcriberSetup = TranscriberSetup(
-    executable: widget.settings.transcriberSetup.executable,
-    model: _chosen,
-    language: _code,
-  );
+  void _save() => widget.onChanged(_chosen, _code);
 
   // A download may end after this sheet was closed; it still counts.
   void _choose(String name) {
@@ -142,7 +197,7 @@ class _PhoneTranscriberSetupState extends State<_PhoneTranscriberSetup> {
 
   @override
   Widget build(BuildContext context) {
-    final known = {for (final m in SpeechModel.all) m.file};
+    final known = {for (final m in widget.catalogue) m.file};
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         24,
@@ -154,19 +209,11 @@ class _PhoneTranscriberSetupState extends State<_PhoneTranscriberSetup> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            'On-device transcription',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
+          Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
-          const Text(
-            'Turns your downloaded recordings into text on this phone. The '
-            'audio never leaves it. This needs a Whisper model by OpenAI (MIT '
-            'licence), which is downloaded from huggingface.co when you tap '
-            'it.',
-          ),
+          Text(widget.text),
           const SizedBox(height: 8),
-          for (final m in SpeechModel.all)
+          for (final m in widget.catalogue)
             _tile(
               m.file,
               m.title,
@@ -190,29 +237,30 @@ class _PhoneTranscriberSetupState extends State<_PhoneTranscriberSetup> {
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
-          TextField(
-            key: const Key('asr-language'),
-            controller: _language,
-            autocorrect: false,
-            decoration: InputDecoration(
-              labelText: 'Language',
-              helperText: '"auto" detects it; or a code such as en, de',
-              errorText: _languageValid
-                  ? null
-                  : 'Use "auto" or a language code such as "en".',
+          if (widget.language != null)
+            TextField(
+              key: const Key('asr-language'),
+              controller: _language,
+              autocorrect: false,
+              decoration: InputDecoration(
+                labelText: 'Language',
+                helperText: '"auto" detects it; or a code such as en, de',
+                errorText: _languageValid
+                    ? null
+                    : 'Use "auto" or a language code such as "en".',
+              ),
+              onChanged: (text) {
+                final code = text.trim().toLowerCase();
+                setState(
+                  () => _languageValid = RegExp(
+                    r'^(auto|[a-z]{2,3})$',
+                  ).hasMatch(code),
+                );
+                if (!_languageValid) return;
+                _code = code;
+                _save();
+              },
             ),
-            onChanged: (text) {
-              final code = text.trim().toLowerCase();
-              setState(
-                () => _languageValid = RegExp(
-                  r'^(auto|[a-z]{2,3})$',
-                ).hasMatch(code),
-              );
-              if (!_languageValid) return;
-              _code = code;
-              _save();
-            },
-          ),
         ],
       ),
     );

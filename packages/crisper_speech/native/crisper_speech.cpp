@@ -162,4 +162,4 @@ extern "C" char* crisper_speech_transcribe(const char* model, const char* audio,
   return out;
 }
 
-extern "C" void crisper_speech_free(char* text) { std::free(text); }
+extern "C" void crisper_speech_free(void* memory) { std::free(memory); }

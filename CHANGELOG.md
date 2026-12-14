@@ -43,6 +43,12 @@ All notable changes to this project will be documented in this file.
 - **On-device transcription on phones**: the same on Android (64-bit) and iOS,
   with the recognizer built in. Pick a model in Settings; it is downloaded only
   when you tap it, and your audio stays on the phone.
+- **Search by meaning on phones**: the same on Android (64-bit) and iOS. The
+  model for all languages also finds passages in another language than the
+  question.
+- **Search by meaning** on the desktop now tells passages from questions for
+  models that expect it (E5, BGE, Nomic, Jina v5 and others). Books indexed
+  with such a model are indexed again.
 - **A–B replay**: mark a passage and have it repeat.
 - **Notes as Markdown**: export a book's bookmarks and notes by chapter,
   with timestamps.

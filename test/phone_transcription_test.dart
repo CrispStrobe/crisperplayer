@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crisper_speech/crisper_speech.dart';
 import 'package:crisperplayer/services/db/app_database.dart';
+import 'package:crisperplayer/services/transcription/passage_search_service.dart';
 import 'package:crisperplayer/services/transcription/speech_models.dart';
 import 'package:crisperplayer/services/transcription/transcription_service.dart';
-import 'package:crisperplayer/widgets/phone_transcriber_setup.dart';
+import 'package:crisperplayer/widgets/phone_model_setup.dart';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter/material.dart';
@@ -38,6 +40,18 @@ class FakeRun implements SpeechRun {
       ],
     }),
   );
+}
+
+class FakeEmbedRun implements EmbedRun {
+  FakeEmbedRun(this.answer);
+  final Completer<List<Float32List>> answer;
+  @override
+  int get done => 1;
+  @override
+  Future<List<Float32List>> get result => answer.future;
+  @override
+  void cancel() =>
+      answer.completeError(const SpeechException('Cancelled', cancelled: true));
 }
 
 void main() {
@@ -212,6 +226,86 @@ void main() {
       );
       expect(await h.db.select(h.db.transcripts).get(), isEmpty);
       expect(service.isRunning, isFalse);
+    });
+  });
+
+  group('searching by meaning', () {
+    final asked = <List<String>>[];
+    late List<Completer<List<Float32List>>> answers;
+
+    Future<PassageSearchService> service(String name) async {
+      asked.clear();
+      answers = [];
+      await folder.create();
+      await File('${folder.path}/$name').writeAsBytes(weights);
+      await h.book('b', [600]);
+      await h.db
+          .into(h.db.transcripts)
+          .insert(
+            TranscriptsCompanion.insert(
+              bookId: 'b',
+              cuesJson: jsonEncode([
+                for (final (i, text) in ['Ships', 'Bread'].indexed)
+                  [i * 60000, i * 60000 + 20000, '', text],
+              ]),
+            ),
+          );
+      final search = PassageSearchService(
+        db: h.db,
+        setup: () => EmbedderSetup(executable: '', model: name),
+        storeDir: () async => h.root,
+        models: models(),
+        embedder: ({required model, required texts}) {
+          expect(model, '${folder.path}/$name');
+          asked.add(texts);
+          answers.add(Completer());
+          return FakeEmbedRun(answers.last);
+        },
+      );
+      addTearDown(search.dispose);
+      return search;
+    }
+
+    Float32List at(double x, double y) => Float32List.fromList([x, y]);
+
+    test('passages and questions reach the model as it expects', () async {
+      final search = await service('multilingual-e5-small-q8_0.gguf');
+      final indexed = search.index('b');
+      while (answers.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      answers.single.complete([at(1, 0), at(0, 1)]);
+      expect(await indexed, 2);
+      final hits = search.search('loaves', bookId: 'b');
+      while (answers.length < 2) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      answers.last.complete([at(0.1, 1)]);
+      expect((await hits).first.passage.text, 'Bread');
+      expect(asked, [
+        ['passage: Ships', 'passage: Bread'],
+        ['query: loaves'],
+      ]);
+    });
+
+    test('cancelling stores no index', () async {
+      final search = await service('minilm.gguf');
+      final indexed = search.index('b');
+      while (answers.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expect(asked.single, ['Ships', 'Bread']);
+      expect(search.progress, 0.5);
+      search.cancel();
+      await expectLater(indexed, throwsStateError);
+      expect(await search.state('b'), PassageIndexState.none);
+      expect(search.indexing, isNull);
+      expect(search.progress, isNull);
+
+      final early = search.index('b');
+      search.cancel();
+      await expectLater(early, throwsStateError);
+      expect(answers, hasLength(1), reason: 'no run was started');
     });
   });
 

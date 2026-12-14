@@ -17,7 +17,7 @@ import '../services/transcription/passage_search_service.dart';
 import '../services/transcription/transcription_service.dart';
 import '../widgets/about_app_dialog.dart';
 import '../widgets/embedder_setup_dialog.dart';
-import '../widgets/phone_transcriber_setup.dart';
+import '../widgets/phone_model_setup.dart';
 import '../widgets/transcriber_setup_dialog.dart';
 import '../widgets/credential_storage_sheet.dart';
 import '../widgets/listening_journal_view.dart';
@@ -239,12 +239,21 @@ class SettingsScreen extends ConsumerWidget {
               leading: const Icon(Icons.manage_search),
               title: const Text('Search by meaning'),
               subtitle: Text(
-                ref.watch(settingsProvider).embedderSetup.isComplete
+                ref.watch(embeddingModelsProvider) != null
+                    ? ref.watch(settingsProvider).embedderSetup.model == ''
+                          ? 'Choose a model'
+                          : 'Ready'
+                    : ref.watch(settingsProvider).embedderSetup.isComplete
                     ? 'CrispEmbed is set up'
                     : 'Choose a CrispEmbed program and model',
               ),
-              onTap: () =>
-                  showEmbedderSetup(context, ref.read(settingsProvider)),
+              onTap: () {
+                final settings = ref.read(settingsProvider);
+                final models = ref.read(embeddingModelsProvider);
+                models == null
+                    ? showEmbedderSetup(context, settings)
+                    : showPhoneEmbedderSetup(context, settings, models);
+              },
             ),
           ListTile(
             key: const Key('settings-shortcuts'),

@@ -93,7 +93,8 @@ Select one track per PR after the dependencies are available. These use the user
 > rebuilt when either changes. Results seek to the passage start, in the
 > transcript sheet and the CLI (`passage-index`, `passage-search`). A
 > fixed set of eight known queries with all-MiniLM-L6-v2 found all eight
-> at rank 1. Mobile remains.
+> at rank 1. On Android (64-bit) and iOS an embedder is built into the app, with
+> models downloaded on request. A run on physical phones remains.
 
 > **CP-12 recap checkpoint.** With a transcript, each Return Trail passage
 > shows the lines lying wholly inside its heard, anchor-capped range; the

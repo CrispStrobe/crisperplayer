@@ -9,3 +9,4 @@
 .read-text p{cursor:pointer;margin:.6rem 0}
 .read-text p:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .read-text .current{background:#ffe27a;color:#111b2b;border-radius:3px}
+.listening-tools{margin-top:12px;justify-content:flex-start}.loop{display:flex;gap:6px}.loop button{padding:8px 12px}.loop button[aria-pressed=true]{border-color:var(--accent);background:#263e60}

@@ -59,7 +59,7 @@ async function checkpoint() {
 function controls() {
   const playable = !loading && (selected || (linkSession && !audio.error));
   for (const id of ['play', 'speed', 'volume', 'mute']) $(id).disabled = !playable;
-  for (const id of ['bookmark', 'export', 'restore', 'delete']) $(id).disabled = !selected || loading;
+  for (const id of ['bookmark', 'export', 'export-notes', 'loop-a', 'restore', 'delete']) $(id).disabled = !selected || loading;
   $('book-tools').hidden = !!linkSession;
   $('close-link').hidden = !linkSession;
   for (const id of ['export', 'restore']) $(id).disabled ||= backupBusy;
@@ -490,7 +490,8 @@ audio.onpause = () => { if (!audio.ended) trackWasPlaying = false; controls(); s
 audio.onseeked = () => { progress(); safe(checkpoint)(); };
 audio.onended = safe(async () => {
   const book = selected, token = generation;
-  const advance = book && trackWasPlaying && !loading && !restoring;
+  const advance = book && trackWasPlaying && !loading && !restoring &&
+    !globalThis.crisperHoldAtTrackEnd?.();
   trackWasPlaying = false;
   await checkpoint();
   if (advance && book === selected && token === generation && book.track + 1 < tracks.length) await switchTrack(book.track + 1, 0, true);

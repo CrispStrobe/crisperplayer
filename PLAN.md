@@ -107,6 +107,11 @@ Select one track per PR after the dependencies are available. These use the user
 > local-only cases are covered by Playwright; the docs now list what the
 > browser and the apps each provide. [Browser player](docs/WEB_PLAYER.md)
 
+> **CP-14 listening tools.** The browser player gains a sleep timer (15–60
+> minutes or end of track, which stops the auto-advance), A–B replay within
+> a track (cleared on another track) and bookmarks exported as Markdown by
+> track, all local; Playwright covers each with a mocked clock.
+
 > **CP-10 checkpoint.** DRM-free EPUB and plain text read aloud with the
 > system voice (AVSpeechSynthesizer, Android TextToSpeech) through the
 > app's own channels. The place is kept by chapter/paragraph/sentence

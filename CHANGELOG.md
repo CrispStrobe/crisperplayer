@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Browser player**: sleep timer (minutes or end of track), A–B replay and
+  bookmarks exported as Markdown.
 - **Share your listening journal** between your devices (opt-in,
   encrypted, without titles).
 - **Share your listening map** between your devices (opt-in, encrypted):

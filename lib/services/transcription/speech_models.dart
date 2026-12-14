@@ -6,12 +6,25 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 /// Whisper models on the phone, in a folder of the app. The settings keep only
 /// a file name, because iOS moves the app's folders when it updates the app.
 class SpeechModels extends ChangeNotifier {
   SpeechModels({required this.directory, http.Client Function()? client})
     : _client = client ?? http.Client.new;
+
+  /// The app's own folder; null where no recognizer is built in.
+  static SpeechModels? forPhone() => !CrisperSpeech.available
+      ? null
+      : SpeechModels(
+          directory: () async => Directory(
+            p.join(
+              (await getApplicationSupportDirectory()).path,
+              'speech-models',
+            ),
+          ),
+        );
 
   final Future<Directory> Function() directory;
   final http.Client Function() _client;

@@ -1,6 +1,7 @@
 import 'package:crisper_speech/crisper_speech.dart';
 
 import 'services/transcription/passage_search_service.dart';
+import 'services/transcription/speech_models.dart';
 import 'services/transcription/transcription_service.dart';
 import 'screens/browser_upload_screen.dart';
 import 'services/catalog/librivox.dart';
@@ -188,9 +189,11 @@ Future<void> main() async {
           settings.podcastStorageLimitMb * 1024 * 1024,
     );
     if (Platform.isAndroid || Platform.isIOS) await CrisperSpeech.prepare();
+    final speechModels = SpeechModels.forPhone();
     final transcriber = TranscriptionService(
       db: database,
       setup: () => settings.transcriberSetup,
+      models: speechModels,
     );
     final passageSearch = PassageSearchService(
       db: database,
@@ -264,6 +267,7 @@ Future<void> main() async {
           folderProgressProvider.overrideWith((ref) => folderSync),
           shareIntakeProvider.overrideWithValue(shareIntake),
           podcastServiceProvider.overrideWithValue(podcasts),
+          speechModelsProvider.overrideWithValue(speechModels),
           transcriptionProvider.overrideWith((ref) => transcriber),
           passageSearchProvider.overrideWith((ref) => passageSearch),
           podcastIndexCredentialStoreProvider.overrideWithValue(

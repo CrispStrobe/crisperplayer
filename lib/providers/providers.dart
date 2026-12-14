@@ -1,9 +1,3 @@
-import 'dart:io';
-
-import 'package:crisper_speech/crisper_speech.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-
 import '../services/transcription/passage_search_service.dart';
 import '../services/transcription/speech_models.dart';
 import '../services/transcription/transcription_service.dart';
@@ -205,13 +199,8 @@ final playReportingProvider = ChangeNotifierProvider<PlayReportingService>((
 
 /// Models for the recognizer in the phone apps; null on a computer.
 final speechModelsProvider = Provider<SpeechModels?>((ref) {
-  if (!CrisperSpeech.available) return null;
-  final models = SpeechModels(
-    directory: () async => Directory(
-      p.join((await getApplicationSupportDirectory()).path, 'speech-models'),
-    ),
-  );
-  ref.onDispose(models.dispose);
+  final models = SpeechModels.forPhone();
+  if (models != null) ref.onDispose(models.dispose);
   return models;
 });
 

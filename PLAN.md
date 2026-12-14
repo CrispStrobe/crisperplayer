@@ -141,10 +141,12 @@ Select one track per PR after the dependencies are available. These use the user
 > timeout), 64 KiB blocks with read-ahead, at most 8 MiB held, three
 > reconnects before an error. Network PCM equals file PCM after seeks (M4B,
 > FLAC, WAV); a start and a seek read under 5% of ten minutes of audio; a
-> whole recording stays within a 1 MiB test limit. MP3/ADTS stay
-> download-only (their index needs a full scan). Tested on the macOS host
-> build of the native library and on the Windows/Linux CI runners; a
-> physical Windows/Linux machine with a real server remains.
+> whole recording stays within a 1 MiB test limit. Constant-bitrate
+> MP3 streams with computed, verified frame positions; variable-bitrate MP3 and
+> ADTS stay download-only (their index needs a full scan). Tested on the
+> Windows/Linux CI runners, and with real LibriVox and radio servers on Ubuntu
+> through PulseAudio's null sink; a Windows machine and physical sound cards
+> remain.
 > [Streaming](docs/STREAMING.md#windows-and-linux)
 
 > **CP-10 PDF.** Text-based PDFs read aloud through the app's own PDF

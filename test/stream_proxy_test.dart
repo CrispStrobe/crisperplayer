@@ -26,12 +26,15 @@ void main() {
   final audio = List<int>.generate(1000, (i) => i % 256);
   late HttpServer dav, other;
   final otherSaw = <String?>[];
+  var otherStatus = 200;
 
   setUp(() async {
     otherSaw.clear();
+    otherStatus = 200;
     other = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     other.listen((r) async {
       otherSaw.add(r.headers.value('authorization'));
+      r.response.statusCode = otherStatus;
       r.response.add(audio);
       await r.response.close();
     });
@@ -156,7 +159,9 @@ void main() {
     // Without credentials (radio stations) a redirect elsewhere is followed.
     final directory = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => directory.close(force: true));
+    var asked = 0;
     directory.listen((r) async {
+      asked++;
       await r.response.redirect(
         Uri.parse('http://127.0.0.1:${other.port}/live.mp3'),
       );
@@ -167,6 +172,14 @@ void main() {
     );
     await fetch(open);
     expect(otherSaw, [null]);
+    // The next range request goes straight there...
+    await fetch(open, range: 'bytes=0-9');
+    expect(otherSaw, [null, null]);
+    expect(asked, 1);
+    // ...until that address fails: then the original is asked again.
+    otherStatus = 410;
+    expect((await fetch(open)).$1, 410);
+    expect(asked, 2);
   });
 
   test('a refused sign-in passes on the status, not the page', () async {

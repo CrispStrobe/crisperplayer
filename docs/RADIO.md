@@ -156,11 +156,9 @@ Not supported, each with a message that says so:
 Very old SHOUTcast servers that answer `ICY 200 OK` instead of HTTP are
 refused by the relay's HTTP client.
 
-Tried on 2026-12-14 on the macOS build of the native library, with catalogue
-stations: those that answered over HTTPS with MP3 or AAC-LC played, with
-titles where sent. The test network withheld plain-HTTP streams, so those are
-covered only by the local test station. Real Windows and Linux machines
-remain to be tried.
+Tried on 2026-12-14 with catalogue stations: HTTPS stations on the macOS build
+of the native library, plain-HTTP ones on Ubuntu 24.04 through PulseAudio (a
+virtual output). A Windows machine and physical sound cards remain to be tried.
 
 ## Browsing and filters
 

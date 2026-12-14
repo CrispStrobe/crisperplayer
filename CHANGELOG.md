@@ -6,8 +6,9 @@ All notable changes to this project will be documented in this file.
 
 - **Radio on Windows and Linux**: MP3 and AAC stations play, with titles.
   AAC+ and HLS stations are not supported there yet and say so.
-- **Stream on Windows and Linux**: M4B/M4A, FLAC and WAV books from your
-  server play without downloading first. MP3 books still download.
+- **Stream on Windows and Linux**: M4B/M4A, FLAC, WAV and
+  constant-bitrate MP3 books from your server play without downloading first.
+  MP3 books with a variable bitrate still download.
 - **Read PDFs aloud**: text-based PDFs, by chapter, without running heads
   or page numbers. `crisperplayer read-text FILE` shows what will be read.
 - **Read aloud on Windows and Linux**: Windows' built-in voices, and

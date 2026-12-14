@@ -9,8 +9,9 @@ final class _FrameHeader {
     this.frames,
     this.bytes,
     this.headerBytes,
-    this.mainBytes,
-  );
+    this.mainBytes, {
+    this.bitrate = 0,
+  });
   final int codec;
   final int sampleRate;
   final int channels;
@@ -18,6 +19,9 @@ final class _FrameHeader {
   final int bytes;
   final int headerBytes;
   final int mainBytes;
+
+  /// Bits per second (MP3 only).
+  final int bitrate;
 }
 
 _FrameHeader? _frameHeader(List<int> h) {
@@ -73,6 +77,7 @@ _FrameHeader? _frameHeader(List<int> h) {
     size,
     prefix,
     size - prefix - side,
+    bitrate: bitrate * 1000,
   );
 }
 
@@ -81,6 +86,16 @@ final class _Checkpoint {
   final int packet;
   final int offset;
 }
+
+/// Where the frames are, and the gapless trim: shared by the full scan and
+/// the constant-bitrate index.
+typedef _FrameBounds = ({
+  _FrameHeader first,
+  int offset,
+  int end,
+  int trimStart,
+  int trimEnd,
+});
 
 final class _RawFrameSource implements _EncodedSource {
   _RawFrameSource(
@@ -105,7 +120,7 @@ final class _RawFrameSource implements _EncodedSource {
   int _cursorPacket = -1;
   int _cursorOffset = 0;
 
-  static _RawFrameSource scan(_FileReader reader) {
+  static _FrameBounds bounds(_FileReader reader) {
     var offset = 0;
     // ID3v2 is metadata; its potentially large cover image is skipped in place.
     while (offset + 10 <= reader.length &&
@@ -183,6 +198,33 @@ final class _RawFrameSource implements _EncodedSource {
         offset += first.bytes;
       }
     }
+    return (
+      first: first,
+      offset: offset,
+      end: end,
+      trimStart: trimStart,
+      trimEnd: trimEnd,
+    );
+  }
+
+  /// MP3 cannot start mid-reservoir: the first frame must be self-contained.
+  static void checkReservoir(
+    _FileReader reader,
+    int offset,
+    _FrameHeader frame,
+  ) {
+    final side = reader.bytes(offset + frame.headerBytes, 2);
+    final back = frame.frames == 1152
+        ? (side[0] << 1) | (side[1] >> 7)
+        : side[0];
+    if (back != 0) {
+      throw const FormatException('MP3 starts without bit-reservoir history');
+    }
+  }
+
+  static _RawFrameSource scan(_FileReader reader) {
+    final (:first, offset: start, :end, :trimStart, :trimEnd) = bounds(reader);
+    var offset = start;
     var count = 0;
     var stride = 128;
     final checkpoints = <_Checkpoint>[];
@@ -216,15 +258,7 @@ final class _RawFrameSource implements _EncodedSource {
         }
       }
       if (count == 0 && frame.codec == 1) {
-        final side = reader.bytes(offset + frame.headerBytes, 2);
-        final back = frame.frames == 1152
-            ? (side[0] << 1) | (side[1] >> 7)
-            : side[0];
-        if (back != 0) {
-          throw const FormatException(
-            'MP3 starts without bit-reservoir history',
-          );
-        }
+        checkReservoir(reader, offset, frame);
       }
       count++;
       offset += frame.bytes;

@@ -123,6 +123,24 @@ Future<Read> decode(
   }
 });
 
+/// Constant-bitrate 44.1 kHz mono MP3 frames of digital silence, padded to
+/// the exact average like LAME, or never padded like some old encoders.
+Uint8List silentMp3({required int seconds, int kbps = 64, bool padded = true}) {
+  const rates = [32, 40, 48, 56, 64, 80, 96, 112, 128];
+  final out = BytesBuilder();
+  final frames = seconds * 44100 ~/ 1152;
+  for (var i = 0; i < frames; i++) {
+    int at(int n) => n * 144000 * kbps ~/ 44100;
+    final size = padded ? at(i + 1) - at(i) : 144000 * kbps ~/ 44100;
+    final pad = size - 144000 * kbps ~/ 44100;
+    out.add([
+      0xff, 0xfb, (rates.indexOf(kbps) + 1) << 4 | pad << 1, 0xc0, //
+      ...Uint8List(size - 4),
+    ]);
+  }
+  return out.takeBytes();
+}
+
 void main() {
   late FakeServer server;
   tearDown(() => server.stop());
@@ -135,6 +153,9 @@ void main() {
     'stereo_lc.m4b',
     'stereo_pcm16.flac',
     'stereo_pcm24.flac',
+    'stereo_cbr.mp3',
+    'mono_mpeg2.mp3',
+    'mono_mpeg25.mp3',
   ]) {
     test(
       '$name over HTTP equals the local file, from the start and after seeks',
@@ -255,20 +276,67 @@ void main() {
     skip: skipNative,
   );
 
-  test('MP3 is refused over the network with a reason', () async {
-    server = FakeServer(File(fixture('stereo_vbr.mp3')).readAsBytesSync());
-    final url = await server.start();
-    await expectLater(
-      decode(url),
-      throwsA(
-        isA<Object>().having(
-          (e) => e.toString(),
-          'error',
-          contains('download'),
+  for (final padded in [true, false]) {
+    test('ten minutes of constant-bitrate MP3 start and seek from a few '
+        'probes (${padded ? 'padded' : 'unpadded'} frames)', () async {
+      final mp3 = silentMp3(seconds: 600, padded: padded);
+      server = FakeServer(mp3);
+      final url = await server.start();
+      final dir = Directory.systemTemp.createTempSync('cbr_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/a.mp3')..writeAsBytesSync(mp3);
+      final local = await decode(file.path, frames: 1);
+      final read = await decode(url, seekTo: 44100 * 540, frames: 44100);
+      expect(read.total, local.total);
+      expect(read.pcm.length, greaterThanOrEqualTo(44100));
+      // A fixed cost, however long the recording is.
+      expect(read.stats['received']!, lessThan(1024 * 1024));
+    }, skip: skipNative);
+  }
+
+  test('an MP3 that is not evenly spaced is refused, never guessed', () async {
+    final part = silentMp3(seconds: 60);
+    for (final broken in [
+      // Joined files with a tag between them.
+      [...part, ...List.filled(150, 0), ...part],
+      // Another bitrate in the middle.
+      [...part, ...silentMp3(seconds: 20, kbps: 128), ...part],
+      // Cut off inside the last frame.
+      part.sublist(0, part.length - 50),
+    ]) {
+      server = FakeServer(Uint8List.fromList(broken));
+      final url = await server.start();
+      await expectLater(
+        decode(url),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('download the book'),
+          ),
         ),
-      ),
-    );
+      );
+      await server.stop();
+    }
   });
+
+  test(
+    'variable-bitrate MP3 is refused over the network with a reason',
+    () async {
+      server = FakeServer(File(fixture('stereo_vbr.mp3')).readAsBytesSync());
+      final url = await server.start();
+      await expectLater(
+        decode(url),
+        throwsA(
+          isA<Object>().having(
+            (e) => e.toString(),
+            'error',
+            contains('download'),
+          ),
+        ),
+      );
+    },
+  );
 
   test('https is refused: secure streams go through the local relay', () {
     expect(

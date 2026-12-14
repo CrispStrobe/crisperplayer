@@ -10,6 +10,7 @@ import 'library.dart';
 import 'live_stream.dart';
 import 'mp4_aac.dart';
 
+part 'decoder_cbr.dart';
 part 'decoder_raw.dart';
 part 'decoder_wav.dart';
 part 'decoder_flac.dart';
@@ -85,14 +86,10 @@ abstract class PcmDecoder {
           Mp4AacTrack.openSource(file, checkCancelled: checkCancelled),
         );
       } else {
-        if (file.remote) {
-          // Their index needs every frame header: a whole download first.
-          throw const FormatException(
-            'MP3 and ADTS AAC play from downloaded files here; download the '
-            'book to play it',
-          );
-        }
-        source = _RawFrameSource.scan(reader);
+        // A full scan over a network is a whole download.
+        source = file.remote
+            ? _CbrMp3Source.open(reader)
+            : _RawFrameSource.scan(reader);
       }
       return _GlintDecoder(reader, source, library ?? openNativeLibrary());
     } catch (_) {
@@ -163,6 +160,11 @@ final class _FileReader {
         offset + count > _cacheStart + _cacheLength) {
       _cacheStart = offset;
       _cacheLength = math.min(_cache.length, length - offset);
+      if (file.remote) {
+        // Stop at the next block boundary: one probe, one request.
+        final boundary = _cache.length - offset % _cache.length;
+        _cacheLength = math.min(_cacheLength, math.max(count, boundary));
+      }
       readInto(offset, _cache, 0, _cacheLength);
     }
     return Uint8List.sublistView(

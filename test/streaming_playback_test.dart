@@ -26,8 +26,10 @@ void main() {
     test('redacts tokens and keys from text', () {
       final text = StreamLocator.redact(
         'Failed https://h/rest/stream?id=1&u=me&t=abcdef&s=123456 and '
-        'https://h/api/items/1/file/2?token=eyJhbGc.secret',
+        'https://h/api/items/1/file/2?token=eyJhbGc.secret and '
+        'https://plex/library/parts/1/f.mp3?X-Plex-Token=plexsecret',
       );
+      expect(text, isNot(contains('plexsecret')));
       expect(text, isNot(contains('abcdef')));
       expect(text, isNot(contains('123456')));
       expect(text, isNot(contains('eyJhbGc')));

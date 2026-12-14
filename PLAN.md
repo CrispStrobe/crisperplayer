@@ -116,8 +116,10 @@ Select one track per PR after the dependencies are available. These use the user
 
 > **WebDAV/Nextcloud streaming.** Folders stream through a loopback relay
 > that adds the credentials, keeps redirects on the server's origin and
-> passes ranges; checked live against an rclone WebDAV server. Plex
-> streaming remains. [Streaming](docs/STREAMING.md)
+> passes ranges; checked live against an rclone WebDAV server. Plex albums
+> stream through the same relay with the `X-Plex-Token` header (original
+> part files, ranges; no token in any URL), tested against a fake Plex
+> server; a live Plex Media Server check remains. [Streaming](docs/STREAMING.md)
 
 > **CP-07 checkpoint.** Jellyfin book and music libraries browse, stream
 > (original file, range-seekable) and download per the account's download

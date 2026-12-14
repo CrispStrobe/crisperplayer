@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Stream from Plex** without downloading first; your Plex token never
+  appears in a player URL.
 - **Return Trail recap**: with a transcript, each passage to revisit shows
   what was said in it; only what you actually heard, never what you skipped.
 - **Search by meaning** (desktop): find a passage in a transcript by what

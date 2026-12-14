@@ -96,6 +96,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+          cache: gradle
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools'
@@ -112,7 +113,7 @@ jobs:
           --ndk "$ANDROID_HOME/ndk/28.2.13676358"
           --output build/android-audio-evidence/ndk-notices.json
       # --no-pub skips Flutter's release-mode plugin registrant regeneration.
-      - run: nice -n 10 flutter build apk --release --target-platform android-arm,android-arm64,android-x64
+      - run: nice -n 10 scripts/retry_on_network.sh flutter build apk --release --target-platform android-arm,android-arm64,android-x64
       - name: Verify the packaged Android audio libraries and notices
         run: >-
           python3 scripts/audit_android_audio.py inspect

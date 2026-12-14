@@ -519,3 +519,25 @@ test('listening map shows what was played, never what was skipped', async ({page
   await expect(page.locator('#map-tracks .map-bar').first().locator('span')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+test('bookmark notes: edit, show, export as Markdown and keep in backups', async ({page}) => {
+  await page.goto('./'); await add(page);
+  await page.locator('#seek').fill('5');
+  await page.locator('#bookmark-label').fill('Clue'); await page.locator('#bookmark').click();
+  await page.getByRole('button', {name: 'Edit bookmark Clue'}).click();
+  await page.locator('#bookmark-edit-note').fill('The butler\nwas <b>there</b>');
+  await page.getByRole('button', {name: 'Save bookmark'}).click();
+  await expect(page.locator('#bookmarks .bookmark-note')).toHaveText('The butler\nwas <b>there</b>');
+  await page.reload(); await expect(page.locator('#play')).toBeEnabled();
+  await expect(page.locator('#bookmarks .bookmark-note')).toContainText('The butler');
+  const download = page.waitForEvent('download'); await page.locator('#export-notes').click();
+  const stream = await (await download).createReadStream(); const chunks = []; for await (const part of stream) chunks.push(part);
+  expect(Buffer.concat(chunks).toString()).toContain('- **00:05** Clue\n  > The butler\n  > was \\<b\\>there\\</b\\>');
+  const merged = await page.evaluate(() => {
+    const data = ProgressBackup.parse({schema: 1, browserPlayer: true, title: 't', names: ['a'], track: 0, position: 0, speed: 1,
+      bookmarks: [{track: 0, seconds: 5, label: 'Clue', note: 'from backup'}, {track: 0, seconds: 9, label: 'New', note: 'kept'}]});
+    return ProgressBackup.mergeBookmarks([{id: 'x', track: 0, seconds: 5, label: 'Clue', note: 'mine'}], data.bookmarks);
+  });
+  expect(merged.map(m => [m.label, m.note])).toEqual([['Clue', 'mine\n\nfrom backup'], ['New', 'kept']]);
+  const tooLong = await page.evaluate(() => { try { ProgressBackup.parse({schema: 1, browserPlayer: true, title: 't', names: ['a'], track: 0, position: 0, speed: 1, bookmarks: [{track: 0, seconds: 1, label: '', note: 'x'.repeat(20001)}]}); return 'accepted'; } catch (e) { return e.message; } });
+  expect(tooLong).toBe('Invalid bookmark in backup.');
+});

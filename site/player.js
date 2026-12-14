@@ -136,6 +136,10 @@ function renderBookmarks() {
   for (const mark of selected?.bookmarks || []) {
     const li = document.createElement('li'), button = document.createElement('button');
     button.textContent = `${mark.label || 'Bookmark'} · Track ${mark.track + 1}, ${duration(mark.seconds)}`;
+    if (mark.note) {
+      const note = document.createElement('span'); note.className = 'bookmark-note'; note.textContent = mark.note;
+      button.append(note);
+    }
     button.onclick = safe(() => switchTrack(mark.track, mark.seconds, false));
     button.className = 'bookmark-go';
     const actions = document.createElement('div'); actions.className = 'bookmark-actions';
@@ -143,7 +147,8 @@ function renderBookmarks() {
     edit.textContent = 'Edit'; edit.setAttribute('aria-label', `Edit bookmark ${mark.label || 'Bookmark'}`);
     edit.onclick = () => {
       editingBookmark = {bookId: selected.id, generation, id: mark.id};
-      $('bookmark-edit-label').value = mark.label; $('bookmark-edit-error').textContent = '';
+      $('bookmark-edit-label').value = mark.label; $('bookmark-edit-note').value = mark.note || '';
+      $('bookmark-edit-error').textContent = '';
       $('bookmark-editor').showModal(); $('bookmark-edit-label').focus();
     };
     remove.textContent = 'Delete'; remove.className = 'danger';
@@ -166,9 +171,13 @@ $('bookmark-edit-form').addEventListener('submit', event => event.preventDefault
 $('bookmark-edit-form').onsubmit = safe(async () => {
   const target = editingBookmark;
   if (!target || selected?.id !== target.bookId || generation !== target.generation) throw new Error('The selected book changed. Open the bookmark again.');
-  const label = $('bookmark-edit-label').value.trim();
+  const label = $('bookmark-edit-label').value.trim(), note = $('bookmark-edit-note').value.trim();
   try {
-    await changeBookmarks(list => list.map(mark => mark.id === target.id ? {...mark, label} : mark));
+    await changeBookmarks(list => list.map(mark => {
+      if (mark.id !== target.id) return mark;
+      const {note: _, ...rest} = mark;
+      return note ? {...rest, label, note} : {...rest, label};
+    }));
     $('bookmark-editor').close(); message('Bookmark updated.');
   } catch (error) { $('bookmark-edit-error').textContent = error.message; throw error; }
 });

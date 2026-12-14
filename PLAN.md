@@ -112,7 +112,9 @@ Select one track per PR after the dependencies are available. These use the user
 > a track (cleared on another track) and bookmarks exported as Markdown by
 > track, all local; Playwright covers each with a mocked clock. A browser
 > listening map records only continuously played ranges per track (a seek
-> leaves a gap), persists with the book and can be cleared.
+> leaves a gap), persists with the book and can be cleared. Bookmarks take a
+> free-text note, kept in progress backups; a restore that meets the same
+> bookmark keeps both notes.
 
 > **CP-10 checkpoint.** DRM-free EPUB and plain text read aloud with the
 > system voice (AVSpeechSynthesizer, Android TextToSpeech) through the

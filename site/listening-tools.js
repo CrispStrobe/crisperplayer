@@ -83,7 +83,7 @@
   audio.addEventListener('emptied', clearLoop);
 
   // Bookmarks as Markdown, by track, with times.
-  const escape = text => text.replace(/([\\`*_{}[\]()#+\-.!|>])/g, '\\$1');
+  const escape = text => text.replace(/([\\`*_{}[\]()#+\-.!|<>])/g, '\\$1');
   globalThis.crisperNotesMarkdown = book => {
     const lines = [`# ${escape(book.title)}`, ''];
     const marks = [...(book.bookmarks || [])].sort((a, b) => a.track - b.track || a.seconds - b.seconds);
@@ -96,6 +96,7 @@
         lines.push(`## Track ${track + 1} · ${escape(book.names[track] || '')}`, '');
       }
       lines.push(`- **${duration(mark.seconds)}** ${escape(mark.label || 'Bookmark')}`);
+      if (mark.note) for (const line of mark.note.split(/\r?\n/)) lines.push(line.trim() ? `  > ${escape(line)}` : '  >');
     }
     if (marks.length) lines.push('');
     return lines.join('\n');

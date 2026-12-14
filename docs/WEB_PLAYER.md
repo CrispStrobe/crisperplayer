@@ -46,7 +46,8 @@ The installed apps do the same with the system voices
 |---|---|---|
 | Local audio files, tracks, speed, resume, bookmarks | yes (IndexedDB) | yes |
 | Sleep timer (minutes or end of track), A–B replay | yes, within one track | yes, A–B across files |
-| Notes as Markdown | bookmarks by track | bookmarks and notes by chapter |
+| Bookmark notes | yes, kept in progress backups | yes |
+| Notes as Markdown | bookmarks and notes by track | bookmarks and notes by chapter |
 | Listening map | yes, per track, this browser only (not in progress backups) | yes, with dates in the optional journal and opt-in sync |
 | Direct HTTPS audio links | yes, for the session | yes |
 | Progress backup and restore | yes (browser format) | yes (library export) |

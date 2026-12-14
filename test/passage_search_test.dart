@@ -149,6 +149,26 @@ void main() {
     },
   );
 
+  test('each model family gets its own words', () {
+    ({String query, String passage})? of(String name) =>
+        EmbedderSetup(executable: '', model: '/models/$name').prefixes;
+    expect(of('all-MiniLM-L6-v2-q8_0.gguf'), isNull);
+    expect(of('bge-m3-q8_0.gguf'), isNull);
+    expect(of('bge-small-en-v1.5.gguf')!.passage, '');
+    expect(of('bge-small-en-v1.5.gguf')!.query, startsWith('Represent'));
+    expect(of('snowflake-arctic-embed-m.gguf')!.query, startsWith('Represent'));
+    expect(of('snowflake-arctic-embed-l-v2.gguf')!.query, 'query: ');
+    expect(of('nomic-embed-text-v1.5.gguf')!.passage, 'search_document: ');
+    expect(of('nomic-v2-moe-q8_0.gguf')!.query, 'search_query: ');
+    expect(of('F2LLM-v2-0.6B.gguf')!.query, endsWith('\nQuery: '));
+    expect(of('lfm2.5-embedding-350m.gguf')!.passage, 'document: ');
+    // Only the file counts, not the folder it lies in.
+    expect(
+      const EmbedderSetup(executable: '', model: '/e5/minilm.gguf').prefixes,
+      isNull,
+    );
+  });
+
   test('searches every indexed book and skips other models', () async {
     await transcript('a', [cue(0, 10, 'Bread from the oven.')]);
     await transcript('b', [cue(0, 10, 'A gale tore the sail.')]);

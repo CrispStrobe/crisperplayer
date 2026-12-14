@@ -28,13 +28,44 @@ class EmbedderSetup {
 
   String get modelName => model.split(RegExp(r'[\\/]')).last;
 
-  /// Models of the E5 family were trained with "query: " or "passage: " in
-  /// front of every text.
-  bool get _prefixed => modelName.toLowerCase().contains(RegExp(r'\be5\b'));
+  /// What the model expects in front of a question and of a passage, or null
+  /// for models trained without it. From CrispEmbed's table, by file name.
+  ({String query, String passage})? get prefixes {
+    final name = modelName.toLowerCase();
+    bool has(String pattern) => name.contains(RegExp(pattern));
+    const instruction =
+        'Represent this sentence for searching relevant passages: ';
+    if (has('bge-') && !has('reranker|m3')) {
+      return (query: instruction, passage: '');
+    }
+    if (has(r'\be5\b') || has('most-embed-de')) {
+      return (query: 'query: ', passage: 'passage: ');
+    }
+    if (has('arctic-embed')) {
+      return (query: has('-v2') ? 'query: ' : instruction, passage: '');
+    }
+    if (has('nomic-(embed|v2)')) {
+      return (query: 'search_query: ', passage: 'search_document: ');
+    }
+    if (has('jina-v5')) return (query: 'Query: ', passage: 'Passage: ');
+    if (has('f2llm-v2')) {
+      return (
+        query:
+            'Instruct: Given a question, retrieve passages that can help '
+            'answer the question.\nQuery: ',
+        passage: '',
+      );
+    }
+    if (has(r'lfm2(\.5)?-(embed|colbert)')) {
+      return (query: 'query: ', passage: 'document: ');
+    }
+    return null;
+  }
 
-  /// What an index was made with. Earlier, CrispEmbed put "query: " in front of
-  /// passages too, so those books are indexed again.
-  String get indexedWith => _prefixed ? '$modelName, E5 prefixes' : modelName;
+  /// What an index was made with. Earlier, CrispEmbed treated passages as
+  /// questions, so books indexed with such a model are indexed again.
+  String get indexedWith =>
+      prefixes == null ? modelName : '$modelName, passage prefix';
 }
 
 /// A stretch of a transcript, searched as one unit.
@@ -305,11 +336,9 @@ class PassageSearchService extends ChangeNotifier {
     bool cancellable = false,
   }) async {
     // Only an index run can be cancelled: those are passages, not a question.
-    final prefix = !config._prefixed
-        ? null
-        : cancellable
-        ? 'passage: '
-        : 'query: ';
+    final prefix = cancellable
+        ? config.prefixes?.passage
+        : config.prefixes?.query;
     if (models != null) {
       return _embedHere(config, [
         for (final text in texts) '${prefix ?? ''}$text',

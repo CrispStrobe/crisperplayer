@@ -93,10 +93,11 @@ with CrispEmbed 0.17.21's (cosine similarity above 0.9997).
 ## Notes
 
 - English models do poorly on other languages. For German and other
-  languages choose a multilingual model. Models of the E5 family expect
-  `query: ` and `passage: ` in front of the text; the app sees to that when `e5` is a
-  word in the file's name. Books indexed with such a model by an earlier
-  version are indexed again on the next search.
+  languages choose a multilingual model. Some families (E5, BGE, Arctic
+  Embed, Nomic, Jina v5, MOST, F2LLM-v2, LFM2) expect certain words in front of
+  a question or a passage. The app adds them if the file's name contains the
+  family's name, so keep it when renaming a file. Books indexed with such a
+  model by an earlier version are indexed again on the next search.
 - Not tried on a physical phone yet, so speed there is unknown.
 - The Return Trail shows what was said in each heard passage; see
   [Return Trail](RETURN_TRAIL.md#transcript-recap).

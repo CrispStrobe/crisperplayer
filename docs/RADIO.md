@@ -41,9 +41,9 @@ reopens the most recent audiobook.
 - The player and mini player show **LIVE** with the station name. When the
   station sends ICY `StreamTitle` metadata, that text is shown and published
   to the system media controls.
-- **Stop/Pause** releases the connection. **Play** reconnects to the live
-  broadcast rather than resuming an old buffer. On Windows and Linux, pause
-  [keeps your place](#pause-and-rewind) instead.
+- **Pause** [keeps your place](#pause-and-rewind), and you can go back in the
+  broadcast. Where a station cannot be kept, the button is **Stop**: it
+  releases the connection, and **Play** joins the live broadcast again.
 - If the stream ends or fails while playing, the app reconnects after 1, 2, 4,
   8 and 16 seconds. A stream that played for at least 30 seconds starts again
   with fresh attempts. After the last attempt the error is shown and Play tries
@@ -118,7 +118,7 @@ crisperplayer radio-search jazz --field tag --https # queries radio-browser.info
 crisperplayer radio-play STATION_ID                 # plays it in the app
 crisperplayer radio-favorite STATION_ID off
 crisperplayer radio-rename STATION_ID New Name
-crisperplayer radio-rewind 60                       # Windows and Linux; default 30
+crisperplayer radio-rewind 60                       # default 30
 crisperplayer radio-live                            # back to the broadcast
 crisperplayer radio-stop
 crisperplayer radio-delete STATION_ID
@@ -141,6 +141,41 @@ Apple builds set `NSAllowsArbitraryLoadsForMedia` so that plain-HTTP stations
 can play. This exception covers AVFoundation media loads only, not other app
 traffic. Android already permits cleartext traffic for local servers.
 
+## Pause and rewind
+
+The app keeps the last part of the station you are listening to, in memory
+only (`lib/services/radio/live_recording.dart`):
+
+- The radio card has **Back 30 seconds** and, once you are behind,
+  **Forward 30 seconds** and **Back to live**. It shows how far behind you are.
+- Pause keeps receiving, and Play continues where you paused. After 30 minutes
+  of pause the download ends; Play then joins the broadcast.
+- Up to 30 minutes or 48 MB are kept, whichever is reached first. At 320 kbit/s
+  that is about 20 minutes. Nothing is written to disk, and closing the radio or
+  changing the station forgets it. So does the sleep timer, which also ends the
+  download.
+- If the station drops the connection, the app reconnects to the broadcast and
+  starts keeping anew.
+- Phones and tablets keep at most 32 MB (about 30 minutes at 128 kbit/s) and end
+  the download after 10 minutes of pause. Until then a paused station goes on
+  using data. iOS may put a paused app to sleep sooner; Play then continues with
+  what was kept, or joins the broadcast.
+
+Tried on 2026-12-14 on Ubuntu 24.04 with 40 random catalogue stations (ten each
+of MP3, AAC, AAC+ and HLS): 37 were kept at the broadcast's pace and could be
+read from 30 seconds back; the other three refused the connection.
+
+On Android, iOS and macOS the platform player hears the kept station through
+the app's loopback relay. This works for MP3, AAC and AAC+ stations. HLS stations
+stay with the platform player, which adapts their quality to the connection.
+So do Ogg, Opus and FLAC stations, and any the app cannot open itself. These
+play as before and cannot be rewound there.
+
+Tried on 2026-12-14 with AVPlayer on macOS and six catalogue stations (two MP3,
+four AAC or AAC+): each played from 20 seconds back, with titles. CI repeats a pause and a rewind with
+an MP3 and an AAC test station on an Android emulator and an iOS simulator. A
+physical phone, AirPlay and a car remain to be tried.
+
 ## Windows and Linux
 
 The native decoder plays MP3, AAC and AAC+ stations through the app's
@@ -156,29 +191,6 @@ already have (`gstreamer1.0-libav` on Debian and Ubuntu). Without it, the app
 names the package to install; MP3 stations play regardless.
 
 Ogg streams are not supported, and the app says so.
-
-### Pause and rewind
-
-On Windows and Linux the app keeps the last part of the station you are
-listening to, in memory only (`lib/services/radio/live_recording.dart`):
-
-- The radio card has **Back 30 seconds** and, once you are behind,
-  **Forward 30 seconds** and **Back to live**. It shows how far behind you are.
-- Pause keeps receiving, and Play continues where you paused. After 30 minutes
-  of pause the download ends; Play then joins the broadcast.
-- Up to 30 minutes or 48 MB are kept, whichever is reached first. At 320 kbit/s
-  that is about 20 minutes. Nothing is written to disk, and closing the radio or
-  changing the station forgets it. So does the sleep timer, which also ends the
-  download.
-- If the station drops the connection, the app reconnects to the broadcast and
-  starts keeping anew.
-
-Tried on 2026-12-14 on Ubuntu 24.04 with 40 random catalogue stations (ten each
-of MP3, AAC, AAC+ and HLS): 37 were kept at the broadcast's pace and could be
-read from 30 seconds back; the other three refused the connection.
-
-Android, iOS and macOS use the platform player, which keeps nothing: there,
-Pause stops the station as before.
 
 ### HLS
 
@@ -301,6 +313,6 @@ non-HTTP(S) locators and locators with embedded credentials.
 - A generated live fixture that disconnects and resumes, exercised on each
   device target. The reconnect policy is covered by unit tests in
   `test/radio_playback_test.dart`.
-- A seekable live window (time-shift), enabled only when one really exists.
+- Rewinding HLS stations on Android, iOS and macOS.
 - Device evidence for AirPlay 2 routing, the radio card picker and the
   separate live player under each portable processor.

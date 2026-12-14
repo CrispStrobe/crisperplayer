@@ -1,0 +1,77 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+/// A radio station on this device, broadcasting silence at its real pace after
+/// a head start of [burst].
+class FakeStation {
+  FakeStation._(this._server, this._frame, this._type, this.burst) {
+    _server.listen((r) => _broadcast(r).catchError((Object _) {}));
+  }
+
+  static Future<FakeStation> mp3({Duration burst = _burst}) =>
+      _open(mp3Frame, 'audio/mpeg', burst);
+  static Future<FakeStation> aac({Duration burst = _burst}) =>
+      _open(aacFrame, 'audio/aac', burst);
+
+  /// Sends something that is neither MP3 nor AAC.
+  static Future<FakeStation> other() =>
+      _open(Uint8List(1000)..setAll(0, 'OggS'.codeUnits), 'audio/ogg', _burst);
+
+  static const _burst = Duration(seconds: 12);
+  static Future<FakeStation> _open(
+    Uint8List frame,
+    String type,
+    Duration burst,
+  ) async => FakeStation._(
+    await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+    frame,
+    type,
+    burst,
+  );
+
+  /// 1,152 silent samples: MPEG-1 Layer III, 128 kbit/s, 44.1 kHz, stereo.
+  static final mp3Frame = Uint8List(417)..setAll(0, [0xff, 0xfb, 0x90, 0]);
+
+  /// 1,024 silent samples: AAC-LC in ADTS, 44.1 kHz, stereo.
+  static final aacFrame = Uint8List.fromList([
+    0xff, 0xf1, 0x50, 0x80, 0x02, 0x1f, 0xfc, //
+    0x21, 0x00, 0x49, 0x90, 0x02, 0x19, 0x00, 0x23, 0x80,
+  ]);
+
+  final HttpServer _server;
+  final Uint8List _frame;
+  final String _type;
+  final Duration burst;
+  int listeners = 0;
+
+  Uri get url => Uri.parse('http://127.0.0.1:${_server.port}/live');
+
+  Future<void> _broadcast(HttpRequest request) async {
+    listeners++;
+    // ignore: close_sinks, it broadcasts until the listener leaves.
+    final response = request.response
+      ..bufferOutput = false
+      ..headers.set('content-type', _type);
+    final age = Stopwatch()..start();
+    final samples = _frame.length == 417 ? 1152 : 1024;
+    var sent = 0;
+    try {
+      while (true) {
+        final due =
+            (age.elapsed + burst).inMicroseconds * 44100 ~/ 1000000 ~/ samples;
+        final part = BytesBuilder(copy: false);
+        for (; sent < due; sent++) {
+          part.add(_frame);
+        }
+        response.add(part.takeBytes());
+        await response.flush();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    } finally {
+      listeners--;
+    }
+  }
+
+  Future<void> close() => _server.close(force: true);
+}

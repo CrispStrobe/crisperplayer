@@ -17,7 +17,8 @@ def main():
     try:
         subprocess.run(['xcrun', 'simctl', 'boot', simulator], check=True)
         subprocess.run(['xcrun', 'simctl', 'bootstatus', simulator, '-b'], check=True)
-        for target in ['integration_test/app_test.dart', 'integration_test/browser_upload_test.dart']:
+        for target in ['integration_test/app_test.dart', 'integration_test/browser_upload_test.dart',
+                       'integration_test/live_rewind_test.dart']:
             subprocess.run(['flutter', 'test', target, '-d', simulator], check=True)
     finally:
         subprocess.run(['xcrun', 'simctl', 'shutdown', simulator], capture_output=True)

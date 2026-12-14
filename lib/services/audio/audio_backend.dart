@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:just_audio/just_audio.dart';
 
 import '../radio/live_recording.dart';
+import '../radio/live_rewinder.dart';
 
 import 'android_audio_effects.dart';
 import 'speed_processing.dart';
@@ -88,7 +89,7 @@ class JustAudioBackend
     implements
         AudioBackend,
         AudioEffectsBackend,
-        LiveStreamBackend,
+        LiveRewindBackend,
         RemoteStreamBackend {
   /// The long-form player for books and albums.
   final AudioPlayer player;
@@ -112,9 +113,14 @@ class JustAudioBackend
   String _equalizer = 'off';
   final bool _supportsSkipSilence;
 
-  JustAudioBackend(this.player, {AudioPlayer Function()? livePlayer})
-    : _livePlayerFactory = livePlayer,
-      _supportsSkipSilence = SpeedProcessing.supportsSkipSilence() {
+  /// With [keepLive], stations that send MP3 or AAC are kept for a while, so
+  /// that they can be paused and rewound.
+  JustAudioBackend(
+    this.player, {
+    AudioPlayer Function()? livePlayer,
+    this.keepLive = true,
+  }) : _livePlayerFactory = livePlayer,
+       _supportsSkipSilence = SpeedProcessing.supportsSkipSilence() {
     if (supportsAudioEffects) {
       _sessionSubscription = player.androidAudioSessionIdStream.listen((id) {
         unawaited(_effects.configure(id, _boostDb, _equalizer));
@@ -178,9 +184,64 @@ class JustAudioBackend
 
   @override
   bool get supportsLiveStreams => !kIsWeb;
+
+  final bool keepLive;
+
+  // A phone has less memory, and may pay for what it downloads in a pause.
+  late final _rewinder = LiveRewinder(
+    pauseLimit: _phone ? const Duration(minutes: 10) : null,
+    byteLimit: _phone ? 32 << 20 : null,
+    formatLimit: const Duration(seconds: 5),
+    connectionTimeout: const Duration(seconds: 8),
+  );
+  static bool get _phone => defaultTargetPlatform != TargetPlatform.macOS;
+
+  /// Stations that only the platform player itself can play.
+  final _unkept = <Uri>{};
+
   @override
-  Future<void> loadLive(Uri url, {bool hls = false}) async {
-    final source = hls ? HlsAudioSource(url) : AudioSource.uri(url);
+  LiveRecording? get recording => keepLive ? _rewinder.recording : null;
+  @override
+  Duration? get liveHeard =>
+      recording == null ? null : _rewinder.heard(position);
+  @override
+  void endRecording() {
+    if (keepLive) _rewinder.close();
+  }
+
+  @override
+  Future<void> loadLive(Uri url, {bool hls = false}) =>
+      loadLiveAt(url, null, hls: hls);
+
+  /// HLS stays with the platform player, which adapts the quality to the
+  /// connection; so does everything that cannot be kept.
+  @override
+  Future<void> loadLiveAt(Uri url, Duration? at, {bool hls = false}) async {
+    if (keepLive &&
+        !hls &&
+        !url.path.toLowerCase().contains('.m3u8') &&
+        !_unkept.contains(url)) {
+      try {
+        final local = await _rewinder
+            .open(url, at)
+            .timeout(const Duration(seconds: 12));
+        await _playLive(AudioSource.uri(local));
+        return;
+      } on LiveOpeningCancelled {
+        rethrow;
+      } on PlayerInterruptedException {
+        rethrow;
+      } on FormatException {
+        _unkept.add(url);
+      } on Object {
+        // Perhaps only this time; the platform player may manage.
+      }
+    }
+    endRecording();
+    await _playLive(hls ? HlsAudioSource(url) : AudioSource.uri(url));
+  }
+
+  Future<void> _playLive(AudioSource source) async {
     final factory = _livePlayerFactory;
     if (factory == null) {
       await player.setAudioSource(source);
@@ -281,6 +342,7 @@ class JustAudioBackend
 
   @override
   Future<void> dispose() async {
+    if (keepLive) _rewinder.dispose();
     await _sessionSubscription?.cancel();
     for (final subscription in _forwarding) {
       await subscription.cancel();

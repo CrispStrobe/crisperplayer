@@ -8,6 +8,8 @@ import 'package:crisperplayer/services/radio/live_recording.dart';
 import 'package:crisperplayer/services/server/stream_proxy.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_station.dart';
+
 const _root = 'packages/crisper_audio/test/fixtures';
 final _aac = File('$_root/stereo_lc.aac').readAsBytesSync();
 
@@ -220,5 +222,71 @@ void main() {
         isA<HttpException>().having((e) => e.message, 'why', contains('403')),
       ),
     );
+  });
+
+  test('the format is known from the first frames, and only then', () {
+    final noise = Uint8List.fromList([
+      for (var i = 0, x = 7; i < 60000; i++)
+        (x = (x * 1103515245 + 12345) & 0x7fffffff) >> 16 & 0xff,
+    ]);
+    Uint8List times(Uint8List frame, int n) =>
+        Uint8List.fromList([for (var i = 0; i < n; i++) ...frame]);
+    expect(LiveFrames.typeOf(noise), isNull);
+    expect(LiveFrames.typeOf(times(FakeStation.mp3Frame, 2)), isNull);
+    // Stations are joined in the middle of a frame.
+    expect(
+      LiveFrames.typeOf(times(FakeStation.mp3Frame, 5).sublist(100)),
+      'audio/mpeg',
+    );
+    expect(
+      LiveFrames.typeOf(times(FakeStation.aacFrame, 5).sublist(5)),
+      'audio/aac',
+    );
+    expect(LiveFrames.typeOf(_aac), 'audio/aac');
+  });
+
+  test('a station that ended is not worth its last seconds', () async {
+    final source = StreamController<LiveAudio>();
+    final recording = LiveRecording.of(source.stream);
+    addTearDown(recording.close);
+    for (var i = 0; i < 10; i++) {
+      source.add((audio: _aac, title: null));
+    }
+    await pumpEventQueue();
+    final late = recording.end - const Duration(seconds: 5);
+    expect(recording.keeps(late), isTrue);
+    await source.close();
+    await pumpEventQueue();
+    expect(recording.done, isTrue);
+    expect(recording.keeps(late), isFalse);
+    expect(recording.keeps(const Duration(seconds: 5)), isTrue);
+    expect(recording.keeps(recording.end), isFalse);
+  });
+
+  test('a pause ends the download after its own limit', () async {
+    final source = StreamController<LiveAudio>();
+    addTearDown(source.close);
+    final recording = LiveRecording.of(
+      source.stream,
+      pauseLimit: const Duration(milliseconds: 50),
+    );
+    expect(source.hasListener, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(recording.done, isTrue);
+    expect(source.hasListener, isFalse);
+  });
+
+  test('the relay opens a new door when its own was taken', () async {
+    final first = await StreamProxy.instance.register(
+      Uri.parse('http://radio.example/a'),
+      const {},
+    );
+    await StreamProxy.instance.loseSocketForTesting();
+    final second = await StreamProxy.instance.register(
+      Uri.parse('http://radio.example/b'),
+      const {},
+    );
+    expect(second.port, isNot(first.port));
+    (await Socket.connect('127.0.0.1', second.port)).destroy();
   });
 }

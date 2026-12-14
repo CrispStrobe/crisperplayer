@@ -4000,7 +4000,7 @@
     {
       "package": "crisperplayer",
       "path": ".github/workflows/ci.yml",
-      "sha256": "e9901a71a37056c7f5d0ce8482440844e769a4ba3b796af436af9a6418c31e5b",
+      "sha256": "d9811a6c9cbc190cb333b6af45b2e367933401fa5bb4b85468e3ac967d04925c",
       "platforms": [
         "android"
       ]

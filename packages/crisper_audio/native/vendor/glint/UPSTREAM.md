@@ -21,7 +21,8 @@ The host uses the separate `../../glint_bridge.cpp` bounded-frame ABI.
 The AAC patch bounds scalefactor-band and spectral-escape indices, rejects
 invalid TNS lengths, incomplete channel data, multi-block ADTS and unsupported
 fill extensions (including HE-AAC SBR), and moves the global PNS random state
-into each decoder. The bridge seeds PNS by absolute packet ordinal so seeks
+into each decoder. A core-only mode, used for live radio alone, skips SBR and
+dynamic range data instead of rejecting it. The bridge seeds PNS by absolute packet ordinal so seeks
 and concurrent waveform probes produce consistent noise without sharing
 mutable stream state. PNS describes energy rather than a prescribed waveform;
 this does not claim bit-identical output to another decoder.

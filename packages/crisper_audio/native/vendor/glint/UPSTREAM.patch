@@ -86,7 +86,7 @@
                                              int mant = static_cast<int>(
                                                  br.get(n1 + 4));
                                              int a = (1 << (n1 + 4)) + mant;
-@@ -820,10 +829,18 @@
+@@ -820,10 +829,22 @@
  
              is_cpe_ms_ = (cpe && common && ms_mask_present_) ? 1 : 0;
              decoded_ch += nch;
@@ -101,39 +101,47 @@
 +                const int extension = first_byte >> 4;
 +                // SBR (13/14), PS via SBR, dynamic range and unknown extension
 +                // syntax must not silently become incomplete LC-only output.
-+                if (extension != 0 && extension != 1) return -4;
++                // In core-only mode the caller asked for exactly that, and
++                // SBR (13/14) and dynamic range (11) data is skipped.
++                const bool skippable =
++                    core_only_ && (extension == 11 || extension == 13 || extension == 14);
++                if (extension != 0 && extension != 1 && !skippable) return -4;
 +                for (int i = 1; i < cnt; i++) br.get(8);
 +            }
          } else {
              // LFE(3)/DSE(4)/PCE(5)/CCE(2): not emitted by glint.
              return -2;
-@@ -832,6 +849,8 @@
-             // consume until END if more elements, else break
+@@ -833,6 +854,8 @@
          }
      }
-+
-+    if (br.overrun || !saw_end || decoded_ch != channels_) return -3;
  
++    if (br.overrun || !saw_end || decoded_ch != channels_) return -3;
++
      // ---- reconstruct: inverse-quant, M/S, TNS, filterbank ----
      for (int ch = 0; ch < channels_ && ch < 2; ch++) inverse_quant(ch);
+ 
 --- a/src/aac_decoder.hpp
 +++ b/src/aac_decoder.hpp
-@@ -29,6 +29,9 @@
+@@ -29,6 +29,12 @@
  public:
      void init();
  
 +    // Crisper: reproducible, independent PNS state for seekable playback.
 +    void set_noise_seed(uint32_t seed) { pns_state_ = seed ? seed : 1u; }
 +
++    // Crisper: decode the AAC-LC core of HE-AAC frames, ignoring SBR.
++    void set_core_only(bool on) { core_only_ = on; }
++
      // Decode one ADTS frame at data[0]. Returns samples per channel
      // (1024) written to pcm (interleaved ±1.0), or a negative error.
      int decode_frame(const uint8_t* data, int len, float* pcm,
-@@ -52,6 +55,8 @@
+@@ -52,6 +58,9 @@
  
  private:
      int decode_ics(int ch, bool common_window);
 +    double pns_rand();
 +    uint32_t pns_state_ = 0x1234567u;
++    bool core_only_ = false;
      void dequant_band(int ch, int bk, int sf, int i0, int i1);
      void inverse_quant(int ch);
      void deinterleave_short(int ch);

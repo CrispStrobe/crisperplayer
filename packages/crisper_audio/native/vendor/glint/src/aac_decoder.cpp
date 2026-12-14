@@ -838,7 +838,11 @@ int AacDecoder::decode_frame(const uint8_t* data, int len, float* pcm,
                 const int extension = first_byte >> 4;
                 // SBR (13/14), PS via SBR, dynamic range and unknown extension
                 // syntax must not silently become incomplete LC-only output.
-                if (extension != 0 && extension != 1) return -4;
+                // In core-only mode the caller asked for exactly that, and
+                // SBR (13/14) and dynamic range (11) data is skipped.
+                const bool skippable =
+                    core_only_ && (extension == 11 || extension == 13 || extension == 14);
+                if (extension != 0 && extension != 1 && !skippable) return -4;
                 for (int i = 1; i < cnt; i++) br.get(8);
             }
         } else {

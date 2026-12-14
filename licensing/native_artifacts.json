@@ -492,12 +492,12 @@
       "evidence": [
         {
           "path": "packages/crisper_audio/native/vendor/glint/UPSTREAM.json",
-          "sha256": "f9360f99d78ca807531cb26ff53ee15a1a2ad1277e752d5a4d0ba2ed77ea8e51",
+          "sha256": "8739749f20694067a835349d0eaae23793f80a8d264b7f1ac12348ffbd29d758",
           "note": "Exact original/current file hashes, upstream commit and local patch identity; separately checked by audit_native_audio.py."
         },
         {
           "path": "packages/crisper_audio/native/vendor/glint/UPSTREAM.md",
-          "sha256": "9167a28c44a2e5d6e2396861138a5caf39fd7d744110b39b4c72b8d5a7f6755c",
+          "sha256": "12dd0f5d030a9a5275863d48b505cfedcf3037c5aceafde097dfc8fbcc6a861c",
           "note": "Selected codec scope, local modifications and reproducible Apache AAC-table source treatment."
         },
         {

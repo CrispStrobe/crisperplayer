@@ -132,7 +132,7 @@ reconnecting) while radio plays. The same operations are available as
 | --- | --- | --- |
 | Android | yes | Media3/ExoPlayer through just_audio |
 | iOS, macOS | yes | AVPlayer through just_audio. With an optional portable speed processor selected, radio uses a second, standard player, because those processors read downloaded files only. |
-| Windows, Linux | yes | Native decoder: MP3 and AAC-LC stations ([limits](#windows-and-linux)) |
+| Windows, Linux | yes | Native decoder: MP3, AAC-LC and the core of AAC+ stations ([limits](#windows-and-linux)) |
 
 Apple builds set `NSAllowsArbitraryLoadsForMedia` so that plain-HTTP stations
 can play. This exception covers AVFoundation media loads only, not other app
@@ -147,11 +147,13 @@ reached. It never blocks on a quiet station: Stop is immediate and also ends
 the download. A station that sends nothing for 10 seconds counts as dropped,
 and the usual automatic reconnect takes over.
 
-Not supported, each with a message that says so:
+**AAC+ (HE-AAC)** stations, about one in eight in the bundled catalogue, play
+their AAC-LC core: the decoder has no SBR, so the treble above roughly
+8–11 kHz is missing, and stations using parametric stereo are mono. Book files
+with SBR are still refused rather than played with reduced quality.
 
-- **AAC+ (HE-AAC)**, about one in eight stations of the bundled catalogue.
-  The decoder has no SBR; playing only the core layer would sound dull.
-- **HLS** (`.m3u8`) stations, about 7%, and Ogg streams.
+Not supported, with a message that says so: **HLS** (`.m3u8`) stations, about
+7%, and Ogg streams.
 
 Very old SHOUTcast servers that answer `ICY 200 OK` instead of HTTP are
 refused by the relay's HTTP client.

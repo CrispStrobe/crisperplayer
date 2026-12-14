@@ -28,12 +28,12 @@
     {
       "path": "src/aac_decoder.cpp",
       "upstream_sha256": "ad0062b6c58368fb9dd007ab4a9107070abba1abfd70e7e98a62d3aaa590a34e",
-      "vendored_sha256": "40529083556a2370834108b623c4665f91d37acccc2720fda7962b42e5019ddc"
+      "vendored_sha256": "7d41f867457c9b36efe186e62e10cf287256d62d7bdea01dc29215d535e1b53f"
     },
     {
       "path": "src/aac_decoder.hpp",
       "upstream_sha256": "8a69e6345cf59dc9b36723e74a9aaf12a346f4694016e030bb3fad3d1b48e7b7",
-      "vendored_sha256": "34b218fd358923d3d2eba47120247c8b457a4f0d585b7a6231dca0926ee74df6"
+      "vendored_sha256": "f4a8ccdc684a288d1524e1e7d0fa93dfbc49a3078bc66d3e1d5103701e4d3a0d"
     },
     {
       "path": "src/aac_tables.hpp",
@@ -57,7 +57,7 @@
     }
   ],
   "patch_file": "UPSTREAM.patch",
-  "patch_sha256": "3e1ae8402e9a4657f03df6b6b5c9e5a64ba74c2c52096006c0b29df96b16bb91",
+  "patch_sha256": "e63acd67842396fb68a3e7cc7a3f1988f11cae023b77c517375db28bd3dd9fe4",
   "source_scope": "MPEG-1/2/2.5 Layer III, AAC-LC, and bounded native FLAC frame decoders plus required tables; no encoders, CLI, WASM, resampler, Opus, or Vorbis. The upstream FLAC whole-file helper is excluded with CRISPER_FLAC_FRAME_ONLY.",
   "provenance_caveat": "The current AAC tables are regenerated only from pinned, hash-verified Apache-2.0 vo-aacenc inputs, with complete source notices; all numerical initializers and the C++ body match Glint originals. A separate exact historical vo-aacenc/FFmpeg reconstruction establishes reproducing revisions, not the original invocation. This scoped source record does not assert whole-product distribution approval.",
   "selected_license_expression": "MIT AND Apache-2.0",

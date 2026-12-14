@@ -256,6 +256,37 @@ int find(List<double> pcm, List<double> window) {
   return -1;
 }
 
+/// The ADTS stream [aac] with an SBR fill element in front of each frame's
+/// audio, as an AAC+ station sends it (the payload itself is arbitrary).
+Uint8List withSbr(Uint8List aac) {
+  final out = BytesBuilder();
+  for (var at = 0; at + 7 <= aac.length;) {
+    final size =
+        ((aac[at + 3] & 3) << 11) | (aac[at + 4] << 3) | (aac[at + 5] >> 5);
+    final bits = StringBuffer('110'); // ID_FIL
+    const payload = [0xd5, 0x12, 0x34, 0xff, 0x00]; // EXT_SBR_DATA = 13
+    bits.write(payload.length.toRadixString(2).padLeft(4, '0'));
+    for (final b in [...payload, ...aac.sublist(at + 7, at + size)]) {
+      bits.write(b.toRadixString(2).padLeft(8, '0'));
+    }
+    final text = '$bits'.padRight((bits.length + 7) ~/ 8 * 8, '0');
+    final body = [
+      for (var i = 0; i < text.length; i += 8)
+        int.parse(text.substring(i, i + 8), radix: 2),
+    ];
+    final total = 7 + body.length;
+    final header = aac.sublist(at, at + 7);
+    header[3] = (header[3] & 0xfc) | (total >> 11);
+    header[4] = (total >> 3) & 0xff;
+    header[5] = ((total & 7) << 5) | (header[5] & 0x1f);
+    out
+      ..add(header)
+      ..add(body);
+    at += size;
+  }
+  return out.takeBytes();
+}
+
 void main() {
   late FakeStation station;
   tearDown(() => station.stop());
@@ -316,6 +347,18 @@ void main() {
     },
     skip: skipNative,
   );
+
+  test('an AAC+ station plays its AAC core exactly', () async {
+    final plain = File(fixture('stereo_lc.aac')).readAsBytesSync();
+    station = FakeStation(plain);
+    final lc = await listen(await station.start());
+    await station.stop();
+    station = FakeStation(withSbr(plain));
+    final plus = await listen(await station.start());
+    expect(lc.format, 'aac-adts-live');
+    expect(plus.format, 'aac-plus-core-live');
+    expect(plus.pcm, lc.pcm);
+  }, skip: skipNative);
 
   test('a quiet station returns nothing without blocking or ending', () async {
     final bytes = File(fixture('stereo_lc.aac')).readAsBytesSync();

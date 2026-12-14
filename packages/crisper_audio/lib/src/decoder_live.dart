@@ -129,7 +129,11 @@ final class _LiveDecoder implements LivePcmDecoder {
   @override
   int get positionFrames => _position;
   @override
-  String get format => _format.codec == 1 ? 'mp3-live' : 'aac-adts-live';
+  String get format => _format.codec == 1
+      ? 'mp3-live'
+      : _coreOnly
+      ? 'aac-plus-core-live'
+      : 'aac-adts-live';
   @override
   String? get title => _stream.title;
   @override
@@ -160,6 +164,13 @@ final class _LiveDecoder implements LivePcmDecoder {
     return written;
   }
 
+  // Bridge values: its error for SBR data, and its codec that skips it.
+  static const _sbrRefused = -4, _aacCoreOnly = 3;
+  bool _coreOnly = false;
+
+  int _decodeFrame(int bytes) =>
+      _decode(_context, _compressed, bytes, _pcm, _info, _packet);
+
   /// Decodes the next frame; false when none is complete yet.
   bool _next() {
     while (true) {
@@ -181,23 +192,20 @@ final class _LiveDecoder implements LivePcmDecoder {
       final input = _compressed.asTypedList(h.bytes);
       input.setRange(0, h.bytes, _stream.peek(h.bytes));
       _stream.skip(h.bytes);
-      final frames = _decode(
-        _context,
-        _compressed,
-        h.bytes,
-        _pcm,
-        _info,
-        _packet++,
-      );
+      var frames = _decodeFrame(h.bytes);
+      if (frames == _sbrRefused && !_coreOnly) {
+        // AAC+ (HE-AAC): play its AAC-LC core, without the upper treble.
+        _destroy(_context);
+        _context = _create(_aacCoreOnly);
+        if (_context == nullptr) {
+          throw StateError('Cannot allocate Glint decoder');
+        }
+        _coreOnly = true;
+        frames = _decodeFrame(h.bytes);
+      }
+      _packet++;
       if (frames < 0 || (frames != 0 && frames != h.frames)) {
         _badFrames++;
-        // The bridge's code for an SBR extension in an AAC frame.
-        if (frames == -4 && _badFrames >= 3) {
-          throw const FormatException(
-            'This station uses AAC+ (HE-AAC), which direct playback does not '
-            'support',
-          );
-        }
         if (_badFrames > 100) {
           throw const FormatException('The station stream is corrupt');
         }

@@ -68,7 +68,8 @@ about 1 MiB), removes chunked coding and ICY blocks, and dates each
 a matching header and skips corrupt frames, up to 100 in a row. Snapshots
 report `live`, `title` and no duration; seeking is refused and speed is 1. A
 synchronous socket cannot distinguish a quiet peer from a closed one, so 10
-silent seconds end the stream. HE-AAC and HLS are refused by name.
+silent seconds end the stream. HE-AAC plays its AAC-LC core, reported as
+`aac-plus-core-live`; HLS is refused by name.
 `test/live_stream_test.dart` covers these against a local station.
 
 ## Native output contract

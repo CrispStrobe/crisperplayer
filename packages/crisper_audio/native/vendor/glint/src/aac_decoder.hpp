@@ -32,6 +32,9 @@ public:
     // Crisper: reproducible, independent PNS state for seekable playback.
     void set_noise_seed(uint32_t seed) { pns_state_ = seed ? seed : 1u; }
 
+    // Crisper: decode the AAC-LC core of HE-AAC frames, ignoring SBR.
+    void set_core_only(bool on) { core_only_ = on; }
+
     // Decode one ADTS frame at data[0]. Returns samples per channel
     // (1024) written to pcm (interleaved ±1.0), or a negative error.
     int decode_frame(const uint8_t* data, int len, float* pcm,
@@ -57,6 +60,7 @@ private:
     int decode_ics(int ch, bool common_window);
     double pns_rand();
     uint32_t pns_state_ = 0x1234567u;
+    bool core_only_ = false;
     void dequant_band(int ch, int bk, int sf, int i0, int i1);
     void inverse_quant(int ch);
     void deinterleave_short(int ch);

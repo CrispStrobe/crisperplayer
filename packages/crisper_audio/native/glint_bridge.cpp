@@ -27,7 +27,7 @@ void initialize_tables() {
 }
 
 extern "C" void* ca_glint_create(int32_t codec) {
-    if (codec != 1 && codec != 2) return nullptr;
+    if (codec < 1 || codec > 3) return nullptr;
     try {
         std::call_once(tables_ready, initialize_tables);
         auto c = std::make_unique<Context>();
@@ -38,6 +38,7 @@ extern "C" void* ca_glint_create(int32_t codec) {
         } else {
             c->aac = std::make_unique<glint::aac::AacDecoder>();
             c->aac->init();
+            c->aac->set_core_only(codec == 3);
         }
         return c.release();
     } catch (...) {

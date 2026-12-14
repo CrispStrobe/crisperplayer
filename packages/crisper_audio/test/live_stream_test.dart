@@ -341,7 +341,8 @@ void main() {
       // Twice the core rate, and stereo even from a mono core (v2).
       expect(read.format, 'aac-plus-live');
       expect((read.sampleRate, read.channels), (44100, 2));
-      expect(read.pcm.length / 2 / 44100, inInclusiveRange(3.5, 4.4));
+      // Nothing is lost, not even what the decoder holds at the end.
+      expect(read.pcm.length / 2 / 44100, inInclusiveRange(3.9, 4.4));
       for (final (channel, hz) in [(0, 740.0), (1, 1260.0)]) {
         final power = tone(read.pcm, channel, hz);
         expect(power, greaterThan(5 * tone(read.pcm, channel, hz - 10)));

@@ -82,8 +82,9 @@ final class _SystemAac {
   static const _needInput = 0, _ended = -1;
   static const _capacity = 16384;
 
-  /// Packets a decoder may hold back before it must have answered.
-  static const _lookahead = 8;
+  /// How far the packets sent may run ahead of the audio received before the
+  /// decoder is waited for. A decoder on its own threads answers late.
+  static const _lookahead = 8 * 1024;
 
   final int coreRate, channels;
 
@@ -101,14 +102,16 @@ final class _SystemAac {
   Pointer<Uint8> _packet = nullptr;
   Pointer<Float> _pcm = nullptr;
   Pointer<_AacInfo> _info = nullptr;
-  int _unanswered = 0;
+
+  /// In core frames: the end of the packets sent, and of the audio received.
+  int _sentEnd = 0, _receivedEnd = 0;
   bool _finishing = false, ended = false;
 
   /// Starts over, without any history.
   void reset() {
     if (_context != nullptr) _destroy(_context);
     _context = nullptr;
-    _unanswered = 0;
+    _sentEnd = _receivedEnd = 0;
     _finishing = ended = false;
     final config = _config();
     _packet.asTypedList(config.length).setAll(0, config);
@@ -137,15 +140,20 @@ final class _SystemAac {
   /// The next decoded block, or null when more packets are needed or, with
   /// [ended], nothing is left.
   _AacBlock? receive() {
+    final ahead = _sentEnd - _receivedEnd;
     final frames = _receive(
       _context,
       _pcm,
       _capacity,
       _info,
-      _finishing || _unanswered >= _lookahead ? 1 : 0,
+      _finishing
+          ? 5000
+          : ahead >= _lookahead
+          ? 500
+          : 0,
     );
     if (frames == _needInput) {
-      if (_finishing || _unanswered >= _lookahead * 4) {
+      if (_finishing || ahead >= _lookahead * 4) {
         throw const FormatException('The system AAC decoder does not answer');
       }
       return null;
@@ -155,7 +163,11 @@ final class _SystemAac {
       return null;
     }
     if (frames < 0) throw FormatException(_reason());
-    _unanswered = 0;
+    final end = _info.ref.firstFrame + frames;
+    _receivedEnd = math.max(
+      _receivedEnd,
+      end * coreRate ~/ _info.ref.sampleRate,
+    );
     return (
       first: _info.ref.firstFrame,
       frames: frames,
@@ -174,7 +186,8 @@ final class _SystemAac {
     if (_send(_context, _packet, length, coreFrame) != 0) {
       throw FormatException(_reason());
     }
-    _unanswered++;
+    if (_sentEnd == 0) _receivedEnd = coreFrame;
+    _sentEnd = coreFrame + 1024;
   }
 
   void finish() {

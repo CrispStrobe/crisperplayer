@@ -45,7 +45,7 @@ public:
         finished_ = true;
         return 0;
     }
-    int32_t receive(float* pcm, int32_t capacity, ca_aac_info* info, bool) override {
+    int32_t receive(float* pcm, int32_t capacity, ca_aac_info* info, int32_t) override {
         const UInt32 packet = static_cast<UInt32>(1024 * scale_);
         if (capacity < static_cast<int32_t>(packet)) return CA_AAC_TOO_SMALL;
         if (queue_.empty() && !finished_) return CA_AAC_NEED_INPUT;

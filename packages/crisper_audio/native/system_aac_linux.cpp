@@ -163,9 +163,9 @@ public:
     int32_t finish() override {
         return gst().end_of_stream(source_) == 0 ? 0 : failed();
     }
-    int32_t receive(float* pcm, int32_t capacity, ca_aac_info* info, bool wait) override {
+    int32_t receive(float* pcm, int32_t capacity, ca_aac_info* info, int32_t wait_ms) override {
         void* sample = gst().try_pull_sample(sink_, 0);
-        for (int i = 0; !sample && wait && i < 100; ++i) {
+        for (; !sample && wait_ms > 0; wait_ms -= 50) {
             if (gst().is_eos(sink_)) return CA_AAC_ENDED;
             if (void* message = gst().bus_pop_filtered(bus_, kMessageError)) {
                 gst().mini_object_unref(message);

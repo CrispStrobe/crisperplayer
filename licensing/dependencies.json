@@ -362,7 +362,7 @@
         "MIT applies to the independent Dart/native host. Glint decoder originals and patches retain MIT; AAC is decoded by the operating system and none is bundled. Miniaudio and the four-engine DSP closure retain their separate native identities and notices. Target artifact reviews remain unresolved; the package-level grant does not approve them.",
         "Windows/Linux replace the media_kit/libmpv runtime with a bounded Dart worker, Glint frame decoding and native PCM output. Apple/Android continue using existing platform adapters."
       ],
-      "source_tree_sha256": "fce33c99aebae74d5fb383edd81af071289726d713491a82e7787b9f61e2d63a"
+      "source_tree_sha256": "0a2113eee1e30540f60025ef14ad5ccfc7c0eadbf7927a7abdaf4ad854e250f2"
     },
     {
       "name": "crisperplayer",
@@ -3491,7 +3491,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder_aac.dart",
-      "sha256": "72a7b5bc0ec102c14f6d2218bb977aef4f094d3d5bd9c05b77ec0f790cf5823b",
+      "sha256": "b467599ce886727e3e6340d00cb668699f2d1b7d013496110352bcb331409d10",
       "platforms": [
         "linux",
         "windows"
@@ -3518,7 +3518,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder_live.dart",
-      "sha256": "ef7e43100d91a0e832d786a1f9666b853e7dfc46c2967d96ea7eb4574fd4cda5",
+      "sha256": "1612e67ddc2a8b30b6f7b4a86ff04a8e7826da56ade5a0f82e97962302abea82",
       "platforms": [
         "linux",
         "windows"
@@ -3734,7 +3734,7 @@
     {
       "package": "crisper_audio",
       "path": "native/system_aac.cpp",
-      "sha256": "43867cd83ec1277799a7a9dcb5e8e635a27a55e8111438cd1c66a632c1926bdd",
+      "sha256": "d94fed9f35ffd9fd2cccebaa7f861e6c37386b1e1edd6087bacb1924bfd0bee8",
       "platforms": [
         "linux",
         "windows"
@@ -3743,7 +3743,7 @@
     {
       "package": "crisper_audio",
       "path": "native/system_aac.h",
-      "sha256": "082e0de0c2699f4327ea7f00e3cc8a37c6981b61ad21cef38d05d53fa37e9f4f",
+      "sha256": "ab0f6af09d7065c53a738bc96bb6e4af0a89937d24c2ddb8dd7d6eba3b794bb4",
       "platforms": [
         "linux",
         "windows"
@@ -3752,7 +3752,7 @@
     {
       "package": "crisper_audio",
       "path": "native/system_aac_backend.h",
-      "sha256": "9ffe47a5e81dcf6479e46cf8d1d6daba30845c545c9ddc17b0fae51d2b9d36d6",
+      "sha256": "d4d882be5260e703e9fb80c1a186f8b335d787691ec0dae06ea4751db0598207",
       "platforms": [
         "linux",
         "windows"
@@ -3761,7 +3761,7 @@
     {
       "package": "crisper_audio",
       "path": "native/system_aac_linux.cpp",
-      "sha256": "0667f656f725567dea8979068c532b14368a39a46e15f3c81cd333f93eb1b304",
+      "sha256": "b91ccafa6cee0c23cd34ae31d8baab5dc1ec70e046d6e18bd2e75c3f3eddcb81",
       "platforms": [
         "linux"
       ]
@@ -3769,7 +3769,7 @@
     {
       "package": "crisper_audio",
       "path": "native/system_aac_windows.cpp",
-      "sha256": "8093d86976c099f25c9279a018680321fd21a36e8f4430c0a85842a14dc46639",
+      "sha256": "8822948dc1260895fc37047d9a384592553b9ea888e23f36015f17d9a69fabed",
       "platforms": [
         "windows"
       ]

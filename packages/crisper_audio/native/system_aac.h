@@ -40,10 +40,10 @@ CA_AAC_EXPORT int32_t ca_aac_send(void* context, const uint8_t* data,
 // No more input: the rest can be received.
 CA_AAC_EXPORT int32_t ca_aac_finish(void* context);
 // Copies the next decoded block (interleaved floats). Returns its frames, or
-// one of the codes above. With wait != 0 an asynchronous decoder is given
-// time to answer before CA_AAC_NEED_INPUT is returned.
+// one of the codes above. An asynchronous decoder is given up to wait_ms to
+// answer before CA_AAC_NEED_INPUT is returned.
 CA_AAC_EXPORT int32_t ca_aac_receive(void* context, float* pcm,
-    int32_t capacity_frames, ca_aac_info* info, int32_t wait);
+    int32_t capacity_frames, ca_aac_info* info, int32_t wait_ms);
 // The reason of the last failure on this thread; never NULL.
 CA_AAC_EXPORT const char* ca_aac_error(void);
 #ifdef __cplusplus

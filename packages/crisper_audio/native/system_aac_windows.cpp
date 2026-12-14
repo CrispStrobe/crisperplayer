@@ -116,7 +116,7 @@ public:
         return 0;
     }
 
-    int32_t receive(float* pcm, int32_t capacity, ca_aac_info* info, bool) override {
+    int32_t receive(float* pcm, int32_t capacity, ca_aac_info* info, int32_t) override {
         for (;;) {
             MFT_OUTPUT_STREAM_INFO stream{};
             if (FAILED(decoder_->GetOutputStreamInfo(0, &stream))) return failed();

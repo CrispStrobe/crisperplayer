@@ -257,7 +257,7 @@ final class _LiveDecoder implements LivePcmDecoder {
   }
 
   bool _nextAac(_SystemAac aac) {
-    while (true) {
+    while (!aac.ended) {
       try {
         final block = aac.receive();
         if (block != null) {
@@ -276,7 +276,12 @@ final class _LiveDecoder implements LivePcmDecoder {
           return true;
         }
         final h = _frame();
-        if (h == null) return false;
+        if (h == null) {
+          if (!_stream.closed) return false;
+          // The station ended: play what the decoder still holds.
+          aac.finish();
+          continue;
+        }
         final length = h.bytes - h.headerBytes;
         if (length > 0) {
           aac.send(
@@ -300,6 +305,7 @@ final class _LiveDecoder implements LivePcmDecoder {
         aac.reset();
       }
     }
+    return false;
   }
 
   @override

@@ -38,7 +38,8 @@ one block of at most 65,535 frames; larger compressed frames fail explicitly.
 
 ALAC, encrypted/fragmented MP4, multichannel audio, complex edit lists, Ogg Vorbis/Opus/Ogg-FLAC, unknown-length or 32-bit FLAC, and negative
 FLAC LPC shifts are outside this decoder's current scope. MP4 gapless trimming
-uses edit/sample timing; metadata present only in `iTunSMPB` is not applied.
+uses edit/sample timing or, without an edit list, an `iTunSMPB` tag whose numbers
+add up to the packets.
 Unsupported streams report an error. Apple/Android codec support is unchanged
 because those platforms use their own playback adapters.
 

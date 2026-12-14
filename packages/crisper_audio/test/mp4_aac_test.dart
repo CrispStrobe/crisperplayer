@@ -44,6 +44,7 @@ _Fixture _fixture(
   bool wideEdit = false,
   bool? selfContainedReference,
   bool duplicateConfig = false,
+  String? itunes,
   List<int> asc = const [0x12, 0x10],
   int packetFrames = 1024,
   List<int>? forcedOffsets,
@@ -147,6 +148,21 @@ _Fixture _fixture(
           ]),
         ]),
       ]),
+      if (itunes != null)
+        ..._box(
+          'udta',
+          _full(
+            'meta',
+            _box(
+              'ilst',
+              _box('----', [
+                ..._full('mean', 'com.apple.iTunes'.codeUnits),
+                ..._full('name', 'iTunSMPB'.codeUnits),
+                ..._box('data', [..._u32(1), ..._u32(0), ...itunes.codeUnits]),
+              ]),
+            ),
+          ),
+        ),
     ]);
   }
 
@@ -354,6 +370,39 @@ void main() {
       }
     });
   }
+
+  for (final (tag, trim, total) in [
+    (' 00000000 00000400 00000100 0000000000000B00 00000000', 1024, 2816),
+    // Does not add up to the packets, or is no tag at all.
+    (' 00000000 00000400 00000100 0000000000000B01 00000000', 0, 4096),
+    (' 00000000 FFFFFFFFFFFFFFFF 00000000 0000000000000B00', 0, 4096),
+    ('', 0, 4096),
+  ]) {
+    test('iTunSMPB "$tag" trims to $total frames', () {
+      final fixture = _fixture(directory, itunes: tag);
+      try {
+        final track = Mp4AacTrack.open(fixture.reader);
+        expect((track.trimStartFrames, track.totalFrames), (trim, total));
+      } finally {
+        fixture.close();
+      }
+    });
+  }
+
+  test('an edit list outranks iTunSMPB', () {
+    final fixture = _fixture(
+      directory,
+      trim: 512,
+      presentationFrames: 2000,
+      itunes: ' 00000000 00000400 00000100 0000000000000B00',
+    );
+    try {
+      final track = Mp4AacTrack.open(fixture.reader);
+      expect((track.trimStartFrames, track.totalFrames), (512, 2000));
+    } finally {
+      fixture.close();
+    }
+  });
 
   test('HE-AAC without a doubled rate is refused', () {
     final fixture = _fixture(directory, asc: [0x2a, 0x12, 0x08, 0x00]);

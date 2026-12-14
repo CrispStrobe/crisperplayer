@@ -268,6 +268,20 @@ final class Mp4AacTrack {
       totalFrames = presentation > BigInt.from(available)
           ? available
           : presentation.toInt();
+    } else if (_itunesTrim(r, movie)
+        case (:final start, :final end, :final frames)?) {
+      // The three must add up to all packets. That also tells whether they
+      // count frames of the core or, with HE-AAC, of what is played.
+      final sum = start + frames + end;
+      final scale = sum == sampleCount * 1024 ? rate ~/ config.rate : 1;
+      if (frames > 0 && sum * scale == timedFrames) {
+        trimStart = start * scale;
+        totalFrames = frames * scale;
+        // The tag leaves out that decoding HE-AAC adds 481 core frames.
+        if (sbr && trimStart + 962 + totalFrames <= timedFrames) {
+          trimStart += 962;
+        }
+      }
     }
     if (totalFrames <= 0) _invalid('empty audio presentation');
     final stco = children['stco'];
@@ -410,6 +424,44 @@ final class Mp4AacTrack {
     }
     return _invalid('sample has no chunk');
   }
+}
+
+/// The encoder's lead-in and padding from the `iTunSMPB` tag that Apple's
+/// encoders write instead of an edit list. Null without a readable one.
+({int start, int end, int frames})? _itunesTrim(_Reader r, _Box movie) {
+  try {
+    final user = r.child(movie, 'udta');
+    final meta = user == null ? null : r.child(user, 'meta');
+    if (meta == null) return null;
+    for (final list in r.boxes(meta.data + 4, meta.end)) {
+      if (list.type != 'ilst') continue;
+      for (final item in r.children(list)) {
+        if (item.type != '----') continue;
+        final name = r.child(item, 'name'), data = r.child(item, 'data');
+        if (name == null ||
+            data == null ||
+            name.end - name.data != 12 ||
+            r.text(name.data + 4, 8, name.end) != 'iTunSMPB') {
+          continue;
+        }
+        final length = math.min(data.end - data.data - 8, 256);
+        final fields = r
+            .text(data.data + 8, length, data.end)
+            .trim()
+            .split(RegExp(r'\s+'));
+        if (fields.length < 4) return null;
+        final numbers = [
+          for (final field in fields.take(4)) int.tryParse(field, radix: 16),
+        ];
+        // Far above any recording, far below what could overflow.
+        if (numbers.any((n) => n == null || n < 0 || n > 1 << 40)) return null;
+        return (start: numbers[1]!, end: numbers[2]!, frames: numbers[3]!);
+      }
+    }
+  } on FormatException {
+    // A damaged tag must not stop the recording.
+  }
+  return null;
 }
 
 Never _invalid(String reason) =>

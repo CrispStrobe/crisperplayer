@@ -65,7 +65,8 @@ CRC-validated frame seeking.
 
 AAC-LC and HE-AAC v1/v2 play. This is not general MP4 support: xHE-AAC, ALAC,
 encryption, fragmented MP4, multichannel audio and complex edit lists are
-rejected explicitly. MP4 `iTunSMPB`-only gapless metadata is not applied.
+rejected explicitly. MP4 `iTunSMPB`
+gapless metadata is applied when there is no edit list.
 Ogg Vorbis/Opus/Ogg-FLAC, unknown-length or 32-bit FLAC and negative FLAC LPC
 shifts remain unsupported. Consult the package README for the complete scope
 and resource limits. Unsupported formats report an error.

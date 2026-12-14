@@ -30,7 +30,7 @@ connected (also if the connection was removed and added again).
 | Android | just_audio / Media3 | Yes |
 | iOS, macOS, standard speed processor | just_audio / AVQueuePlayer | Yes |
 | iOS, macOS, portable speed processor | Portable engine (files only) | No: download, or choose a standard processor |
-| Windows, Linux | Native pipeline, bounded network reader | Yes for M4B/M4A, FLAC and WAV; MP3/AAC files: download ([details](#windows-and-linux)) |
+| Windows, Linux | Native pipeline, bounded network reader | Yes for M4B/M4A, FLAC, WAV and constant-bitrate MP3; other MP3 and raw AAC files: download ([details](#windows-and-linux)) |
 
 `crisperplayer status` reports `streaming` and `canStream`. The chosen speed
 processor is never switched silently; a backend that cannot stream says so.
@@ -44,9 +44,9 @@ out of URLs. Every remote URL goes through it, so TLS and stalled servers
 are handled there; the decoder itself only reads plain HTTP from
 `127.0.0.1`.
 
-- **Starts and seeks without downloading.** A miss fetches the needed
-  64 KiB block and the next seven in one request on a kept-alive connection.
-  A seek costs one request. In the tests, starting ten minutes of audio read
+- **Starts and seeks without downloading.** Data is read in 64 KiB blocks on a
+  kept-alive connection, reading further ahead (up to eight blocks a request)
+  the longer playback runs on. In the tests, starting ten minutes of audio read
   under 5% of the file, as did a seek to 90%.
 - **Bounded.** At most 8 MiB of the recording is held per track; the oldest
   blocks are dropped first. A test plays a whole recording through a 1 MiB
@@ -58,11 +58,21 @@ are handled there; the decoder itself only reads plain HTTP from
   growing pauses, and then reported as an error rather than silence. The
   relay ends a response when the server sends nothing for 20 seconds, so a
   stalled server becomes a retry, not a hang.
-- **Formats.** M4B/M4A/MP4 (AAC-LC, `moov` anywhere in the file), FLAC and
-  WAV. MP3 and ADTS AAC need every frame header read to build their seek
-  index, which over a network means a whole download first; they are refused
-  with a message to download the book instead. A server that ignores range
+- **Formats.** M4B/M4A/MP4 (AAC-LC, `moov` anywhere in the file), FLAC, WAV
+  and MP3 with a constant bitrate. For MP3 the position of every frame is
+  computed, then checked against the stream at three points and at its exact
+  end. If they do not match (a variable bitrate, joined files) the book must be
+  downloaded: the coarse seek table in such files would shift resume points
+  and bookmarks. Raw ADTS AAC files must be downloaded too. A server that ignores range
   requests can start a track but cannot seek in it.
+
+The relay remembers where a redirect led and asks the original address again
+when that one stops working.
+
+Tried on 2026-12-14 on Ubuntu 24.04 through PulseAudio (a virtual output):
+ten LibriVox chapters from archive.org opened in 2–4 seconds and seeked in
+1–3, with the durations the archive lists. To try a server or an output
+device without the app, use `tool/native_play.dart`.
 
 ## Servers
 

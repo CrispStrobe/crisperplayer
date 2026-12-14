@@ -83,9 +83,9 @@ class _Retry implements Exception {
 /// A seekable HTTP resource read through `Range` requests on one keep-alive
 /// connection, with a bounded block cache.
 ///
-/// At most [bufferLimit] bytes are held. A miss fetches the block and up to
-/// [readAhead] following blocks in one request, so sequential playback makes
-/// few requests and a seek costs one. A dropped or short response is retried
+/// At most [bufferLimit] bytes are held. A miss right after the last fetched
+/// block reads ahead, doubling up to [readAhead] blocks in one request, so
+/// sequential playback makes few requests; a miss elsewhere (a seek or a metadata probe) reads one. A dropped or short response is retried
 /// on a new connection [retries] times with growing pauses before the read
 /// fails with [NetworkSourceException].
 final class HttpRangeSource implements ByteSource {
@@ -117,6 +117,10 @@ final class HttpRangeSource implements ByteSource {
   int _length = -1;
   final _blocks = <int, Uint8List>{};
   int _held = 0;
+
+  /// The block after the last fetched one: a miss there is sequential.
+  int _runOn = -1;
+  int _ahead = 1;
   RawSynchronousSocket? _socket;
   final _pending = BytesBuilder(copy: false);
   Uint8List _rest = Uint8List(0);
@@ -156,12 +160,15 @@ final class HttpRangeSource implements ByteSource {
   }
 
   void _fetch(int first) {
+    // Read further ahead the longer reads run on; a probe fetches little.
+    _ahead = first == _runOn ? math.min(readAhead, _ahead * 2) : 1;
     var last = first;
-    while (last + 1 < first + readAhead &&
+    while (last + 1 < first + _ahead &&
         (_length < 0 || (last + 1) * blockSize < _length) &&
         !_blocks.containsKey(last + 1)) {
       last++;
     }
+    _runOn = last + 1;
     final from = first * blockSize;
     var to = (last + 1) * blockSize - 1;
     if (_length >= 0) to = math.min(to, _length - 1);

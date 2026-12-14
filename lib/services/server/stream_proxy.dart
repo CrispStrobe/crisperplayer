@@ -31,6 +31,10 @@ class StreamProxy {
     ..autoUncompress = false;
   final _entries =
       <String, ({Uri target, Map<String, String> headers, DateTime until})>{};
+
+  /// Where a target's redirects led, so the many range requests of one
+  /// recording do not each repeat them. Dropped when it stops working.
+  final _resolved = <String, Uri>{};
   final _random = Random.secure();
 
   Future<HttpServer> _start() => _starting ??= () async {
@@ -59,6 +63,7 @@ class StreamProxy {
     while (_entries.length >= maxEntries) {
       _entries.remove(_entries.keys.first);
     }
+    _resolved.removeWhere((key, _) => !_entries.containsKey(key));
     final key = _secret();
     _entries[key] = (
       target: target,
@@ -85,11 +90,22 @@ class StreamProxy {
       await response.close();
       return;
     }
-    var target = entry.target;
+    final key = segments.first;
+    var resolved = _resolved[key];
+    var target = resolved ?? entry.target;
     HttpClientResponse? upstream;
     try {
       for (var hops = 0; ; hops++) {
-        final outgoing = await _client.openUrl(request.method, target);
+        final HttpClientRequest outgoing;
+        try {
+          outgoing = await _client.openUrl(request.method, target);
+        } catch (_) {
+          if (resolved == null) rethrow;
+          resolved = null;
+          _resolved.remove(key);
+          target = entry.target;
+          continue;
+        }
         outgoing.followRedirects = false;
         outgoing.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
         entry.headers.forEach(outgoing.headers.set);
@@ -104,6 +120,17 @@ class StreamProxy {
         }
         final answer = await outgoing.close();
         if (!answer.isRedirect) {
+          if (resolved != null && answer.statusCode >= 400) {
+            // A temporary address expired: ask the original again.
+            await answer.drain<void>();
+            resolved = null;
+            _resolved.remove(key);
+            target = entry.target;
+            continue;
+          }
+          if (target != entry.target && answer.statusCode < 300) {
+            _resolved[key] = target;
+          }
           upstream = answer;
           break;
         }
@@ -170,6 +197,7 @@ class StreamProxy {
   /// Stops serving; registered URLs stop working.
   Future<void> close() async {
     _entries.clear();
+    _resolved.clear();
     await _server?.close(force: true);
     _server = null;
     _starting = null;

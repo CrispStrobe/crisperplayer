@@ -362,7 +362,7 @@
         "MIT applies to the independent Dart/native host. Glint decoder originals and patches retain MIT; AAC table data is reproducibly regenerated from pinned Apache-2.0 vo-aacenc inputs with complete notices. Miniaudio and the four-engine DSP closure retain their separate native identities and notices. Target artifact reviews remain unresolved; the package-level grant does not approve them.",
         "Windows/Linux replace the media_kit/libmpv runtime with a bounded Dart worker, Glint frame decoding and native PCM output. Apple/Android continue using existing platform adapters."
       ],
-      "source_tree_sha256": "40c94c5b96363b2514afb6512a950c7f63485c1e51f4bf970b232b9c6a070d2e"
+      "source_tree_sha256": "b25542dd73cd47a36e9e7561f44eaa119057f2ba28e02313130778cdda43c5e9"
     },
     {
       "name": "crisperplayer",
@@ -3464,7 +3464,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/byte_source.dart",
-      "sha256": "313154527878a591037c84601acbe76adc901a1d7baa60bd073f4472db08f715",
+      "sha256": "6494bb51a2204efc04a970407c972f2620fca132e6edce28ce82744cbd637b3c",
       "platforms": [
         "linux",
         "windows"
@@ -3482,7 +3482,16 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder.dart",
-      "sha256": "c992f2097ef24d3ce5cd8da8c5ade085c6fc771fad0a466017dac46e0ab17bcc",
+      "sha256": "c245a6456312462d46e2d81583cec7f178a01329989aec1deaeb95533b7ad907",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "lib/src/decoder_cbr.dart",
+      "sha256": "832338419c0390d03b4a304a8336415451fbfa652120950247a9002d83b74161",
       "platforms": [
         "linux",
         "windows"
@@ -3509,7 +3518,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder_raw.dart",
-      "sha256": "757a25602e0cb287199284fafd374f8ff0e1cb5bbf39ebcf65ee4dcaa2d06913",
+      "sha256": "86eee1d4ad819dcaa5b1f5885ad102e1afde5a7d4d6fd112fe50ff4dc249dfa5",
       "platforms": [
         "linux",
         "windows"

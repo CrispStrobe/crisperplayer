@@ -65,7 +65,7 @@ Select one track per PR after the dependencies are available. These use the user
 > with Radio Browser directory search, AirPlay (long-form session and an iOS
 > route picker), car/watch station access and a separate live player for
 > Apple portable processors. Remaining: live fixtures and AirPlay exercised on
-> device, Windows/Linux playback after CP-02d and a seekable live window. The
+> device, and rewinding on these platforms (Windows and Linux have it). The
 > bundled offline catalogue (30,000 most played stations from the
 > public-domain directory data, searched locally by default, rebuilt with
 > `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)
@@ -132,7 +132,8 @@ Select one track per PR after the dependencies are available. These use the user
 > **CP-06 Windows/Linux checkpoint.** Live radio plays on the native desktop
 > backend: MP3, AAC and AAC+ stations through the relay, ICY titles in time with
 > the audio, non-blocking reads, and the existing reconnect. HLS stations
-> are joined into one stream by the relay. Tried with real catalogue stations on
+> are joined into one stream by the relay. The last 30 minutes are kept in
+> memory, so a station can be paused and rewound. Tried with real catalogue stations on
 > Ubuntu. A physical Windows/Linux machine with a sound card remains.
 > [Radio](docs/RADIO.md#windows-and-linux)
 

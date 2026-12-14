@@ -1,0 +1,224 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:crisperplayer/services/radio/hls_audio.dart';
+import 'package:crisperplayer/services/radio/live_recording.dart';
+import 'package:crisperplayer/services/server/stream_proxy.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _root = 'packages/crisper_audio/test/fixtures';
+final _aac = File('$_root/stereo_lc.aac').readAsBytesSync();
+
+void main() {
+  final window = LiveRecording.window,
+      bytes = LiveRecording.byteLimit,
+      burst = LiveRecording.burst;
+  tearDown(() async {
+    LiveRecording.window = window;
+    LiveRecording.byteLimit = bytes;
+    LiveRecording.burst = burst;
+    await StreamProxy.instance.close();
+  });
+
+  for (final (file, seconds) in [
+    ('stereo_lc.aac', 4.04),
+    ('stereo_vbr.mp3', 4.05),
+    ('mono_mpeg2.mp3', 4.08),
+    ('mono_mpeg25.mp3', 4.18),
+  ]) {
+    test('$file is cut into whole frames with their playing time', () {
+      final data = File('$_root/$file').readAsBytesSync();
+      final frames = LiveFrames();
+      final out = BytesBuilder();
+      var time = Duration.zero;
+      for (var at = 0; at < data.length; at += 701) {
+        for (final (piece, duration) in frames.add(
+          Uint8List.sublistView(data, at, (at + 701).clamp(0, data.length)),
+        )) {
+          out.add(piece);
+          time += duration;
+        }
+      }
+      expect(out.takeBytes(), data);
+      expect(time.inMicroseconds / 1e6, closeTo(seconds, 0.06));
+    });
+  }
+
+  test('ICY titles come out where they were put in', () async {
+    final source = Stream<LiveAudio>.fromIterable([
+      (audio: Uint8List(5000), title: 'One'),
+      (audio: Uint8List.fromList(List.filled(9000, 1)), title: 'Zwei · ü'),
+      (audio: Uint8List(4000), title: null),
+    ]);
+    final wire = BytesBuilder();
+    await withIcyTitles(source, 1000).forEach(wire.add);
+    final data = wire.takeBytes();
+    for (final size in [1, 37, 4096]) {
+      final titles = <String?, int>{};
+      await for (final part in withoutIcyTitles(
+        Stream.fromIterable([
+          for (var at = 0; at < data.length; at += size)
+            data.sublist(at, (at + size).clamp(0, data.length)),
+        ]),
+        1000,
+      )) {
+        titles.update(
+          part.title,
+          (n) => n + part.audio.length,
+          ifAbsent: () => part.audio.length,
+        );
+      }
+      expect(titles, {null: 4000, 'One': 5000, 'Zwei · ü': 9000});
+    }
+  });
+
+  Future<List<int>> take(Stream<LiveAudio> stream, int count) async {
+    final out = <int>[];
+    await for (final part in stream) {
+      out.addAll(part.audio);
+      if (out.length >= count) break;
+    }
+    return out.sublist(0, count);
+  }
+
+  test('listeners start anywhere and then follow the broadcast', () async {
+    LiveRecording.burst = Duration.zero;
+    final station = StreamController<LiveAudio>();
+    addTearDown(station.close);
+    final recording = LiveRecording.of(station.stream);
+    station.add((audio: _aac, title: 'A'));
+    await pumpEventQueue();
+    expect(recording.start, Duration.zero);
+    expect(recording.end.inMilliseconds, closeTo(4040, 20));
+    // Two seconds before the end.
+    expect(recording.live, recording.end - const Duration(seconds: 2));
+
+    final at = recording.positionFor(const Duration(milliseconds: 1700));
+    expect(at.inMilliseconds, inInclusiveRange(1100, 1700));
+    final later = <LiveAudio>[];
+    var ended = false;
+    recording.listen(at).listen(later.add, onDone: () => ended = true);
+    await pumpEventQueue();
+    final before = later.fold(0, (n, p) => n + p.audio.length);
+    expect(
+      later.expand((p) => p.audio),
+      _aac.sublist(_aac.length - before),
+      reason: 'whole frames from there to the end',
+    );
+    station.add((audio: _aac, title: 'B'));
+    await pumpEventQueue();
+    expect(later.last.title, 'B');
+    expect(later.fold(0, (n, p) => n + p.audio.length), before + _aac.length);
+    expect(ended, isFalse);
+    await station.close();
+    await pumpEventQueue();
+    expect(ended, isTrue);
+    expect(recording.done, isTrue);
+    expect(await take(recording.listen(Duration.zero), _aac.length), _aac);
+  });
+
+  test('time and memory are bounded; a slow listener skips ahead', () async {
+    LiveRecording.window = const Duration(seconds: 10);
+    final station = StreamController<LiveAudio>();
+    addTearDown(station.close);
+    final recording = LiveRecording.of(station.stream);
+    final slow = StreamIterator(recording.listen(Duration.zero));
+    station.add((audio: _aac, title: 'first'));
+    expect(await slow.moveNext(), isTrue);
+    for (var i = 0; i < 5; i++) {
+      station.add((audio: _aac, title: 'later'));
+    }
+    await pumpEventQueue();
+    expect(
+      (recording.end - recording.start).inMilliseconds,
+      inInclusiveRange(9000, 10000),
+    );
+    expect(await slow.moveNext(), isTrue);
+    expect(slow.current.title, 'later');
+    await slow.cancel();
+    LiveRecording.byteLimit = _aac.length;
+    station.add((audio: _aac, title: null));
+    await pumpEventQueue();
+    expect((recording.end - recording.start).inSeconds, lessThan(5));
+    recording.close();
+  });
+
+  test('a pause ends the download once nothing is left to return to', () async {
+    LiveRecording.window = const Duration(milliseconds: 60);
+    var cancelled = false;
+    final station = StreamController<LiveAudio>(
+      onCancel: () => cancelled = true,
+    );
+    addTearDown(station.close);
+    final recording = LiveRecording.of(station.stream);
+    final listener = recording.listen(Duration.zero).listen((_) {});
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    expect(cancelled, isFalse);
+    station.add((audio: _aac, title: null));
+    await pumpEventQueue();
+    unawaited(listener.cancel());
+    station.add((audio: _aac, title: null));
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    expect(cancelled, isTrue);
+    expect(recording.done, isTrue);
+  });
+
+  test('a station is recorded once and relayed from any position', () async {
+    var connections = 0;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((r) async {
+      if (r.uri.path == '/moved') {
+        r.response.statusCode = 302;
+        r.response.headers.set('location', '/on-air');
+        return r.response.close();
+      }
+      if (r.uri.path != '/on-air') {
+        r.response.statusCode = 403;
+        return r.response.close();
+      }
+      connections++;
+      expect(r.headers.value('icy-metadata'), '1');
+      r.response.headers.set('icy-metaint', '4096');
+      await r.response.addStream(
+        withIcyTitles(Stream.value((audio: _aac, title: 'Song')), 4096),
+      );
+      await r.response.flush();
+    });
+    final base = Uri.parse('http://127.0.0.1:${server.port}');
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    final recording = await LiveRecording.open(client, base.resolve('/moved'));
+    addTearDown(recording.close);
+    while (recording.end < const Duration(seconds: 3)) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    for (final at in [Duration.zero, const Duration(seconds: 2)]) {
+      final from = recording.positionFor(at);
+      final url = await StreamProxy.instance.registerRecording(recording, from);
+      final response = await (await client.getUrl(url)).close();
+      expect(response.headers.value('x-live-patience'), '20');
+      final heard = <int>[];
+      await for (final part in response) {
+        heard.addAll(part);
+        if (heard.length >= 4096) break;
+      }
+      final offset = latin1
+          .decode(_aac)
+          .indexOf(latin1.decode(heard.sublist(0, 400)));
+      expect(
+        offset / _aac.length * 4.04,
+        closeTo(from.inMilliseconds / 1000, 0.4),
+      );
+    }
+    expect(connections, 1);
+    await expectLater(
+      LiveRecording.open(client, base.resolve('/closed')),
+      throwsA(
+        isA<HttpException>().having((e) => e.message, 'why', contains('403')),
+      ),
+    );
+  });
+}

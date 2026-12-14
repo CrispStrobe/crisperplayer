@@ -8,9 +8,12 @@ import 'package:crisperplayer/services/bookmark_service.dart';
 import 'package:crisperplayer/services/db/app_database.dart';
 import 'package:crisperplayer/services/history_service.dart';
 import 'package:crisperplayer/services/library_service.dart';
+import 'package:crisperplayer/services/radio/hls_audio.dart';
+import 'package:crisperplayer/services/radio/live_recording.dart';
 import 'package:crisperplayer/services/settings_service.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart' show pumpEventQueue;
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -210,9 +213,37 @@ class FakeAudioBackend
   }
 }
 
+/// A live backend that keeps what the station sent: [recording] is fed by the
+/// test, and playing from a position starts there.
+class RewindingAudioBackend extends FakeAudioBackend
+    implements LiveRewindBackend {
+  RewindingAudioBackend(this.source);
+  final Stream<LiveAudio> Function() source;
+  @override
+  LiveRecording? recording;
+  Duration _from = Duration.zero;
+  @override
+  Duration? get liveHeard => recording == null ? null : _from + position;
+  @override
+  Future<void> loadLiveAt(Uri url, Duration? at, {bool hls = false}) async {
+    final current = recording ??= LiveRecording.of(source());
+    await pumpEventQueue();
+    _from = current.positionFor(at ?? current.live);
+    await loadLive(url, hls: hls);
+  }
+
+  @override
+  void endRecording() {
+    recording?.close();
+    recording = null;
+  }
+}
+
 class PlaybackHarness {
+  PlaybackHarness({FakeAudioBackend? backend})
+    : backend = backend ?? FakeAudioBackend();
   final db = AppDatabase.forTesting(NativeDatabase.memory());
-  final backend = FakeAudioBackend();
+  final FakeAudioBackend backend;
   final Directory root = Directory.systemTemp.createTempSync('crisper_test_');
   late final SettingsService settings;
   late final LibraryService library;

@@ -10,9 +10,95 @@ String liveStatusText(PlaybackService svc, PlaybackState state) {
   return switch (state.status) {
     PlaybackStatus.loading => 'Connecting…',
     PlaybackStatus.error => state.error ?? 'The station could not be played',
-    PlaybackStatus.playing => svc.liveTitle ?? 'Live',
+    PlaybackStatus.playing =>
+      svc.liveBehind == Duration.zero
+          ? svc.liveTitle ?? 'Live'
+          : [
+              '${_clock(svc.liveBehind)} behind live',
+              ?svc.liveTitle,
+            ].join(' · '),
     _ => svc.liveTitle == null ? 'Paused' : 'Paused · ${svc.liveTitle}',
   };
+}
+
+String _clock(Duration d) =>
+    '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+/// Pauses a station that can be continued; any other one is stopped.
+class LivePlayButton extends StatelessWidget {
+  final PlaybackService svc;
+  final bool playing, filled;
+  const LivePlayButton({
+    super.key,
+    required this.svc,
+    required this.playing,
+    this.filled = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final pause = svc.canRewindLive;
+    final icon = Icon(
+      !playing
+          ? Icons.play_arrow_rounded
+          : pause
+          ? Icons.pause_rounded
+          : Icons.stop_rounded,
+    );
+    final tooltip = !playing
+        ? 'Play'
+        : pause
+        ? 'Pause'
+        : 'Stop';
+    void press() => playing ? svc.pause() : svc.play();
+    return filled
+        ? IconButton.filled(
+            iconSize: 32,
+            tooltip: tooltip,
+            icon: icon,
+            onPressed: press,
+          )
+        : IconButton(tooltip: tooltip, icon: icon, onPressed: press);
+  }
+}
+
+/// Back, forward and return to the broadcast, where the station is kept.
+class LiveRewindControls extends StatelessWidget {
+  final PlaybackService svc;
+  final Color? color;
+  const LiveRewindControls({super.key, required this.svc, this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    if (!svc.canRewindLive) return const SizedBox.shrink();
+    final behind = svc.liveBehind > Duration.zero;
+    const step = Duration(seconds: 30);
+    return Wrap(
+      key: const ValueKey('live-rewind-controls'),
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        IconButton(
+          tooltip: 'Back 30 seconds',
+          icon: const Icon(Icons.replay_30),
+          color: color,
+          onPressed: () => svc.rewindLive(step),
+        ),
+        if (behind) ...[
+          IconButton(
+            tooltip: 'Forward 30 seconds',
+            icon: const Icon(Icons.forward_30),
+            color: color,
+            onPressed: () => svc.rewindLive(-step),
+          ),
+          TextButton.icon(
+            icon: const Icon(Icons.sensors),
+            label: const Text('Back to live'),
+            onPressed: () => svc.goLive(),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 /// A small "LIVE" badge. Live media has no position or duration to show.
@@ -124,15 +210,7 @@ class LiveMiniPlayer extends StatelessWidget {
                   ),
                 )
               else
-                IconButton(
-                  tooltip: st.isPlaying ? 'Stop' : 'Play',
-                  icon: Icon(
-                    st.isPlaying
-                        ? Icons.stop_rounded
-                        : Icons.play_arrow_rounded,
-                  ),
-                  onPressed: () => st.isPlaying ? svc.pause() : svc.play(),
-                ),
+                LivePlayButton(svc: svc, playing: st.isPlaying),
               IconButton(
                 icon: const Icon(Icons.close, size: 18),
                 tooltip: 'Close radio',

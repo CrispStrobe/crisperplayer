@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import '../radio/hls_audio.dart';
+import '../radio/live_recording.dart';
 
 /// A loopback-only HTTP relay for streaming from servers that authenticate
 /// with a header (WebDAV, Nextcloud, Plex), so no credential ever goes into a
@@ -41,6 +42,8 @@ class StreamProxy {
           Map<String, String> headers,
           bool live,
           bool hls,
+          LiveRecording? recording,
+          Duration at,
           DateTime until,
         })
       >{};
@@ -76,6 +79,49 @@ class StreamProxy {
     if (target.scheme != 'https' && target.scheme != 'http') {
       throw const FormatException('Only HTTP(S) sources can be streamed.');
     }
+    return _publish(
+      name,
+      (until) => (
+        target: target,
+        headers: headers,
+        live: live || hls,
+        hls: hls,
+        recording: null,
+        at: Duration.zero,
+        until: until,
+      ),
+    );
+  }
+
+  /// A local URL that plays [recording] from [at] on, and then the broadcast.
+  Future<Uri> registerRecording(LiveRecording recording, Duration at) =>
+      _publish(
+        'live',
+        (until) => (
+          target: Uri(),
+          headers: const {},
+          live: true,
+          hls: false,
+          recording: recording,
+          at: at,
+          until: until,
+        ),
+      );
+
+  Future<Uri> _publish(
+    String name,
+    ({
+      Uri target,
+      Map<String, String> headers,
+      bool live,
+      bool hls,
+      LiveRecording? recording,
+      Duration at,
+      DateTime until,
+    })
+    Function(DateTime until)
+    entry,
+  ) async {
     final server = await _start();
     final now = DateTime.now();
     _entries.removeWhere((_, e) => e.until.isBefore(now));
@@ -84,13 +130,7 @@ class StreamProxy {
     }
     _resolved.removeWhere((key, _) => !_entries.containsKey(key));
     final key = _secret();
-    _entries[key] = (
-      target: target,
-      headers: headers,
-      live: live || hls,
-      hls: hls,
-      until: now.add(lifetime),
-    );
+    _entries[key] = entry(now.add(lifetime));
     final safe = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
     return Uri(
       scheme: 'http',
@@ -109,6 +149,10 @@ class StreamProxy {
         !{'GET', 'HEAD'}.contains(request.method)) {
       response.statusCode = HttpStatus.notFound;
       await response.close();
+      return;
+    }
+    if (entry.recording case final recording?) {
+      await _sendLive(request, recording.listen(entry.at), recording.patience);
       return;
     }
     final key = segments.first;
@@ -252,20 +296,29 @@ class StreamProxy {
       await response.close();
       return;
     }
+    await _sendLive(request, station.audio(), station.patience);
+  }
+
+  Future<void> _sendLive(
+    HttpRequest request,
+    Stream<LiveAudio> audio,
+    Duration patience,
+  ) async {
+    final response = request.response;
     final titles = request.headers.value('icy-metadata') == '1';
     response.bufferOutput = false;
     response.headers
       ..set(HttpHeaders.contentTypeHeader, 'audio/aac')
-      // Segments arrive in bursts; see LiveHttpStream.idleLimit.
-      ..set('x-live-patience', '${station.patience.inSeconds}');
+      // HLS segments arrive in bursts; see LiveHttpStream.idleLimit.
+      ..set('x-live-patience', '${patience.inSeconds}');
     if (titles) response.headers.set('icy-metaint', '$_titleInterval');
     try {
       // The listener learns the patience before the first segment arrives.
       await response.flush();
       await response.addStream(
         titles
-            ? withIcyTitles(station.audio(), _titleInterval)
-            : station.audio().map((part) => part.audio),
+            ? withIcyTitles(audio, _titleInterval)
+            : audio.map((part) => part.audio),
       );
       await response.close();
     } catch (_) {

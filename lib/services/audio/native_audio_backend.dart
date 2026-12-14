@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:crisper_audio/crisper_audio.dart';
 import 'package:just_audio/just_audio.dart'
     show LoopMode, PlayerState, ProcessingState;
 
+import '../radio/live_recording.dart';
 import '../server/stream_proxy.dart';
 import 'audio_backend.dart';
 
@@ -14,7 +16,7 @@ import 'audio_backend.dart';
 /// loopback [StreamProxy], which owns TLS and stall timeouts, and the
 /// decoder reads it with bounded range requests.
 class NativeAudioBackend
-    implements AudioBackend, RemoteStreamBackend, LiveStreamBackend {
+    implements AudioBackend, RemoteStreamBackend, LiveRewindBackend {
   final NativeAudioPlayer _player;
   final _positions = StreamController<Duration>.broadcast(sync: true);
   final _states = StreamController<PlayerState>.broadcast(sync: true);
@@ -60,13 +62,58 @@ class NativeAudioBackend
   Stream<String?> get liveTitles => _titles.stream;
 
   /// Internet radio: MP3 or AAC stations, including HLS, through the loopback
-  /// relay like every remote URL. The relay recognizes HLS by itself.
+  /// relay like every remote URL, recorded so that it can be rewound.
   @override
-  Future<void> loadLive(Uri url, {bool hls = false}) async {
-    final playableUrl = Uri.parse(
-      await playable(url.toString(), live: true, hls: hls),
+  Future<void> loadLive(Uri url, {bool hls = false}) =>
+      loadLiveAt(url, null, hls: hls);
+
+  final _stations = HttpClient()
+    ..connectionTimeout = const Duration(seconds: 15)
+    ..autoUncompress = false;
+  Uri? _recordedUrl;
+  Duration _liveFrom = Duration.zero;
+  int _openings = 0;
+
+  @override
+  LiveRecording? recording;
+
+  @override
+  Duration? get liveHeard =>
+      recording == null ? null : _liveFrom + _player.position;
+
+  @override
+  Future<void> loadLiveAt(Uri url, Duration? at, {bool hls = false}) async {
+    var current = recording;
+    final kept =
+        current != null &&
+        url == _recordedUrl &&
+        (at == null ? !current.done : at >= current.start && at < current.end);
+    if (!kept) {
+      endRecording();
+      at = null;
+      final opening = ++_openings;
+      current = await LiveRecording.open(_stations, url, hls: hls);
+      if (opening != _openings) {
+        current.close();
+        throw StateError('The station was closed while it was opened');
+      }
+      recording = current;
+      _recordedUrl = url;
+    }
+    _liveFrom = current.positionFor(at ?? current.live);
+    final local = await StreamProxy.instance.registerRecording(
+      current,
+      _liveFrom,
     );
-    await _transport(_player.loadLive(playableUrl));
+    await _transport(_player.loadLive(local));
+  }
+
+  @override
+  void endRecording() {
+    _openings++;
+    recording?.close();
+    recording = null;
+    _recordedUrl = null;
   }
 
   /// A path the decoder can open: files and loopback URLs as they are, any
@@ -183,6 +230,8 @@ class NativeAudioBackend
   Future<void> dispose() => _disposing ??= _dispose();
 
   Future<void> _dispose() async {
+    endRecording();
+    _stations.close(force: true);
     try {
       await _player.dispose();
     } finally {

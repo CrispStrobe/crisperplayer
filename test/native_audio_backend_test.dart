@@ -348,6 +348,10 @@ void main() {
     await player.pump(800);
     expect(dropped.isCompleted, isFalse);
     await backend.stop();
+    // A pause keeps receiving, so that play can continue; closing ends it.
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(dropped.isCompleted, isFalse);
+    backend.endRecording();
     await dropped.future.timeout(const Duration(seconds: 5));
   }, skip: skip);
 

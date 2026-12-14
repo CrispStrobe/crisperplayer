@@ -86,6 +86,12 @@ class PlaybackService with WidgetsBindingObserver {
   int _liveAttempts = 0;
   DateTime? _liveConnectedAt;
 
+  /// Where a paused or rewound station continues, on its recording's timeline.
+  Duration? _liveResumeAt;
+
+  /// How far behind the broadcast the current connection started.
+  Duration _liveDelay = Duration.zero;
+
   /// Some streams keep the native player reporting "buffering" while audio
   /// plays (seen with AVPlayer on several AAC/ICY stations). Advancing
   /// position is the reliable sign that the listener hears the broadcast.
@@ -115,6 +121,27 @@ class PlaybackService with WidgetsBindingObserver {
   /// The internet radio station that is loaded instead of a book, if any.
   RadioStation? get currentStation => _station;
   bool get isLive => _station != null;
+
+  LiveRewindBackend? get _rewind {
+    final backend = _backend;
+    return _station != null && backend is LiveRewindBackend
+        ? backend as LiveRewindBackend
+        : null;
+  }
+
+  /// Whether the station can be paused and rewound, rather than only stopped.
+  bool get canRewindLive => _rewind?.recording != null;
+
+  /// How far what is heard lies behind the broadcast, pauses included.
+  Duration get liveBehind {
+    final recording = _rewind?.recording;
+    if (recording == null) return Duration.zero;
+    final paused = _pausedAt;
+    final behind = paused == null
+        ? _liveDelay
+        : _liveDelay + now().difference(paused);
+    return behind < const Duration(seconds: 2) ? Duration.zero : behind;
+  }
 
   /// Now-playing text published by the station, when it sends any.
   String? get liveTitle => _station == null ? null : _liveTitle;
@@ -613,6 +640,8 @@ class PlaybackService with WidgetsBindingObserver {
     _shuffle = false;
     _repeatMode = 'off';
     _station = station;
+    _liveResumeAt = null;
+    _liveDelay = Duration.zero;
     _liveTitle = null;
     _reconnecting = false;
     _liveWanted = true;
@@ -628,6 +657,38 @@ class PlaybackService with WidgetsBindingObserver {
     await _syncLiveHandler();
     await _connectLive();
   });
+
+  /// Goes back [by] in the station's broadcast, as far as it was kept, or
+  /// with a negative [by] forward, at most to the broadcast itself.
+  Future<void> rewindLive(Duration by) => _command(() async {
+    final rewind = _rewind;
+    final recording = rewind?.recording;
+    final heard = _liveResumeAt ?? rewind?.liveHeard;
+    if (recording == null || heard == null) {
+      throw StateError('This station cannot be rewound here.');
+    }
+    final wanted = heard - by;
+    await _startLive(
+      wanted >= recording.live
+          ? null
+          : wanted < recording.start
+          ? recording.start
+          : wanted,
+    );
+  });
+
+  /// Returns from a pause or rewind to what is on air now.
+  Future<void> goLive() => _command(() async {
+    if (_station != null) await _startLive(null);
+  });
+
+  Future<void> _startLive(Duration? at) async {
+    _liveResumeAt = at;
+    _pausedAt = null;
+    _liveWanted = true;
+    _liveAttempts = 0;
+    await _connectLive();
+  }
 
   /// Ends live radio and clears the station; a book can then be loaded.
   Future<void> stopStation() => _command(() async {
@@ -658,6 +719,9 @@ class PlaybackService with WidgetsBindingObserver {
     _livePositionMark = null;
     _liveAdvancedAt = null;
     _stopLiveRetry();
+    _rewind?.endRecording();
+    _liveResumeAt = null;
+    _liveDelay = Duration.zero;
     _station = null;
     _liveTitle = null;
     _liveWanted = false;
@@ -690,10 +754,25 @@ class PlaybackService with WidgetsBindingObserver {
         duration: Duration.zero,
       ),
     );
+    final resumeAt = _liveResumeAt;
+    _liveResumeAt = null;
+    _liveDelay = Duration.zero;
     try {
-      await (backend as LiveStreamBackend)
-          .loadLive(Uri.parse(station.streamUrl), hls: station.hls)
-          .timeout(liveConnectTimeout);
+      final url = Uri.parse(station.streamUrl);
+      if (_rewind case final rewind?) {
+        await rewind
+            .loadLiveAt(url, resumeAt, hls: station.hls)
+            .timeout(liveConnectTimeout);
+        final recording = rewind.recording, heard = rewind.liveHeard;
+        if (resumeAt != null && recording != null && heard != null) {
+          final delay = recording.live - heard;
+          _liveDelay = delay.isNegative ? Duration.zero : delay;
+        }
+      } else {
+        await (backend as LiveStreamBackend)
+            .loadLive(url, hls: station.hls)
+            .timeout(liveConnectTimeout);
+      }
     } catch (error) {
       _loading = false;
       if (_station == station) _onLiveFailure(error);
@@ -999,11 +1078,9 @@ class PlaybackService with WidgetsBindingObserver {
       return;
     }
     if (_station != null) {
-      // Resuming a station rejoins the broadcast instead of replaying a buffer.
       if (_backend!.playing && _backendReady && _liveWanted) return;
-      _liveWanted = true;
-      _liveAttempts = 0;
-      await _connectLive();
+      // Where it was paused if the backend still has that, else on air.
+      await _startLive(_liveResumeAt);
       return;
     }
     final pausedAt = _pausedAt;
@@ -1041,24 +1118,30 @@ class PlaybackService with WidgetsBindingObserver {
     );
   }
 
-  Future<void> pause() {
+  /// With [keepStation], a live station that can be rewound goes on being
+  /// received, so that [play] continues where it was paused.
+  Future<void> pause({bool keepStation = true}) {
     _wasPlayingBeforeInterruption = false;
     _trailResumeRequested = false;
     _returnTrailTimer?.cancel();
-    return _command(_pause);
+    return _command(() => _pause(keepStation: keepStation));
   }
 
   Future<void> _pause({
     String journalKind = 'pause',
     String? reason,
     bool recordWhilePaused = false,
+    bool keepStation = true,
   }) async {
     if (_station != null) {
       _stopLiveRetry();
       _liveWanted = false;
-      _pausedAt = now();
-      // Holding a paused connection only delays the broadcast; release it.
+      _pausedAt ??= now();
+      final rewind = _rewind;
+      _liveResumeAt = keepStation ? _liveResumeAt ?? rewind?.liveHeard : null;
+      // The player need not stay connected: the recording outlasts it.
       await _backend?.stop();
+      if (_liveResumeAt == null) rewind?.endRecording();
       _emit(state.copyWith(status: m.PlaybackStatus.paused));
       return;
     }
@@ -1079,7 +1162,11 @@ class PlaybackService with WidgetsBindingObserver {
 
   Future<void> stop() => _command(() async {
     if (isReturnTrailActive) await _finishReturnTrail();
-    await _pause(journalKind: 'stop', recordWhilePaused: true);
+    await _pause(
+      journalKind: 'stop',
+      recordWhilePaused: true,
+      keepStation: false,
+    );
     await _backend?.stop();
     cancelSleepTimer();
     await _audioSession?.setActive(false);
@@ -1087,7 +1174,11 @@ class PlaybackService with WidgetsBindingObserver {
   });
   Future<void> unload() => _command(() async {
     if (isReturnTrailActive) await _finishReturnTrail();
-    await _pause(journalKind: 'close', recordWhilePaused: true);
+    await _pause(
+      journalKind: 'close',
+      recordWhilePaused: true,
+      keepStation: false,
+    );
     await _backend?.stop();
     _leaveStation();
     _currentBookId = null;
@@ -1586,7 +1677,8 @@ class PlaybackService with WidgetsBindingObserver {
       if (_sleepEndOfChapter) {
         _armChapterEnd();
       } else {
-        _background(pause());
+        // Asleep: a station need not be kept for a return.
+        _background(pause(keepStation: false));
       }
     }
     _emit(state);

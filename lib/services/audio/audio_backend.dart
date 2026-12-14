@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:just_audio/just_audio.dart';
 
+import '../radio/live_recording.dart';
+
 import 'android_audio_effects.dart';
 import 'speed_processing.dart';
 
@@ -56,6 +58,23 @@ abstract interface class LiveStreamBackend {
 
   /// Now-playing text published by the stream (ICY `StreamTitle`), or null.
   Stream<String?> get liveTitles;
+}
+
+/// A live backend that keeps the last part of the station's broadcast, so that
+/// a listener can pause, go back and return. Positions lie on the timeline of
+/// its [LiveRecording]s.
+abstract interface class LiveRewindBackend implements LiveStreamBackend {
+  /// What is kept of the current station; null before one was opened.
+  LiveRecording? get recording;
+
+  /// The position being heard, or last heard.
+  Duration? get liveHeard;
+
+  /// Plays [url] from [at] on, if that is still kept, else the broadcast.
+  Future<void> loadLiveAt(Uri url, Duration? at, {bool hls = false});
+
+  /// Forgets the station.
+  void endRecording();
 }
 
 /// just_audio on Android, iOS and macOS.

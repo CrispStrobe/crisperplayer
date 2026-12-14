@@ -13,6 +13,7 @@ void main() {
   for (final (name, open) in [
     ('MP3', FakeStation.mp3),
     ('AAC', FakeStation.aac),
+    ('HLS', FakeStation.hls),
   ]) {
     testWidgets(
       'the platform player pauses and rewinds $name radio',
@@ -57,7 +58,7 @@ void main() {
             expect(backend.liveHeard!.inMilliseconds, lessThan(1000));
             await hears(const Duration(seconds: 2));
             // One download throughout.
-            expect(station.listeners, 1);
+            if (!station.isHls) expect(station.listeners, 1);
           } finally {
             await states.cancel();
             await backend.dispose();

@@ -18,6 +18,11 @@ class FakeStation {
   static Future<FakeStation> other() =>
       _open(Uint8List(1000)..setAll(0, 'OggS'.codeUnits), 'audio/ogg', _burst);
 
+  /// AAC in HLS segments of two seconds.
+  static Future<FakeStation> hls() =>
+      _open(aacFrame, 'application/vnd.apple.mpegurl', _burst);
+  bool get isHls => _type.endsWith('mpegurl');
+
   static const _burst = Duration(seconds: 12);
   static Future<FakeStation> _open(
     Uint8List frame,
@@ -44,10 +49,32 @@ class FakeStation {
   final String _type;
   final Duration burst;
   int listeners = 0;
+  final _onAir = Stopwatch()..start();
 
-  Uri get url => Uri.parse('http://127.0.0.1:${_server.port}/live');
+  Uri get url =>
+      Uri.parse('http://127.0.0.1:${_server.port}/live${isHls ? '.m3u8' : ''}');
+
+  Future<void> _segments(HttpRequest request) {
+    final response = request.response;
+    if (request.uri.path == url.path) {
+      final newest = (_onAir.elapsed + burst).inSeconds ~/ 2 - 1;
+      response.headers.set('content-type', _type);
+      response.write(
+        '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n'
+        '#EXT-X-MEDIA-SEQUENCE:${newest - 5}\n'
+        '${[for (var i = newest - 5; i <= newest; i++) '#EXTINF:2.0,\n$i.aac\n'].join()}',
+      );
+    } else {
+      response.headers.set('content-type', 'audio/aac');
+      for (var i = 0; i < 86; i++) {
+        response.add(_frame);
+      }
+    }
+    return response.close();
+  }
 
   Future<void> _broadcast(HttpRequest request) async {
+    if (isHls) return _segments(request);
     listeners++;
     // ignore: close_sinks, it broadcasts until the listener leaves.
     final response = request.response

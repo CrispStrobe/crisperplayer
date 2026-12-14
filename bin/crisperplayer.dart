@@ -125,6 +125,8 @@ ${DirectServerCommand.usage}
   radio-import FILE      Add every station of an M3U/PLS file
   radio-export [FILE]    Write starred stations as M3U (stdout without FILE)
   radio-play ID / radio-stop / radio-delete ID
+  radio-rewind [SECONDS] / radio-live
+                         Go back (default 30) or return to the broadcast
   radio-favorite ID on|off / radio-rename ID NAME
   radio-search QUERY [--field name|tag|countryCode|language] [--offset N]
                          [--https] [--online]  Search the bundled offline
@@ -775,8 +777,14 @@ Future<void> main(List<String> arguments) async {
           throw FormatException('$command requires one station ID');
         }
         result = await client.command(command, {'stationId': args.single});
-      case 'radio-stop':
+      case 'radio-stop' || 'radio-live':
         result = await client.command(command, {});
+      case 'radio-rewind':
+        final seconds = args.isEmpty ? 30 : int.tryParse(args.first);
+        if (args.length > 1 || seconds == null) {
+          throw const FormatException('Use radio-rewind [SECONDS]');
+        }
+        result = await client.command(command, {'seconds': seconds});
       case 'radio-favorite':
         if (args.length != 2 || !{'on', 'off'}.contains(args[1])) {
           throw const FormatException('Use radio-favorite ID on|off');

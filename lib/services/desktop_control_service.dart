@@ -166,6 +166,8 @@ class DesktopControlService {
           'name': station.name,
           'nowPlaying': playback.liveTitle,
           'reconnecting': playback.isReconnecting,
+          'canRewind': playback.canRewindLive,
+          'behindMs': playback.liveBehind.inMilliseconds,
         },
       'status': state.status.name,
       'streaming': playback.isStreaming,
@@ -1023,6 +1025,14 @@ class DesktopControlService {
         await playback.playStation(station);
       case 'radio-stop':
         await playback.stopStation();
+      case 'radio-rewind':
+        final seconds = args['seconds'];
+        if (seconds is! int || seconds == 0) {
+          throw const FormatException('seconds must be a whole number');
+        }
+        await playback.rewindLive(Duration(seconds: seconds));
+      case 'radio-live':
+        await playback.goLive();
       case 'radio-favorite':
         final id = _string(args, 'stationId');
         if (await radio.station(id) == null) {

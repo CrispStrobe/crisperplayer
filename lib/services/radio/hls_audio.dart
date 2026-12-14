@@ -8,6 +8,9 @@ import 'package:pointycastle/export.dart';
 import 'hls_demux.dart';
 import 'hls_playlist.dart';
 
+/// Some live audio, and the title it belongs to.
+typedef LiveAudio = ({Uint8List audio, String? title});
+
 /// An HLS radio station as one continuous MP3 or ADTS stream, for players
 /// that know neither playlists nor segments (the Windows/Linux decoder).
 ///
@@ -64,7 +67,7 @@ final class HlsAudio {
 
   /// The audio, with the title from where it applies. Ends when the station
   /// does, or when nothing new could be loaded for [patience].
-  Stream<({Uint8List audio, String? title})> audio() async* {
+  Stream<LiveAudio> audio() async* {
     final demuxer = HlsDemuxer();
     final keys = <Uri, Uint8List>{};
     HlsMap? map;
@@ -224,10 +227,7 @@ final class HlsAudio {
 
 /// Interleaves titles the way ICY radio servers do: after every [interval]
 /// audio bytes a length byte and, when it changed, `StreamTitle='…';`.
-Stream<Uint8List> withIcyTitles(
-  Stream<({Uint8List audio, String? title})> source,
-  int interval,
-) async* {
+Stream<Uint8List> withIcyTitles(Stream<LiveAudio> source, int interval) async* {
   var left = interval;
   String? sent;
   await for (final (:audio, :title) in source) {

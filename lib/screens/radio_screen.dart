@@ -283,15 +283,10 @@ class _NowPlayingCard extends StatelessWidget {
                     ),
                   )
                 else
-                  IconButton.filled(
-                    iconSize: 32,
-                    tooltip: state.isPlaying ? 'Stop' : 'Play',
-                    icon: Icon(
-                      state.isPlaying
-                          ? Icons.stop_rounded
-                          : Icons.play_arrow_rounded,
-                    ),
-                    onPressed: () => state.isPlaying ? svc.pause() : svc.play(),
+                  LivePlayButton(
+                    svc: svc,
+                    playing: state.isPlaying,
+                    filled: true,
                   ),
                 const SizedBox(width: 8),
                 IconButton(
@@ -311,6 +306,7 @@ class _NowPlayingCard extends StatelessWidget {
                 ),
               ],
             ),
+            LiveRewindControls(svc: svc, color: cs.onPrimaryContainer),
           ],
         ),
       ),

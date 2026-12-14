@@ -42,6 +42,22 @@ use decoder position events and a speed-adjusted timer; native scheduling may
 introduce a small boundary delay. The plan itself never extends beyond the saved
 anchor. Native-device playback acceptance remains necessary for each backend.
 
+## Transcript recap
+
+When the book has a transcript (one made on this device with
+[Transcription](TRANSCRIPTION.md), or a podcast publisher's), each passage in
+the preview also shows what is said in it, so you can read the recap instead
+of, or before, listening.
+
+The recap uses only the recorded heard ranges the trail itself plays, capped
+at your place. A transcript line is shown only when it lies wholly inside such
+a range: a line that starts before the excerpt or runs past it is left out,
+because part of it was not heard or lies ahead. Audio you skipped with a seek
+is never shown, even if the transcript covers it. Without a transcript, or
+when an earlier file's length is unknown (transcripts are timed in book time),
+a passage simply has no recap. The recap is the transcript's own words, never a
+generated summary, and `trail-plan` includes it as `transcript` per clip.
+
 ## Storage and recovery
 
 Recorded passages stay in the local SQLite database, bounded to the 200 most

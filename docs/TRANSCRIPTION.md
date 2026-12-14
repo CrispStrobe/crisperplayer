@@ -88,4 +88,3 @@ A transcript can also be searched by meaning: see
 Still open:
 
 - mobile, which needs the library embedded rather than a separate program;
-- transcript recaps for the Return Trail.

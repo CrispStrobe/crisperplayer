@@ -75,4 +75,5 @@ it found all eight at rank 1.
   `query: ` and `passage: ` prefixes, which are not added yet.
 - Mobile is not supported: like the transcriber, CrispEmbed runs as a
   separate program.
-- Transcript recaps for the Return Trail are still open.
+- The Return Trail shows what was said in each heard passage; see
+  [Return Trail](RETURN_TRAIL.md#transcript-recap).

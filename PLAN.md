@@ -91,7 +91,14 @@ Select one track per PR after the dependencies are available. These use the user
 > rebuilt when either changes. Results seek to the passage start, in the
 > transcript sheet and the CLI (`passage-index`, `passage-search`). A
 > fixed set of eight known queries with all-MiniLM-L6-v2 found all eight
-> at rank 1. Transcript recaps and mobile remain.
+> at rank 1. Mobile remains.
+
+> **CP-12 recap checkpoint.** With a transcript, each Return Trail passage
+> shows the lines lying wholly inside its heard, anchor-capped range; the
+> transcript's own words, no model. Tests cover a deliberately skipped
+> spoiler, a line beyond the place, lines cut by clip edges, unknown earlier
+> track lengths and later tracks in book time. CP-12 is complete on the
+> desktop. [Return Trail](docs/RETURN_TRAIL.md#transcript-recap)
 > [Search by meaning](docs/PASSAGE_SEARCH.md)
 
 > **CP-14 checkpoint.** The browser player reads DRM-free EPUB and text

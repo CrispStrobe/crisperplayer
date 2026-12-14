@@ -2,7 +2,7 @@
 
 These are the parts of CP-12 that need no transcript or model. Passage
 search is in [Search by meaning](PASSAGE_SEARCH.md); transcript recaps
-are still open.
+are in the [Return Trail](RETURN_TRAIL.md#transcript-recap).
 
 ## A–B replay
 

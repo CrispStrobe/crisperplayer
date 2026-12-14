@@ -1,3 +1,8 @@
+import 'dart:convert';
+
+import 'package:crisperplayer/services/db/app_database.dart';
+import 'package:crisperplayer/services/podcast/podcast_extras.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:crisperplayer/services/return_trail_service.dart';
 import 'package:crisperplayer/widgets/bookmark_tile.dart';
 import 'package:crisperplayer/widgets/return_trail_sheet.dart';
@@ -145,6 +150,57 @@ void main() {
       }
     },
   );
+
+  testWidgets('the preview shows what was said in each heard passage only', (
+    tester,
+  ) async {
+    final harness = PlaybackHarness();
+    await tester.runAsync(() async {
+      await harness.init();
+      await harness.book('trail', [240]);
+      await harness.playback.loadBook('trail');
+      await harness.db
+          .into(harness.db.transcripts)
+          .insert(
+            TranscriptsCompanion.insert(
+              bookId: 'trail',
+              sourceUrl: const Value('crispasr:test'),
+              cuesJson: jsonEncode([
+                for (final (from, to, text) in [
+                  (5, 10, 'Opening line.'),
+                  (30, 40, 'Skipped line.'),
+                  (55, 60, 'Middle line.'),
+                  (140, 150, 'Recent line.'),
+                  (200, 210, 'Ahead of my place.'),
+                ])
+                  TranscriptCue(
+                    Duration(seconds: from),
+                    Duration(seconds: to),
+                    text,
+                  ).toJson(),
+              ]),
+            ),
+          );
+      await _seedTrail(harness);
+    });
+    try {
+      await _showCard(tester, harness);
+      await _waitFor(
+        tester,
+        () => find
+            .byKey(const ValueKey('return-trail-start'))
+            .evaluate()
+            .isNotEmpty,
+      );
+      expect(find.text('Opening line.'), findsOneWidget);
+      expect(find.text('Middle line.'), findsOneWidget);
+      expect(find.text('Recent line.'), findsOneWidget);
+      expect(find.textContaining('Skipped'), findsNothing);
+      expect(find.textContaining('Ahead'), findsNothing);
+    } finally {
+      await _close(tester, harness);
+    }
+  });
 
   testWidgets(
     'real recorded passages preview at speed, play, pause, reopen and restore the protected place',

@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:drift/drift.dart';
 
 import '../models/return_trail.dart';
 import 'db/app_database.dart';
+import 'podcast/podcast_extras.dart';
 
 /// Records demonstrated playback ranges and builds bounded replays from them.
 /// This service never infers that the interval between two seeks was heard.
@@ -207,6 +209,7 @@ class ReturnTrailService {
     }
 
     final chapters = await db.chaptersFor(anchor.bookId);
+    final cues = await _cues(anchor.bookId);
     final selected = <({TrailClip clip, _Passage passage})>[];
     for (var i = 0; i < candidates.length; i++) {
       final passage = candidates[i];
@@ -220,6 +223,13 @@ class ReturnTrailService {
           endMs: passage.endMs,
           title: _title(passage.track, clipStart, tracks, chapters),
           reason: i == 0 ? 'Last played passage' : 'Earlier played passage',
+          transcript: _recap(
+            cues,
+            tracks,
+            passage.track,
+            clipStart,
+            passage.endMs,
+          ),
         ),
         passage: passage,
       ));
@@ -235,6 +245,50 @@ class ReturnTrailService {
     });
     clips.addAll(selected.map((entry) => entry.clip));
     return result();
+  }
+
+  Future<List<TranscriptCue>> _cues(String bookId) async {
+    final row = await (db.select(
+      db.transcripts,
+    )..where((t) => t.bookId.equals(bookId))).getSingleOrNull();
+    if (row == null) return const [];
+    try {
+      return [
+        for (final c in jsonDecode(row.cuesJson) as List)
+          ?TranscriptCue.fromJson(c),
+      ];
+    } catch (_) {
+      return const []; // A damaged transcript gives no recap, not an error.
+    }
+  }
+
+  /// The transcript lines wholly inside the heard clip [startMs, endMs] of
+  /// [track]. Transcript times are book time, so every earlier track's
+  /// length must be known; otherwise there is no recap rather than a
+  /// misplaced one. A line that runs past the clip is left out: its end
+  /// was not heard, or lies beyond the listener's place.
+  String? _recap(
+    List<TranscriptCue> cues,
+    List<BookTrack> tracks,
+    BookTrack track,
+    int startMs,
+    int endMs,
+  ) {
+    if (cues.isEmpty) return null;
+    var offset = 0;
+    for (final t in tracks) {
+      if (t.trackIndex >= track.trackIndex) continue;
+      final duration = t.durationMs;
+      if (duration == null) return null;
+      offset += duration;
+    }
+    final from = offset + startMs, to = offset + endMs;
+    final lines = [
+      for (final cue in cues)
+        if (cue.start.inMilliseconds >= from && cue.end.inMilliseconds <= to)
+          cue.text.trim(),
+    ].where((line) => line.isNotEmpty);
+    return lines.isEmpty ? null : lines.join(' ');
   }
 
   String _title(

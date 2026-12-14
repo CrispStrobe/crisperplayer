@@ -583,6 +583,18 @@ class _PassageTile extends StatelessWidget {
                     clip.reason,
                     style: text.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                   ),
+                  if (clip.transcript != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      clip.transcript!,
+                      key: Key('trail-recap-$number'),
+                      maxLines: 6,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodyMedium?.copyWith(
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

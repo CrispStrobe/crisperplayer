@@ -11,7 +11,10 @@ import 'package:crisperplayer/services/settings_service.dart';
 import 'package:crisperplayer/cli/control_client.dart';
 import 'package:crisperplayer/services/desktop_control_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/fake_embed.dart';
 import 'support/playback_harness.dart';
+import 'package:crisperplayer/services/transcription/passage_search_service.dart';
+import 'package:crisperplayer/services/podcast/podcast_extras.dart';
 import 'package:crisperplayer/services/db/app_database.dart';
 
 void main() {
@@ -597,5 +600,80 @@ void main() {
     final notes = await client.command('notes', {'bookId': 'ab'}) as Map;
     expect(notes['count'], 1);
     expect(notes['markdown'], contains('- **00:10** Key \\*idea\\*'));
+  });
+
+  test('CLI indexes a transcript and searches it by meaning', () async {
+    await server.dispose();
+    final store = await h.root.createTemp('store');
+    final program = await File('${store.path}/crispembed').writeAsString('');
+    final model = await File('${store.path}/minilm.gguf').writeAsString('');
+    final passages = PassageSearchService(
+      db: h.db,
+      setup: () => EmbedderSetup(executable: program.path, model: model.path),
+      storeDir: () async => store,
+      start: FakeEmbed().start,
+    );
+    server = DesktopControlService(
+      library: h.library,
+      playback: h.playback,
+      descriptor: descriptor,
+      passages: passages,
+    );
+    await server.start();
+    await h.book('sea', [600]);
+    await h.db
+        .into(h.db.transcripts)
+        .insert(
+          TranscriptsCompanion.insert(
+            bookId: 'sea',
+            sourceUrl: const Value('https://publisher.example/t.vtt'),
+            cuesJson: jsonEncode([
+              const TranscriptCue(
+                Duration.zero,
+                Duration(seconds: 9),
+                'We baked bread.',
+              ).toJson(),
+              const TranscriptCue(
+                Duration(seconds: 60),
+                Duration(seconds: 70),
+                'The boats left in a gale.',
+              ).toJson(),
+            ]),
+          ),
+        );
+
+    final before =
+        await client.command('passage-index-status', {'bookId': 'sea'}) as Map;
+    expect(before['state'], 'none');
+    expect(await client.command('passage-index', {'bookId': 'sea'}), {
+      'started': 'sea',
+    });
+    Map status;
+    do {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      status =
+          await client.command('passage-index-status', {'bookId': 'sea'})
+              as Map;
+    } while (status['running'] == true);
+    expect(status['last'], {'bookId': 'sea', 'passages': 2});
+    expect(status['state'], 'current');
+
+    final hits =
+        await client.command('passage-search', {
+              'query': 'ships in a storm',
+              'limit': 1,
+            })
+            as List;
+    expect(hits.single['bookId'], 'sea');
+    expect(hits.single['startMs'], 60000);
+    expect(hits.single['text'], 'The boats left in a gale.');
+
+    await expectLater(
+      client.command('passage-search', {'query': ' '}),
+      throwsA(anything),
+    );
+    expect(await client.command('passage-index-delete', {'bookId': 'sea'}), {
+      'deleted': true,
+    });
   });
 }

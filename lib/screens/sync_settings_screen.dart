@@ -79,12 +79,14 @@ class _RemoteLibraryState extends ConsumerState<SyncSettingsScreen> {
     },
   );
 
-  /// Adds the open book/album as a streamed library item and opens it.
-  Future<void> _stream() => _run(() async {
+  /// Adds the open book/album, or [entry] (a Plex album in a list), as a
+  /// streamed library item and opens it.
+  Future<void> _stream([RemoteEntry? entry]) => _run(() async {
     final id = await service.stream(
       _connectionId!,
-      _trail.last.path,
-      _trail.last.name,
+      entry?.path ?? _trail.last.path,
+      entry?.name ?? _trail.last.name,
+      author: entry?.author ?? '',
     );
     if (mounted) context.push('/player/$id');
   });
@@ -340,6 +342,24 @@ class _RemoteLibraryState extends ConsumerState<SyncSettingsScreen> {
                         subtitle: e.author.isEmpty ? null : Text(e.author),
                         trailing: e.type == 'folder'
                             ? const Icon(Icons.chevron_right)
+                            : e.type == 'book' &&
+                                  RemoteConnection.streamKinds.contains(
+                                    selected.kind,
+                                  )
+                            ? Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    key: Key('stream-book-${e.path}'),
+                                    tooltip: 'Stream ${e.name}',
+                                    icon: const Icon(Icons.play_circle_outline),
+                                    onPressed: _loading
+                                        ? null
+                                        : () => _stream(e),
+                                  ),
+                                  const Icon(Icons.download),
+                                ],
+                              )
                             : const Icon(Icons.download),
                         onTap: _loading
                             ? null

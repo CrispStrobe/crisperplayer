@@ -31,10 +31,12 @@ class StreamLocator {
   }
 
   /// Removes credentials that a resolved stream URL may carry (Subsonic
-  /// salted tokens, Audiobookshelf tokens, API keys) from text that could
+  /// salted tokens, Audiobookshelf and Plex tokens, API keys) from text that could
   /// reach the screen, logs or diagnostics, such as a player error.
   static String redact(String text) => text.replaceAllMapped(
-    RegExp(r'([?&](?:token|apiKey|api_key|t|s|p|u)=)[^&\s"\x27)]+'),
+    RegExp(
+      r'([?&](?:token|apiKey|api_key|X-Plex-Token|t|s|p|u)=)[^&\s"\x27)]+',
+    ),
     (m) => '${m[1]}…',
   );
 

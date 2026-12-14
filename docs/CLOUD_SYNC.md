@@ -91,6 +91,27 @@ one title is chosen by a fixed rule while both notes are kept. Snapshots
 keep schema 1; bookmarks are an extra field that older versions ignore,
 and progress files written before bookmark sync still load.
 
+### Up next queue
+
+The Up next queue travels in the same encrypted snapshots, as an ordered
+list of books by audio content: no titles, paths or other metadata. It has
+one vector clock for the whole list.
+
+- A book that another device has and this one does not keeps its place in
+  the shared list, so editing the queue on a smaller library never drops
+  it. Once the book is imported here, the next sync adds it to this
+  device's queue.
+- Deleting a book from one device removes it from that device's queue only.
+- A book that has no sync identity yet (its length not yet measured) stays
+  in this device's queue where it was.
+- Concurrent offline changes merge against the last list both devices
+  started from: a removal on either side sticks, an addition on either side
+  is kept, and the order follows a fixed content rule. Every device ends
+  with the same list, without a prompt.
+
+Snapshots written before queue sync still load, and older clients ignore
+the extra field.
+
 ## Desktop CLI
 
 Use `call … -` to read JSON from stdin, particularly for credentials/passphrases.

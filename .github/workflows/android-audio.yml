@@ -61,6 +61,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Gradle dependencies from the last run: fewer fetches from Maven
+          # Central, which rate-limits shared runners.
+          cache: gradle
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.4'
@@ -91,7 +94,7 @@ jobs:
       - name: Compile arm64 and x86-64 debug integration
         # Flutter 3.44's --no-pub also skips mode-specific plugin registrant
         # generation. Let each build regenerate its own debug/release list.
-        run: flutter build apk --debug --target-platform android-arm64,android-x64
+        run: scripts/retry_on_network.sh flutter build apk --debug --target-platform android-arm64,android-x64
       - name: Compile R8 release integration with the local debug key
         # No release signing secrets are supplied. The app's Gradle configuration
         # uses its local debug key while still running R8 and resource shrinking.

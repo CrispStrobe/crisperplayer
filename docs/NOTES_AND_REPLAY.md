@@ -1,7 +1,8 @@
 # A–B replay and Markdown notes (part of CP-12)
 
 These are the parts of CP-12 that need no transcript or model. Passage
-search and transcript recaps still wait for CP-11.
+search is in [Search by meaning](PASSAGE_SEARCH.md); transcript recaps
+are in the [Return Trail](RETURN_TRAIL.md#transcript-recap).
 
 ## A–B replay
 

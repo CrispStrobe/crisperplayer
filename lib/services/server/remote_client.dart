@@ -60,7 +60,7 @@ class RemoteConnection implements shared.RemoteConnection {
   static const appKinds = {'audiobookshelf', 'subsonic', 'jellyfin'};
 
   /// File servers that stream through the loopback relay.
-  static const proxiedKinds = {'webdav', 'nextcloud'};
+  static const proxiedKinds = {'webdav', 'nextcloud', 'plex'};
 
   /// Every kind that offers Stream next to Download.
   static const streamKinds = {...appKinds, ...proxiedKinds};
@@ -387,19 +387,32 @@ class RemoteClient {
     return url != null && url.hasScheme ? uri(entry).path : entry;
   }
 
-  /// A player URL for one track. File servers that authenticate with a
-  /// header are relayed through the loopback [StreamProxy], so the password
-  /// never appears in a URL and never goes to another origin.
+  /// A player URL for one track. Servers that authenticate with a header
+  /// (WebDAV, Nextcloud, and Plex with its token) are relayed through the
+  /// loopback [StreamProxy], so the secret never appears in a URL and never
+  /// goes to another origin.
   Future<Uri> streamUrl(String trackPath) async {
     if (_abs != null) return _abs!.streamUrl(trackPath);
     if (!canStream) {
       throw const FormatException('This server kind cannot stream.');
     }
     final target = uri(trackPath);
-    return StreamProxy.instance.register(target, {
-      HttpHeaders.authorizationHeader:
-          'Basic ${base64Encode(utf8.encode('${connection.username}:${connection.secret}'))}',
-    }, name: target.pathSegments.isEmpty ? 'audio' : target.pathSegments.last);
+    return StreamProxy.instance.register(
+      target,
+      connection.kind == 'plex'
+          ? {
+              // The same headers the Plex transport sends for downloads: the
+              // original part file, with ranges, and no token in the URL.
+              'X-Plex-Token': connection.secret,
+              'X-Plex-Product': 'CrisperPlayer',
+              'X-Plex-Client-Identifier': 'crisperplayer-${connection.id}',
+            }
+          : {
+              HttpHeaders.authorizationHeader:
+                  'Basic ${base64Encode(utf8.encode('${connection.username}:${connection.secret}'))}',
+            },
+      name: target.pathSegments.isEmpty ? 'audio' : target.pathSegments.last,
+    );
   }
 
   Future<List<shared.RemoteEntry>> browse(String path) async {

@@ -14,6 +14,7 @@ import '../server/credential_store.dart';
 import '../server/remote_library_service.dart';
 import 'bookmark_record.dart';
 import 'progress_record.dart';
+import 'queue_record.dart';
 
 Future<List<int>> _deriveProgressKey(Map<String, Object> values) async {
   final key =
@@ -42,6 +43,15 @@ class FolderProgressService extends ChangeNotifier {
   /// existed in this library at the last sync, so a missing one was deleted.
   final Map<String, BookmarkRecord> _bookmarks = {};
   final Set<String> _present = {};
+
+  /// The Up next queue: the current synced version, and the version this
+  /// device last agreed on (the base for merging concurrent changes).
+  QueueRecord? _queue, _queueBase;
+
+  /// Books this device could see at its last sync. One that appears later
+  /// (imported since) is missing from the local queue because it was not
+  /// here, not because it was removed.
+  final Set<String> _queueSeen = {};
   final Map<String, dynamic> _fingerprints = {};
   final Map<String, String> _bookKeys = {};
   final Map<String, List<ProgressRecord>> conflicts = {};
@@ -111,6 +121,20 @@ class FolderProgressService extends ChangeNotifier {
         );
       }
       _present.addAll(((data['present'] as List?) ?? const []).cast<String>());
+      // Absent in journals written before queue sync.
+      if (data['queue'] is Map) {
+        _queue = QueueRecord.fromJson(
+          (data['queue'] as Map).cast<String, dynamic>(),
+        );
+      }
+      _queueSeen.addAll(
+        ((data['queueSeen'] as List?) ?? const []).cast<String>(),
+      );
+      if (data['queueBase'] is Map) {
+        _queueBase = QueueRecord.fromJson(
+          (data['queueBase'] as Map).cast<String, dynamic>(),
+        );
+      }
     }
   }
 
@@ -130,6 +154,9 @@ class FolderProgressService extends ChangeNotifier {
           for (final e in _bookmarks.entries) e.key: e.value.toJson(),
         },
         'present': _present.toList(),
+        'queue': ?_queue?.toJson(),
+        'queueBase': ?_queueBase?.toJson(),
+        'queueSeen': _queueSeen.toList(),
       }),
       flush: true,
     );
@@ -344,6 +371,7 @@ class FolderProgressService extends ChangeNotifier {
         }
       }
       await _scanBookmarks(locals);
+      var queueChanged = await _scanQueue(locals);
       // Dirty progress and vector clocks survive even if every network call fails.
       await _save();
       final entries = await client.browse(folder);
@@ -381,6 +409,7 @@ class FolderProgressService extends ChangeNotifier {
           throw const FormatException('Too many progress records');
         }
         await _receiveBookmarks(incoming['bookmarks'], locals);
+        queueChanged = _receiveQueue(incoming['queue']) || queueChanged;
         for (final entry in rows.entries) {
           final key = entry.key as String;
           if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(key)) {
@@ -476,6 +505,7 @@ class FolderProgressService extends ChangeNotifier {
         _records[key] = resolved;
         conflicts.remove(resolveBookId);
       }
+      if (queueChanged) await _applyQueue(locals);
       // Records for books imported since they arrived.
       for (final e in _bookmarks.entries) {
         if (!_present.contains(e.key)) {
@@ -486,10 +516,12 @@ class FolderProgressService extends ChangeNotifier {
       final marks = {
         for (final e in _bookmarks.entries) e.key: e.value.toJson(),
       };
+      final queue = _queue?.toJson();
       final digest = sha256
-          .convert(utf8.encode(jsonEncode([rows, marks])))
+          .convert(utf8.encode(jsonEncode([rows, marks, ?queue])))
           .toString();
-      if (digest != _published && (rows.isNotEmpty || marks.isNotEmpty)) {
+      if (digest != _published &&
+          (rows.isNotEmpty || marks.isNotEmpty || queue != null)) {
         _generation++;
         await _save();
         final name = 'crisper-state-$_device-$_generation.json';
@@ -500,8 +532,9 @@ class FolderProgressService extends ChangeNotifier {
               'device': _device,
               'generation': _generation,
               'books': rows,
-              // Older clients read only `books` and ignore this.
+              // Older clients read only `books` and ignore these.
               'bookmarks': marks,
+              'queue': ?queue,
             }),
           ),
         );
@@ -520,7 +553,8 @@ class FolderProgressService extends ChangeNotifier {
         );
         final verified = await _decrypt(await check.readAsBytes());
         if (jsonEncode(verified['books']) != jsonEncode(rows) ||
-            jsonEncode(verified['bookmarks']) != jsonEncode(marks)) {
+            jsonEncode(verified['bookmarks']) != jsonEncode(marks) ||
+            jsonEncode(verified['queue']) != jsonEncode(queue)) {
           throw const FormatException('Progress upload verification failed');
         }
         _published = digest;
@@ -532,6 +566,12 @@ class FolderProgressService extends ChangeNotifier {
           await client.deleteMetadata(folder, entry.name);
         }
       }
+      // Every change up to here was merged and published: the next
+      // concurrent change merges against this.
+      _queueBase = _queue;
+      _queueSeen
+        ..clear()
+        ..addAll(locals.keys);
       await _save();
     } catch (_) {
       issues['sync'] =
@@ -543,6 +583,101 @@ class FolderProgressService extends ChangeNotifier {
     if (!_disposed) notifyListeners();
     return status();
   });
+
+  /// Records a local change to the Up next queue. Only books with a sync
+  /// identity take part; queued books another device has (and this one
+  /// does not, or did not at its last sync) keep their place in the synced
+  /// list. True if the synced queue holds a book that has just arrived here
+  /// and so still needs to be added to the local queue.
+  Future<bool> _scanQueue(
+    Map<String, ({Book book, List<BookTrack> tracks})> locals,
+  ) async {
+    final keyOf = {for (final e in locals.entries) e.value.book.id: e.key};
+    final local = [
+      for (final row in await library.db.queue()) ?keyOf[row.bookId],
+    ];
+    final queue = _queue;
+    if (queue == null) {
+      if (local.isNotEmpty) {
+        _queue = QueueRecord(clock: {_device: 1}, items: local);
+      }
+      return false;
+    }
+    final queued = local.toSet();
+    bool foreign(String item) =>
+        !queued.contains(item) &&
+        (!locals.containsKey(item) || !_queueSeen.contains(item));
+    final seen = [
+      for (final item in queue.items)
+        if (!foreign(item)) item,
+    ];
+    final arrived = queue.items.any(
+      (item) => locals.containsKey(item) && foreign(item),
+    );
+    if (seen.length == local.length &&
+        List.generate(
+          local.length,
+          (i) => i,
+        ).every((i) => seen[i] == local[i])) {
+      return arrived;
+    }
+    _queue = queue.change(
+      _device,
+      QueueRecord.weave(
+        local,
+        queue.items,
+        foreign,
+      ).take(QueueRecord.maxItems).toList(),
+    );
+    return arrived;
+  }
+
+  /// Takes in another device's queue; true if this device's version changed.
+  bool _receiveQueue(Object? data) {
+    if (data == null) return false; // a snapshot from before queue sync
+    if (data is! Map) throw const FormatException('Invalid queue record');
+    final incoming = QueueRecord.fromJson(data.cast<String, dynamic>());
+    final local = _queue;
+    if (local == null || incoming.dominates(local)) {
+      _queue = incoming;
+      return true;
+    }
+    if (local.dominates(incoming)) return false;
+    if (local.sameClock(incoming)) {
+      if (local.sameItems(incoming)) return false;
+      // Same history, different lists (two devices merged differently):
+      // the fixed content rule settles it the same way everywhere.
+      final winner = QueueRecord.pick(local, incoming);
+      if (identical(winner, local)) return false;
+      _queue = winner;
+      return true;
+    }
+    _queue = QueueRecord.merge(local, incoming, _queueBase);
+    return true;
+  }
+
+  /// Makes the local queue match the synced one. Queued books without a
+  /// sync identity (for example not yet measured) keep their place.
+  Future<void> _applyQueue(
+    Map<String, ({Book book, List<BookTrack> tracks})> locals,
+  ) async {
+    final queue = _queue;
+    if (queue == null) return;
+    final keyed = {for (final e in locals.entries) e.value.book.id: e.key};
+    final current = [for (final row in await library.db.queue()) row.bookId];
+    final next = QueueRecord.weave(
+      [for (final item in queue.items) ?locals[item]?.book.id],
+      current,
+      (id) => !keyed.containsKey(id),
+    );
+    if (next.length != current.length ||
+        List.generate(
+          next.length,
+          (i) => i,
+        ).any((i) => next[i] != current[i])) {
+      await library.db.replaceQueue(next);
+    }
+  }
 
   /// Records local bookmark additions, edits and deletions as changes.
   Future<void> _scanBookmarks(

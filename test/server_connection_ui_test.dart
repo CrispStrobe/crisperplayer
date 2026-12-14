@@ -83,7 +83,71 @@ class SmbProbe extends RemoteLibraryService {
   }
 }
 
+class PlexProbe extends RemoteLibraryService {
+  final streamed = <(String, String, String)>[];
+  PlexProbe(super.library) : super(credentials: MemoryCredentials());
+  @override
+  Future<void> init() async {}
+  @override
+  List<RemoteConnection> get connections => [
+    RemoteConnection(
+      id: 'plex-fixture',
+      name: 'Plex',
+      kind: 'plex',
+      url: 'https://plex.example',
+      secret: 'token',
+    ),
+  ];
+  @override
+  Future<List<RemoteEntry>> browse(String id, String path) async => path.isEmpty
+      ? [RemoteEntry('library/sections/1/all?type=9', 'Audiobooks', 'folder')]
+      : [
+          RemoteEntry(
+            'library/metadata/7/children',
+            'Album',
+            'book',
+            author: 'Writer',
+          ),
+        ];
+  @override
+  Future<String> stream(
+    String connectionId,
+    String path,
+    String title, {
+    String author = '',
+  }) async {
+    streamed.add((path, title, author));
+    throw StateError('stop before opening the player');
+  }
+}
+
 void main() {
+  testWidgets('a Plex album offers Stream beside Download', (tester) async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final remote = PlexProbe(LibraryService(db));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [remoteLibraryProvider.overrideWith((ref) => remote)],
+        child: const MaterialApp(home: SyncSettingsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Plex'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Audiobooks'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('stream-folder')), findsNothing);
+    await tester.tap(
+      find.byKey(const Key('stream-book-library/metadata/7/children')),
+    );
+    await tester.pumpAndSettle();
+    expect(remote.streamed, [
+      ('library/metadata/7/children', 'Album', 'Writer'),
+    ]);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await db.close();
+  });
+
   testWidgets(
     'SMB dialog requires encryption by default and passes an explicit SMB2 choice',
     (tester) async {

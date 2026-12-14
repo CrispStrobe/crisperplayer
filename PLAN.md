@@ -84,6 +84,23 @@ Select one track per PR after the dependencies are available. These use the user
 > timestamps, in the app and the CLI. Passage search and transcript recaps
 > remain, after CP-11. [Notes and replay](docs/NOTES_AND_REPLAY.md)
 
+> **CP-12 passage search checkpoint.** Any transcript (generated or a
+> publisher's) is split into passages of about 30 seconds and embedded on
+> the desktop with the user's own CrispEmbed program and model; the index
+> is a file per book that records the model and transcript hash and is
+> rebuilt when either changes. Results seek to the passage start, in the
+> transcript sheet and the CLI (`passage-index`, `passage-search`). A
+> fixed set of eight known queries with all-MiniLM-L6-v2 found all eight
+> at rank 1. Mobile remains.
+
+> **CP-12 recap checkpoint.** With a transcript, each Return Trail passage
+> shows the lines lying wholly inside its heard, anchor-capped range; the
+> transcript's own words, no model. Tests cover a deliberately skipped
+> spoiler, a line beyond the place, lines cut by clip edges, unknown earlier
+> track lengths and later tracks in book time. CP-12 is complete on the
+> desktop. [Return Trail](docs/RETURN_TRAIL.md#transcript-recap)
+> [Search by meaning](docs/PASSAGE_SEARCH.md)
+
 > **CP-14 checkpoint.** The browser player reads DRM-free EPUB and text
 > aloud with on-device Web Speech voices, keeping the place per file
 > without storing the text. No-voice, vanished-voice, denied-storage and
@@ -99,8 +116,10 @@ Select one track per PR after the dependencies are available. These use the user
 
 > **WebDAV/Nextcloud streaming.** Folders stream through a loopback relay
 > that adds the credentials, keeps redirects on the server's origin and
-> passes ranges; checked live against an rclone WebDAV server. Plex
-> streaming remains. [Streaming](docs/STREAMING.md)
+> passes ranges; checked live against an rclone WebDAV server. Plex albums
+> stream through the same relay with the `X-Plex-Token` header (original
+> part files, ranges; no token in any URL), tested against a fake Plex
+> server; a live Plex Media Server check remains. [Streaming](docs/STREAMING.md)
 
 > **CP-07 checkpoint.** Jellyfin book and music libraries browse, stream
 > (original file, range-seekable) and download per the account's download
@@ -113,6 +132,13 @@ Select one track per PR after the dependencies are available. These use the user
 > edit/edit conflicts converge on both devices without losing a note, and
 > older progress files and clients stay compatible. Queue sync and journal or
 > coverage roaming remain separate items. [Cloud sync](docs/CLOUD_SYNC.md)
+
+> **CP-13 queue checkpoint.** The Up next queue syncs as one ordered list of
+> content identities with a vector clock. Books a device lacks, or has not
+> measured yet, keep their place; deleting a book locally removes it nowhere
+> else; concurrent offline edits merge three-way against the last agreed list
+> and converge on both devices. Tests cover order, retention, convergence and
+> that no title reaches the folder. Journal and coverage roaming remain.
 
 > **CP-16 checkpoint.** Settings → Shortcuts to other services keeps
 > provider share links (HTTPS only; links with credentials or sign-in tokens

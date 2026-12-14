@@ -26,6 +26,7 @@ import 'dart:typed_data';
 import 'listening_stats.dart';
 import 'notes_export.dart';
 import 'podcast/podcast_extras.dart' show TranscriptCue;
+import 'transcription/passage_search_service.dart';
 import 'transcription/transcription_service.dart';
 import 'listening_journal_service.dart';
 
@@ -58,6 +59,8 @@ class DesktopControlService {
   final PodcastService? podcasts;
   final TranscriptionService? transcriber;
   Map<String, Object?>? _asrResult;
+  final PassageSearchService? passages;
+  Map<String, Object?>? _passageResult;
   final LibriVoxImporter? libriVox;
   final _libriVoxResults = <String, LibriVoxBook>{};
   final String _token = base64Url.encode(
@@ -86,6 +89,7 @@ class DesktopControlService {
     RadioCatalogue? catalogue,
     this.podcasts,
     this.transcriber,
+    this.passages,
     this.libriVox,
   }) : waveforms = waveforms ?? WaveformService.shared,
        smbCheck = smbCheck ?? SmbCheck(),
@@ -1204,7 +1208,63 @@ class DesktopControlService {
             transcriber ?? (throw StateError('Transcription is not available'));
         final id = bookId ?? playback.currentBookId;
         if (id is! String) throw StateError('No book loaded');
-        return {'deleted': await asr.deleteGenerated(id)};
+        final deleted = await asr.deleteGenerated(id);
+        // The meaning index was built from that transcript; drop it too.
+        if (deleted) await passages?.delete(id);
+        return {'deleted': deleted};
+      case 'passage-index':
+        final search =
+            passages ?? (throw StateError('Passage search is not available'));
+        final id = bookId ?? playback.currentBookId;
+        if (id is! String) throw StateError('No book loaded');
+        if (search.indexing != null) {
+          throw StateError('Indexing is already running');
+        }
+        _passageResult = null;
+        unawaited(
+          search
+              .index(id)
+              .then(
+                (n) => _passageResult = {'bookId': id, 'passages': n},
+                onError: (Object e) =>
+                    _passageResult = {'bookId': id, 'error': '$e'},
+              ),
+        );
+        return {'started': id};
+      case 'passage-index-status':
+        final id = bookId ?? playback.currentBookId;
+        return {
+          'running': passages?.indexing != null,
+          'bookId': ?passages?.indexing,
+          'last': _passageResult,
+          if (passages != null && id is String)
+            'state': (await passages!.state(id)).name,
+        };
+      case 'passage-index-cancel':
+        passages?.cancel();
+        return {'cancelled': true};
+      case 'passage-index-delete':
+        final search =
+            passages ?? (throw StateError('Passage search is not available'));
+        final id = bookId ?? playback.currentBookId;
+        if (id is! String) throw StateError('No book loaded');
+        return {'deleted': await search.delete(id)};
+      case 'passage-search':
+        final search =
+            passages ?? (throw StateError('Passage search is not available'));
+        final query = args['query'];
+        if (query is! String || query.trim().isEmpty) {
+          throw const FormatException('passage-search needs a query');
+        }
+        final limit = args['limit'];
+        return [
+          for (final hit in await search.search(
+            query,
+            bookId: bookId as String?,
+            limit: limit is int && limit > 0 && limit <= 100 ? limit : 10,
+          ))
+            hit.toJson(),
+        ];
       case 'transcript':
         final id = bookId ?? playback.currentBookId;
         if (id is! String) throw StateError('No book loaded');

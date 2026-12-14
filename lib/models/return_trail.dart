@@ -28,6 +28,11 @@ class TrailClip {
   final String title;
   final String reason;
 
+  /// What is said in this excerpt, from the book's transcript: only lines
+  /// that lie wholly inside the heard range, so a recap never shows words
+  /// that were skipped or lie ahead. Null without a usable transcript.
+  final String? transcript;
+
   const TrailClip({
     required this.filePath,
     required this.trackIndex,
@@ -35,6 +40,7 @@ class TrailClip {
     required this.endMs,
     required this.title,
     required this.reason,
+    this.transcript,
   });
 
   Duration get duration => Duration(milliseconds: endMs - startMs);
@@ -47,6 +53,7 @@ class TrailClip {
     'title': title,
     'reason': reason,
     'durationMs': duration.inMilliseconds,
+    'transcript': ?transcript,
   };
 }
 

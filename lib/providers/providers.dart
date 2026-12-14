@@ -1,3 +1,4 @@
+import '../services/transcription/passage_search_service.dart';
 import '../services/transcription/transcription_service.dart';
 import '../services/sync/folder_progress_service.dart';
 import '../services/sync/plex_progress_service.dart';
@@ -202,6 +203,17 @@ final transcriptionProvider = ChangeNotifierProvider<TranscriptionService>((
   return TranscriptionService(
     db: ref.watch(appDatabaseProvider),
     setup: () => settings.transcriberSetup,
+  );
+});
+
+final passageSearchProvider = ChangeNotifierProvider<PassageSearchService>((
+  ref,
+) {
+  final settings = ref.watch(settingsProvider);
+  return PassageSearchService(
+    db: ref.watch(appDatabaseProvider),
+    setup: () => settings.embedderSetup,
+    storeDir: ref.watch(libraryServiceProvider).storageDirectory,
   );
 });
 

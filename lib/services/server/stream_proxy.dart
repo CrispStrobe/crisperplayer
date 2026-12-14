@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 /// A loopback-only HTTP relay for streaming from servers that authenticate
-/// with a header (WebDAV, Nextcloud), so no credential ever goes into a
+/// with a header (WebDAV, Nextcloud, Plex), so no credential ever goes into a
 /// player URL.
 ///
 /// [register] returns `http://127.0.0.1:<port>/<random>/<name>`; only that

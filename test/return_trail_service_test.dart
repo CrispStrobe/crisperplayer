@@ -1,5 +1,8 @@
 import 'package:crisperplayer/models/return_trail.dart';
+import 'dart:convert';
+
 import 'package:crisperplayer/services/db/app_database.dart';
+import 'package:crisperplayer/services/podcast/podcast_extras.dart';
 import 'package:crisperplayer/services/return_trail_service.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
@@ -390,4 +393,111 @@ void main() {
       expect((await db.playedPassagesFor('a')).last.heardAtMs, 10);
     },
   );
+
+  group('transcript recap', () {
+    Future<void> transcript(String id, List<(int, int, String)> lines) => db
+        .into(db.transcripts)
+        .insert(
+          TranscriptsCompanion.insert(
+            bookId: id,
+            sourceUrl: const Value('crispasr:test'),
+            cuesJson: jsonEncode([
+              for (final (from, to, text) in lines)
+                TranscriptCue(
+                  Duration(seconds: from),
+                  Duration(seconds: to),
+                  text,
+                ).toJson(),
+            ]),
+          ),
+        );
+
+    test('a deliberately skipped spoiler never reaches the recap', () async {
+      await transcript('a', [
+        (10, 20, 'The keeper climbs the stairs.'),
+        (20, 30, 'He lights the lamp.'),
+        (120, 130, 'SPOILER: the keeper is the thief.'),
+        (300, 310, 'A ship appears.'),
+        (310, 320, 'It signals for help.'),
+        (330, 345, 'Ahead: the rescue fails.'),
+      ]);
+      // Heard 0–40 s, then skipped forward past the spoiler to 5:00,
+      // heard to 5:25 and stopped there.
+      await record(0, 40000, 1000);
+      await record(300000, 325000, 2000);
+      final plan = await service.plan(
+        anchor: anchor(position: 325000),
+        budget: const Duration(seconds: 120),
+      );
+      final recap = [for (final c in plan.clips) ?c.transcript].join(' ');
+      expect(recap, contains('lights the lamp'));
+      expect(recap, contains('It signals for help.'));
+      expect(recap, isNot(contains('SPOILER')));
+      expect(recap, isNot(contains('rescue')), reason: 'beyond the place');
+      expect(plan.toJson()['clips'], everyElement(contains('transcript')));
+    });
+
+    test('lines cut by the clip edges are left out', () async {
+      await transcript('a', [
+        (0, 8, 'Started before the clip.'),
+        (9, 14, 'Wholly heard.'),
+        (14, 22, 'Runs past the place.'),
+      ]);
+      await record(5000, 20000, 1000);
+      final plan = await service.plan(anchor: anchor(position: 20000));
+      expect(plan.clips.single.transcript, 'Wholly heard.');
+    });
+
+    test(
+      'no transcript, or an unknown earlier track length, gives none',
+      () async {
+        await record(0, 30000, 1000);
+        var plan = await service.plan(anchor: anchor(position: 30000));
+        expect(plan.clips.single.transcript, isNull);
+        expect(
+          plan.toJson()['clips'],
+          everyElement(isNot(contains('transcript'))),
+        );
+
+        await book('b', durations: [null, 600000]);
+        await transcript('b', [(0, 5, 'First track.'), (65, 70, 'Second.')]);
+        await service.record(
+          bookId: 'b',
+          filePath: '/b/1.mp3',
+          startMs: 0,
+          endMs: 30000,
+          heardAtMs: 1000,
+        );
+        plan = await service.plan(
+          anchor: const TrailAnchor(
+            bookId: 'b',
+            filePath: '/b/1.mp3',
+            positionMs: 30000,
+          ),
+        );
+        expect(plan.clips, hasLength(1));
+        expect(plan.clips.single.transcript, isNull);
+      },
+    );
+
+    test('later tracks are placed in book time', () async {
+      await book('c', durations: [60000, 600000]);
+      await transcript('c', [(30, 40, 'Track one.'), (70, 80, 'Track two.')]);
+      await service.record(
+        bookId: 'c',
+        filePath: '/c/1.mp3',
+        startMs: 0,
+        endMs: 30000,
+        heardAtMs: 1000,
+      );
+      final plan = await service.plan(
+        anchor: const TrailAnchor(
+          bookId: 'c',
+          filePath: '/c/1.mp3',
+          positionMs: 30000,
+        ),
+      );
+      expect(plan.clips.single.transcript, 'Track two.');
+    });
+  });
 }

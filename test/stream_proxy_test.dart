@@ -206,4 +206,138 @@ void main() {
     final files = (jsonDecode(offline.filePathsJson) as List).cast<String>();
     expect(await File(files.first).readAsBytes(), audio);
   });
+
+  test(
+    'a Plex album streams through the relay with the token as a header',
+    () async {
+      final plexSaw = <(String, String?, Map<String, String>)>[];
+      final plex = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      plex.listen((r) async {
+        plexSaw.add((
+          r.uri.path,
+          r.headers.value('range'),
+          r.uri.queryParameters,
+        ));
+        if (r.headers.value('x-plex-token') != 'plex-token') {
+          r.response.statusCode = 401;
+          r.response.write('<html>sign in to Plex</html>');
+          return r.response.close();
+        }
+        if (r.uri.path == '/library/sections') {
+          r.response.headers.contentType = ContentType.json;
+          r.response.write(
+            jsonEncode({
+              'MediaContainer': {
+                'Directory': [
+                  {'key': '1', 'type': 'artist', 'title': 'Audiobooks'},
+                ],
+              },
+            }),
+          );
+          return r.response.close();
+        }
+        if (r.uri.path == '/library/metadata/7/children') {
+          r.response.headers.contentType = ContentType.json;
+          r.response.write(
+            jsonEncode({
+              'MediaContainer': {
+                'size': 2,
+                'totalSize': 2,
+                'Metadata': [
+                  for (final n in [2, 1])
+                    {
+                      'type': 'track',
+                      'index': n,
+                      'parentIndex': 1,
+                      'title': 'Part $n',
+                      'Media': [
+                        {
+                          'container': 'mp3',
+                          'Part': [
+                            {
+                              'key': '/library/parts/$n/1700000000/file.mp3',
+                              'file': '/books/0$n.mp3',
+                              'size': audio.length,
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                ],
+              },
+            }),
+          );
+          return r.response.close();
+        }
+        final range = r.headers.value('range');
+        r.response.headers.set('accept-ranges', 'bytes');
+        r.response.headers.contentType = ContentType('audio', 'mpeg');
+        if (range != null) {
+          final m = RegExp(r'bytes=(\d+)-(\d+)').firstMatch(range)!;
+          final start = int.parse(m[1]!), end = int.parse(m[2]!);
+          r.response.statusCode = 206;
+          r.response.headers.set(
+            'content-range',
+            'bytes $start-$end/${audio.length}',
+          );
+          r.response.add(audio.sublist(start, end + 1));
+        } else {
+          r.response.add(audio);
+        }
+        await r.response.close();
+      });
+      final dir = await Directory.systemTemp.createTemp('plex_stream_');
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final library = LibraryService(
+        db,
+        storageDirectory: () async => dir,
+        probeDuration: (_) async => const Duration(seconds: 1),
+      );
+      final remote = RemoteLibraryService(library, credentials: _Credentials());
+      addTearDown(() async {
+        remote.dispose();
+        await db.close();
+        await plex.close(force: true);
+        await dir.delete(recursive: true);
+      });
+      await remote.connect(
+        name: 'Plex',
+        kind: 'plex',
+        url: 'http://127.0.0.1:${plex.port}',
+        secret: 'plex-token',
+        allowLocalHttp: true,
+      );
+      final id = remote.connections.single.id;
+      final bookId = await remote.stream(
+        id,
+        'library/metadata/7/children',
+        'Album',
+      );
+      final tracks = await db.tracksFor(bookId);
+      expect(
+        [for (final t in tracks) t.filePath.split('/library/').last],
+        ['parts/1/1700000000/file.mp3', 'parts/2/1700000000/file.mp3'],
+      );
+      expect(tracks.first.filePath, isNot(contains('plex-token')));
+
+      final urls = await remote.resolveStream(bookId);
+      expect(urls.first.host, '127.0.0.1');
+      expect(urls.first.toString(), isNot(contains('plex-token')));
+      final (status, body, _) = await fetch(urls[1], range: 'bytes=10-19');
+      expect(status, 206);
+      expect(body, audio.sublist(10, 20));
+      final part = plexSaw.lastWhere((s) => s.$1.startsWith('/library/parts/'));
+      expect(part.$1, '/library/parts/2/1700000000/file.mp3');
+      expect(part.$2, 'bytes=10-19');
+      expect(part.$3, isEmpty, reason: 'no token in the server URL either');
+
+      // Downloading later keeps the same book, now with local files.
+      expect(
+        await remote.download(id, 'library/metadata/7/children', 'Album'),
+        bookId,
+      );
+      final offline = (await library.getBook(bookId))!;
+      expect(LibraryService.isStreamed(offline), isFalse);
+    },
+  );
 }

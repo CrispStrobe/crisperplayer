@@ -1,4 +1,5 @@
 import 'package:crisperplayer/services/podcast/podcast_extras.dart';
+import 'package:crisperplayer/services/transcription/passage_search_service.dart';
 import 'package:crisperplayer/widgets/transcript_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,6 +66,100 @@ void main() {
       await tester.tap(find.text('Delete'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(deleted, isTrue);
+    } finally {
+      await tester.pumpWidget(const SizedBox());
+      var closed = false;
+      h.dispose().whenComplete(() => closed = true);
+      final deadline = Stopwatch()..start();
+      while (!closed && deadline.elapsed < const Duration(seconds: 5)) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 2)),
+        );
+        await tester.pump();
+      }
+    }
+  });
+
+  testWidgets('search by meaning indexes once, then lists passages', (
+    tester,
+  ) async {
+    final h = PlaybackHarness();
+    await tester.runAsync(() async {
+      await h.init();
+      await h.book('m', [120]);
+      await h.playback.loadBook('m');
+    });
+    var indexed = 0;
+    final queries = <String>[];
+    final seeks = <Duration>[];
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TranscriptSheet(
+              svc: h.playback,
+              onSeek: (to) async => seeks.add(to),
+              buildMeaningIndex: () async => indexed++,
+              searchMeaning: (q) async {
+                queries.add(q);
+                return const [
+                  PassageHit(
+                    'm',
+                    Passage(
+                      Duration(seconds: 65),
+                      Duration(seconds: 95),
+                      'Tomatoes in the garden.',
+                    ),
+                    0.8,
+                  ),
+                ];
+              },
+              cues: const [
+                TranscriptCue(
+                  Duration.zero,
+                  Duration(seconds: 4),
+                  'Seven ships.',
+                ),
+                TranscriptCue(
+                  Duration(seconds: 65),
+                  Duration(seconds: 70),
+                  'Tomatoes in the garden.',
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('transcript-meaning')));
+      await tester.pump();
+      expect(find.text('Press Enter to search by meaning'), findsOneWidget);
+      // Typing alone does not filter: a meaning search is run on Enter.
+      await tester.enterText(
+        find.byKey(const Key('transcript-search')),
+        'vegetables',
+      );
+      await tester.pump();
+      expect(find.text('Seven ships.'), findsOneWidget);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pump();
+      await tester.pump();
+      expect(indexed, 1);
+      expect(queries, ['vegetables']);
+      expect(find.text('1 closest passages'), findsOneWidget);
+      expect(find.text('Seven ships.'), findsNothing);
+
+      await tester.showKeyboard(find.byKey(const Key('transcript-search')));
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pump();
+      await tester.pump();
+      expect(indexed, 1, reason: 'the index is built once');
+      expect(queries, hasLength(2));
+
+      await tester.tap(find.text('01:05'));
+      await tester.pump();
+      expect(seeks, [const Duration(seconds: 65)]);
+      expect(find.text('Seven ships.'), findsOneWidget);
     } finally {
       await tester.pumpWidget(const SizedBox());
       var closed = false;

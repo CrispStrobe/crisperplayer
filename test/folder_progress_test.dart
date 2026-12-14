@@ -456,4 +456,133 @@ void main() {
       );
     },
   );
+
+  group('Up next queue', () {
+    /// A book with its own audio, the same on every device it is added to.
+    Future<void> shelf(
+      PlaybackHarness h,
+      String id, {
+      bool measured = true,
+    }) async {
+      final audio = File('${h.root.path}/$id-local.mp3');
+      await audio.writeAsBytes(
+        // Distinct audio per id, identical across devices.
+        [...utf8.encode(id), ...List.generate(1024, (i) => i % 251)],
+      );
+      await h.db
+          .into(h.db.books)
+          .insert(
+            BooksCompanion.insert(
+              id: id,
+              title: 'Private $id',
+              filePathsJson: jsonEncode([audio.path]),
+              addedAtMs: 0,
+            ),
+          );
+      await h.db
+          .into(h.db.bookTracks)
+          .insert(
+            BookTracksCompanion.insert(
+              bookId: id,
+              trackIndex: 0,
+              filePath: audio.path,
+              durationMs: Value(measured ? 60000 : null),
+            ),
+          );
+    }
+
+    Future<List<String>> queue(PlaybackHarness h) async => [
+      for (final row in await h.db.queue()) row.bookId,
+    ];
+
+    test('travels in order and keeps titles out of the folder', () async {
+      for (final h in [a, b]) {
+        await shelf(h, 'one');
+        await shelf(h, 'two');
+      }
+      await a.db.replaceQueue(['two', 'one']);
+      await sa.synchronize();
+      expect(sa.issues, isEmpty);
+      for (final bytes in files.values) {
+        expect(utf8.decode(bytes), isNot(contains('Private')));
+      }
+      await sb.synchronize();
+      expect(sb.issues, isEmpty);
+      expect(await queue(b), ['two', 'one']);
+
+      // Playing one through removes it; that reaches the other device.
+      await b.db.replaceQueue(['two']);
+      await sb.synchronize();
+      await sa.synchronize();
+      expect(await queue(a), ['two']);
+    });
+
+    test('a book one device lacks keeps its place in the queue', () async {
+      for (final h in [a, b]) {
+        await shelf(h, 'one');
+        await shelf(h, 'two');
+      }
+      await shelf(a, 'only-a');
+      await a.db.replaceQueue(['one', 'only-a', 'two']);
+      await sa.synchronize();
+      await sb.synchronize();
+      expect(await queue(b), ['one', 'two']);
+
+      await b.db.replaceQueue(['two', 'one']);
+      await sb.synchronize();
+      await sa.synchronize();
+      expect(await queue(a), ['two', 'one', 'only-a']);
+
+      // Deleting the book here removes nobody's queue entry elsewhere.
+      await a.db.deleteBook('only-a');
+      await sa.synchronize();
+      await shelf(b, 'only-a');
+      await sb.synchronize();
+      expect(await queue(b), ['two', 'one', 'only-a']);
+    });
+
+    test('offline changes on both devices converge', () async {
+      for (final h in [a, b]) {
+        for (final id in ['one', 'two', 'three', 'four']) {
+          await shelf(h, id);
+        }
+      }
+      await a.db.replaceQueue(['one', 'two']);
+      await sa.synchronize();
+      await sb.synchronize();
+      expect(await queue(b), ['one', 'two']);
+      offline = true;
+      await a.db.replaceQueue(['two', 'three']);
+      await b.db.replaceQueue(['one', 'two', 'four']);
+      await sa.synchronize();
+      await sb.synchronize();
+      offline = false;
+      await sa.synchronize();
+      await sb.synchronize();
+      await sa.synchronize();
+      final onA = await queue(a), onB = await queue(b);
+      expect(onA, onB);
+      expect(onA.toSet(), {
+        'two',
+        'three',
+        'four',
+      }, reason: 'one stays removed');
+    });
+
+    test('unmeasured books stay queued where they were', () async {
+      for (final h in [a, b]) {
+        await shelf(h, 'one');
+        await shelf(h, 'two');
+      }
+      await shelf(b, 'new', measured: false);
+      await b.db.replaceQueue(['new', 'one']);
+      await sb.synchronize();
+      await a.db.replaceQueue(['two', 'one']);
+      await sa.synchronize();
+      await sb.synchronize();
+      final onB = await queue(b);
+      expect(onB.first, 'new');
+      expect(onB.toSet(), {'new', 'one', 'two'});
+    });
+  });
 }

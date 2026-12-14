@@ -1,6 +1,6 @@
 # Streaming from your server (CP-01b, CP-02c)
 
-A book or album on an **Audiobookshelf**, **Jellyfin** or
+A book or album on an **Audiobookshelf**, **Jellyfin**, **Plex** or
 **Subsonic/Navidrome** server, or a folder on **WebDAV/Nextcloud**, can be
 added with **Stream** (server browser, or `crisperplayer stream ID PATH`)
 and played without downloading it first. **Download** (book details, or
@@ -59,6 +59,11 @@ Waveforms are measured from files and appear after download.
     page.
 
   Durations come from the player, since file servers do not report them.
+- **Plex** music libraries (where audiobooks usually live) stream through
+  the same relay. Each track is its original part file
+  (`/library/parts/…`), fetched with the `X-Plex-Token` header the download
+  path already uses, so the token is in neither the player URL nor the
+  server URL. Ranges pass through; durations come from the player.
 
 Audiobookshelf v2.39.0, Navidrome 0.65.0 and Jellyfin 12.4.0 were checked
 live: durations for every track, and `206 Partial Content` for range
@@ -85,6 +90,8 @@ against real servers.
 
 Still open: on-device qualification of the native players (start before the
 whole file transfers, seek into a later chapter, buffering, interruption) on
-Android Media3 and Apple AVQueuePlayer, and Plex streaming (it needs a
-Plex Media Server to qualify against). `test/stream_proxy_test.dart` covers
-the relay's ranges, refusals, redirects and the stream-then-download path.
+Android Media3 and Apple AVQueuePlayer, and a live check of Plex streaming
+against a Plex Media Server. `test/stream_proxy_test.dart` covers the
+relay's ranges, refusals, redirects and the stream-then-download path, for
+WebDAV and for a Plex album against a fake server that requires the token
+header and serves ranges.

@@ -172,9 +172,9 @@ So do Ogg, Opus and FLAC stations, and any the app cannot open itself. These
 play as before and cannot be rewound there.
 
 Tried on 2026-12-14 with AVPlayer on macOS and six catalogue stations (two MP3,
-four AAC or AAC+): each played from 20 seconds back, with titles. CI repeats a pause and a rewind with
-an MP3 and an AAC test station on an Android emulator and an iOS simulator. A
-physical phone, AirPlay and a car remain to be tried.
+four AAC or AAC+): each played from 20 seconds back, with titles. `integration_test/live_rewind_test.dart`
+pauses and rewinds an MP3 and an AAC test station: on an Android emulator for pull
+requests, and on an iOS simulator when CI is started by hand. A physical phone, AirPlay and a car remain to be tried.
 
 ## Windows and Linux
 

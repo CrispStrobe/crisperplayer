@@ -9,8 +9,8 @@ const ProgressBackup = (() => {
     if (!Number.isInteger(data.track) || data.track < 0 || data.track >= data.names.length || !number(data.position, 0, Number.MAX_SAFE_INTEGER) || !number(data.speed, .5, 3)) invalid('Invalid playback position or speed in backup.');
     if (typeof data.title !== 'string' || data.title.length > 4096 || !Array.isArray(data.bookmarks) || data.bookmarks.length > 10000) invalid('Invalid title or bookmarks in backup.');
     const bookmarks = data.bookmarks.map(mark => {
-      if (!mark || !Number.isInteger(mark.track) || mark.track < 0 || mark.track >= data.names.length || !number(mark.seconds, 0, Number.MAX_SAFE_INTEGER) || typeof mark.label !== 'string' || mark.label.length > 200) invalid('Invalid bookmark in backup.');
-      return {track: mark.track, seconds: mark.seconds, label: mark.label};
+      if (!mark || !Number.isInteger(mark.track) || mark.track < 0 || mark.track >= data.names.length || !number(mark.seconds, 0, Number.MAX_SAFE_INTEGER) || typeof mark.label !== 'string' || mark.label.length > 200 || (mark.note !== undefined && (typeof mark.note !== 'string' || mark.note.length > 20000))) invalid('Invalid bookmark in backup.');
+      return {track: mark.track, seconds: mark.seconds, label: mark.label, ...(mark.note ? {note: mark.note} : {})};
     });
     if (data.schema === 2 && (data.fingerprintAlgorithm !== 'sha256-first-last-128k-v1' || !Array.isArray(data.files) || data.files.length !== data.names.length || data.files.some(file => !file || !Number.isSafeInteger(file.size) || file.size <= 0 || typeof file.fingerprint !== 'string' || !/^[a-f0-9]{64}$/.test(file.fingerprint)))) invalid('Invalid audio fingerprints in backup.');
     for (const key of ['volume', 'unmutedVolume']) if (data[key] !== undefined && !number(data[key], key === 'volume' ? 0 : Number.MIN_VALUE, 1)) invalid('Invalid volume in backup.');
@@ -66,9 +66,16 @@ const ProgressBackup = (() => {
   }
   const markKey = mark => JSON.stringify([mark.track, mark.seconds, mark.label]);
   function mergeBookmarks(existing, incoming) {
-    const result = existing.slice(), keys = new Set(existing.map(markKey));
-    for (const mark of incoming) if (!keys.has(markKey(mark))) {
-      keys.add(markKey(mark)); result.push({...mark, id: crypto.randomUUID()});
+    const result = existing.slice(), keys = new Map(existing.map((mark, i) => [markKey(mark), i]));
+    for (const mark of incoming) {
+      const at = keys.get(markKey(mark));
+      if (at === undefined) {
+        keys.set(markKey(mark), result.length); result.push({...mark, id: crypto.randomUUID()});
+      } else if (mark.note && mark.note !== result[at].note) {
+        // The same bookmark on both sides: keep both notes, never lose one.
+        const notes = [result[at].note, mark.note].filter(Boolean);
+        result[at] = {...result[at], note: [...new Set(notes)].join('\n\n')};
+      }
     }
     return result;
   }

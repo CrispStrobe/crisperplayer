@@ -7,7 +7,9 @@ can lead back to the original audio.
 ## Turn recording on
 
 Open **History → Journal → Keep a listening journal**, or use the same switch in
-Settings. Recording is **off by default**. Enabling it starts from a fresh
+Settings. Recording is **off by default**. To see the journal on your other
+devices, also turn on **Share the listening journal** in encrypted cloud
+progress sync ([details](CLOUD_SYNC.md#listening-journal-opt-in)). Enabling it starts from a fresh
 observed position, including when audio is already playing. Disabling it stops
 future capture and leaves saved entries available.
 

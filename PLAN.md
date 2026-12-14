@@ -107,12 +107,27 @@ Select one track per PR after the dependencies are available. These use the user
 > local-only cases are covered by Playwright; the docs now list what the
 > browser and the apps each provide. [Browser player](docs/WEB_PLAYER.md)
 
+> **CP-14 listening tools.** The browser player gains a sleep timer (15–60
+> minutes or end of track, which stops the auto-advance), A–B replay within
+> a track (cleared on another track) and bookmarks exported as Markdown by
+> track, all local; Playwright covers each with a mocked clock. A browser
+> listening map records only continuously played ranges per track (a seek
+> leaves a gap), persists with the book and can be cleared. Bookmarks take a
+> free-text note, kept in progress backups; a restore that meets the same
+> bookmark keeps both notes.
+
 > **CP-10 checkpoint.** DRM-free EPUB and plain text read aloud with the
 > system voice (AVSpeechSynthesizer, Android TextToSpeech) through the
 > app's own channels. The place is kept by chapter/paragraph/sentence
 > regardless of voice and speed; restart, a missing voice and screen-reader
 > labels are tested. On-device voice checks, Windows/Linux voices and PDF
 > remain. [Read aloud](docs/READ_ALOUD.md)
+
+> **CP-10 desktop voices.** Windows reads with its built-in synthesizer
+> through one long-lived PowerShell (text on stdin, data as JSON lines);
+> Linux with espeak-ng. Stand-in scripts test both engines, and a live
+> espeak-ng run speaks German into a WAV file. An on-device Windows check
+> and PDF remain.
 
 > **WebDAV/Nextcloud streaming.** Folders stream through a loopback relay
 > that adds the credentials, keeps redirects on the server's origin and
@@ -139,6 +154,21 @@ Select one track per PR after the dependencies are available. These use the user
 > else; concurrent offline edits merge three-way against the last agreed list
 > and converge on both devices. Tests cover order, retention, convergence and
 > that no title reaches the folder. Journal and coverage roaming remain.
+
+> **CP-13 coverage checkpoint.** Opt-in **Share the listening map** syncs
+> each book's per-track heard ranges by content identity. Ranges join by
+> union without filling gaps; a clear on one device (a vector of clears per
+> book) clears the shared map everywhere, while concurrent clears keep both
+> sides' later listening. Turning it off removes this device's older
+> snapshots. Tests cover opt-in on both sides, union, clear propagation and
+> the purge.
+
+> **CP-13 journal checkpoint.** Opt-in **Share the listening journal**
+> syncs entries by id and content identity, without titles; growing entries
+> keep their latest end, a clear removes earlier entries everywhere while
+> later ones survive, and only the newest 5,000 are shared (older ones are
+> never deleted elsewhere). Turning it off purges this device's snapshots.
+> CP-13 is complete.
 
 > **CP-16 checkpoint.** Settings → Shortcuts to other services keeps
 > provider share links (HTTPS only; links with credentials or sign-in tokens

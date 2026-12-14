@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Read aloud on Windows and Linux**: Windows' built-in voices, and
+  espeak-ng on Linux.
+- **Browser player**: sleep timer (minutes or end of track), A–B replay and
+  bookmark notes, bookmarks and notes exported as Markdown, and a
+  listening map of what you heard.
+- **Share your listening journal** between your devices (opt-in,
+  encrypted, without titles).
+- **Share your listening map** between your devices (opt-in, encrypted):
+  see what you have heard of a book, wherever you heard it.
 - **Up next syncs** through your encrypted cloud folder: queue on one
   device, find the same order on the others, even offline.
 - **Stream from Plex** without downloading first; your Plex token never

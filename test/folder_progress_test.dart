@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'package:crisperplayer/models/listening_journal.dart';
 import 'package:crisperplayer/cli/control_client.dart';
 import 'package:crisperplayer/services/desktop_control_service.dart';
 import 'dart:convert';
@@ -11,7 +12,7 @@ import 'package:crisperplayer/services/db/app_database.dart';
 import 'package:crisperplayer/services/server/remote_library_service.dart';
 import 'package:crisperplayer/services/sync/folder_progress_service.dart';
 import 'package:crisperplayer/services/sync/progress_record.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'remote_library_test.dart' show MemoryCredentials;
 import 'support/playback_harness.dart';
@@ -583,6 +584,196 @@ void main() {
       final onB = await queue(b);
       expect(onB.first, 'new');
       expect(onB.toSet(), {'new', 'one', 'two'});
+    });
+  });
+
+  group('listening map roaming', () {
+    Future<void> heard(PlaybackHarness h, int fromS, int toS) async {
+      final track = (await h.db.tracksFor('book')).single;
+      await h.db.mergeCoverageRange(
+        bookId: 'book',
+        filePath: track.filePath,
+        startMs: fromS * 1000,
+        endMs: toS * 1000,
+      );
+    }
+
+    Future<List<(int, int)>> map(PlaybackHarness h) async => [
+      for (final r in await h.db.coverageFor('book'))
+        (r.startMs ~/ 1000, r.endMs ~/ 1000),
+    ];
+
+    int snapshotsOf(String device) =>
+        files.keys.where((k) => k.contains('crisper-state-$device-')).length;
+
+    test('stays on the device unless both choose to share it', () async {
+      await heard(a, 0, 10);
+      await sa.synchronize();
+      await sb.setShareCoverage(true);
+      await sb.synchronize();
+      expect(await map(b), isEmpty);
+      expect(sa.status()['shareCoverage'], isFalse);
+    });
+
+    test('shared maps join without filling gaps', () async {
+      await sa.setShareCoverage(true);
+      await sb.setShareCoverage(true);
+      await heard(a, 0, 10);
+      await heard(b, 50, 60);
+      await sa.synchronize();
+      await sb.synchronize();
+      await sa.synchronize();
+      expect(await map(a), [(0, 10), (50, 60)]);
+      expect(await map(b), [(0, 10), (50, 60)]);
+      // Nothing changes on a quiet round.
+      await sb.synchronize();
+      await sa.synchronize();
+      expect(await map(a), [(0, 10), (50, 60)]);
+      expect(sa.issues, isEmpty);
+    });
+
+    test('clearing history on one device clears the shared map', () async {
+      await sa.setShareCoverage(true);
+      await sb.setShareCoverage(true);
+      await heard(a, 0, 10);
+      await sa.synchronize();
+      await sb.synchronize();
+      expect(await map(b), [(0, 10)]);
+      await a.db.clearHistoryForBook('book');
+      await heard(a, 70, 80);
+      await sa.synchronize();
+      await sb.synchronize();
+      expect(await map(b), [(70, 80)]);
+      // B does not bring the old range back.
+      await sa.synchronize();
+      expect(await map(a), [(70, 80)]);
+    });
+
+    test('turning sharing off leaves no snapshot with the map', () async {
+      await sa.setShareCoverage(true);
+      await heard(a, 0, 10);
+      await sa.synchronize();
+      await heard(a, 20, 30);
+      await sa.synchronize();
+      final device = files.keys
+          .map((k) => RegExp(r'crisper-state-([a-f0-9-]{36})-').firstMatch(k))
+          .whereType<RegExpMatch>()
+          .first[1]!;
+      expect(snapshotsOf(device), 2);
+      await sa.setShareCoverage(false);
+      await sa.synchronize();
+      expect(snapshotsOf(device), 1, reason: 'older copies removed');
+      expect(await map(a), [(0, 10), (20, 30)], reason: 'the local map stays');
+      await sb.setShareCoverage(true);
+      await sb.synchronize();
+      expect(await map(b), isEmpty);
+    });
+  });
+
+  group('listening journal roaming', () {
+    var n = 0;
+    Future<String> listened(PlaybackHarness h, int at, {int to = 10}) async {
+      final track = (await h.db.tracksFor('book')).single;
+      final id = '00000000-0000-4000-8000-${(++n).toString().padLeft(12, '0')}';
+      await h.db.saveJournalEntry(
+        ListeningJournalEntry.fromJson({
+          'id': id,
+          'bookId': 'book',
+          'kind': 'played',
+          'bookTitle': 'Private title',
+          'chapterTitle': 'Secret chapter',
+          'filePath': track.filePath,
+          'startMs': 0,
+          'endMs': to * 1000,
+          'startedAtMs': at,
+          'endedAtMs': at + to * 1000,
+          'utcOffsetMinutes': 60,
+          'speed': 1.0,
+        }),
+      );
+      return id;
+    }
+
+    Future<Map<String, JournalRecord>> entries(PlaybackHarness h) async => {
+      for (final r in await h.db.select(h.db.listeningJournal).get()) r.id: r,
+    };
+
+    test('stays on the device unless both choose to share it', () async {
+      await sa.setShareJournal(true);
+      await listened(a, 1000);
+      await sa.synchronize();
+      await sb.synchronize();
+      expect(await entries(b), isEmpty);
+      expect(sb.status()['shareJournal'], isFalse);
+    });
+
+    test('entries travel and grow, mapped to local files', () async {
+      await sa.setShareJournal(true);
+      await sb.setShareJournal(true);
+      final id = await listened(a, 1000);
+      await sa.synchronize();
+      await sb.synchronize();
+      final got = (await entries(b))[id]!;
+      expect(got.filePath, (await b.db.tracksFor('book')).single.filePath);
+      expect(got.bookTitle, 'Private title', reason: 'from B\'s library');
+      expect(got.chapterTitle, isNull, reason: 'titles are not synced');
+      expect(got.utcOffsetMinutes, 60);
+
+      // The same passage continues playing on A.
+      final track = (await a.db.tracksFor('book')).single;
+      await a.db.saveJournalEntry(
+        ListeningJournalEntry.fromJson({
+          'id': id,
+          'bookId': 'book',
+          'kind': 'played',
+          'filePath': track.filePath,
+          'startMs': 0,
+          'endMs': 40000,
+          'startedAtMs': 1000,
+          'endedAtMs': 41000,
+          'utcOffsetMinutes': 60,
+          'speed': 1.0,
+        }),
+      );
+      await sa.synchronize();
+      await sb.synchronize();
+      expect((await entries(b))[id]!.endMs, 40000);
+    });
+
+    test(
+      'clearing the journal on one device clears it on the others',
+      () async {
+        await sa.setShareJournal(true);
+        await sb.setShareJournal(true);
+        final old = await listened(a, 1000);
+        await sa.synchronize();
+        await sb.synchronize();
+        expect((await entries(b)).keys, contains(old));
+        await a.db.clearHistoryForBook('book');
+        final later = await listened(a, 5000000);
+        await sa.synchronize();
+        await sb.synchronize();
+        expect((await entries(b)).keys, [later]);
+        await sb.synchronize();
+        await sa.synchronize();
+        expect((await entries(a)).keys, [
+          later,
+        ], reason: 'B does not restore it');
+      },
+    );
+
+    test('turning sharing off removes it from the folder', () async {
+      await sa.setShareJournal(true);
+      await listened(a, 1000);
+      await sa.synchronize();
+      await listened(a, 2000);
+      await sa.synchronize();
+      await sa.setShareJournal(false);
+      await sa.synchronize();
+      await sb.setShareJournal(true);
+      await sb.synchronize();
+      expect(await entries(b), isEmpty);
+      expect(await entries(a), hasLength(2), reason: 'the local journal stays');
     });
   });
 }

@@ -435,3 +435,109 @@ test('linked controls follow a missing duration and a changing live seek window'
   await page.locator('#jump-input').press('Enter');
   await expect(page.locator('#jump-error')).toContainText('00:40 to 01:05');
 });
+test('sleep timer, A–B replay and notes as Markdown', async ({page}) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.clock.install();
+  await page.goto('./'); await add(page);
+  await expect(page.locator('#loop-a')).toBeEnabled();
+  await expect(page.locator('#loop-b')).toBeDisabled();
+
+  // A–B: crossing B in playback goes back to A.
+  await page.locator('#seek').fill('10');
+  await page.locator('#loop-a').click();
+  await page.locator('#seek').fill('12');
+  await page.locator('#loop-b').click();
+  await expect(page.locator('#loop-state')).toHaveText('Replaying 00:10–00:12');
+  await page.locator('#seek').fill('11');
+  await page.locator('#audio').evaluate(a => { a.muted = true; return a.play(); });
+  await page.clock.runFor(4000);
+  await expect.poll(() => page.locator('#audio').evaluate(a => a.currentTime), {timeout: 10000}).toBeLessThan(12);
+  await page.waitForTimeout(2500);
+  const t = await page.locator('#audio').evaluate(a => a.currentTime);
+  expect(t).toBeGreaterThanOrEqual(10); expect(t).toBeLessThan(12.6);
+  // Another track clears the passage.
+  await page.locator('#next').click();
+  await expect(page.locator('#loop-state')).toHaveText('');
+  await expect(page.locator('#loop-clear')).toBeDisabled();
+
+  // Sleep timer pauses after the chosen time.
+  await page.locator('#audio').evaluate(a => a.play());
+  await page.locator('#sleep').selectOption('15');
+  await expect(page.locator('#sleep-state')).toContainText('Stops in');
+  await page.clock.runFor(15 * 60 * 1000 + 1000);
+  await expect.poll(() => page.locator('#audio').evaluate(a => a.paused)).toBe(true);
+  await expect(page.locator('#sleep')).toHaveValue('off');
+  await expect(page.locator('#status')).toHaveText('Sleep timer: playback paused.');
+
+  // Notes as Markdown, by track.
+  await page.locator('#bookmark-label').fill('A *key* idea');
+  await page.locator('#bookmark').click();
+  await expect(page.locator('#bookmarks')).toContainText('A *key* idea');
+  const download = page.waitForEvent('download'); await page.locator('#export-notes').click();
+  const artifact = await download;
+  expect(artifact.suggestedFilename()).toBe('Chapter 2 notes.md');
+  const stream = await artifact.createReadStream(); const chunks = []; for await (const part of stream) chunks.push(part);
+  const text = Buffer.concat(chunks).toString();
+  expect(text).toContain('# Chapter 2');
+  expect(text).toContain('## Track 2 · Chapter 10\\.wav');
+  expect(text).toMatch(/- \*\*00:\d\d\*\* A \\\*key\\\* idea/);
+  expect(errors).toEqual([]);
+});
+test('sleep at the end of the track does not go on to the next one', async ({page}) => {
+  await page.goto('./'); await add(page);
+  await page.locator('#sleep').selectOption('track');
+  await expect(page.locator('#sleep-state')).toHaveText('Stops at the end of this track');
+  await page.locator('#seek').fill('59');
+  await page.locator('#audio').evaluate(a => { a.muted = true; return a.play(); });
+  await expect(page.locator('#status')).toHaveText('Sleep timer: stopped at the end of the track.', {timeout: 10000});
+  await expect(page.locator('#track-name')).toHaveText('Track 1 of 2 · Chapter 2.wav');
+  await expect.poll(() => page.locator('#audio').evaluate(a => a.paused)).toBe(true);
+});
+test('listening map shows what was played, never what was skipped', async ({page}) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto('./'); await add(page);
+  const play = seconds => page.locator('#audio').evaluate((a, ms) => { a.muted = true; return a.play().then(() => new Promise(r => setTimeout(() => { a.pause(); r(); }, ms))); }, seconds * 1000);
+  await play(2);
+  await page.locator('#seek').fill('40');
+  await play(2);
+  await page.locator('#map summary').click();
+  const spans = await page.evaluate(() => selected.coverage[0]);
+  expect(spans).toHaveLength(2);
+  expect(spans[0][0]).toBeLessThan(0.5); expect(spans[0][1]).toBeGreaterThan(1);
+  expect(spans[1][0]).toBeGreaterThanOrEqual(39.9); expect(spans[1][1]).toBeLessThan(43);
+  await expect(page.locator('#map-tracks li').first()).toContainText(/1\. Chapter 2\.wav · [5-9]% heard/);
+  await expect(page.locator('#map-tracks .map-bar').first().locator('span')).toHaveCount(2);
+  await expect(page.locator('#map-tracks li').nth(1)).toContainText('not played here yet');
+  await page.reload(); await expect(page.locator('#play')).toBeEnabled();
+  await page.locator('#map summary').click();
+  await expect(page.locator('#map-tracks .map-bar').first().locator('span')).toHaveCount(2);
+  page.once('dialog', d => d.accept());
+  await page.locator('#map-clear').click();
+  await expect(page.locator('#status')).toHaveText('Listening map cleared.');
+  await expect(page.locator('#map-tracks .map-bar').first().locator('span')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+test('bookmark notes: edit, show, export as Markdown and keep in backups', async ({page}) => {
+  await page.goto('./'); await add(page);
+  await page.locator('#seek').fill('5');
+  await page.locator('#bookmark-label').fill('Clue'); await page.locator('#bookmark').click();
+  await page.getByRole('button', {name: 'Edit bookmark Clue'}).click();
+  await page.locator('#bookmark-edit-note').fill('The butler\nwas <b>there</b>');
+  await page.getByRole('button', {name: 'Save bookmark'}).click();
+  await expect(page.locator('#bookmarks .bookmark-note')).toHaveText('The butler\nwas <b>there</b>');
+  await page.reload(); await expect(page.locator('#play')).toBeEnabled();
+  await expect(page.locator('#bookmarks .bookmark-note')).toContainText('The butler');
+  const download = page.waitForEvent('download'); await page.locator('#export-notes').click();
+  const stream = await (await download).createReadStream(); const chunks = []; for await (const part of stream) chunks.push(part);
+  expect(Buffer.concat(chunks).toString()).toContain('- **00:05** Clue\n  > The butler\n  > was \\<b\\>there\\</b\\>');
+  const merged = await page.evaluate(() => {
+    const data = ProgressBackup.parse({schema: 1, browserPlayer: true, title: 't', names: ['a'], track: 0, position: 0, speed: 1,
+      bookmarks: [{track: 0, seconds: 5, label: 'Clue', note: 'from backup'}, {track: 0, seconds: 9, label: 'New', note: 'kept'}]});
+    return ProgressBackup.mergeBookmarks([{id: 'x', track: 0, seconds: 5, label: 'Clue', note: 'mine'}], data.bookmarks);
+  });
+  expect(merged.map(m => [m.label, m.note])).toEqual([['Clue', 'mine\n\nfrom backup'], ['New', 'kept']]);
+  const tooLong = await page.evaluate(() => { try { ProgressBackup.parse({schema: 1, browserPlayer: true, title: 't', names: ['a'], track: 0, position: 0, speed: 1, bookmarks: [{track: 0, seconds: 1, label: '', note: 'x'.repeat(20001)}]}); return 'accepted'; } catch (e) { return e.message; } });
+  expect(tooLong).toBe('Invalid bookmark in backup.');
+});

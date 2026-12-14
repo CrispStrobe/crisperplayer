@@ -69,14 +69,22 @@ def check_download_import(command, output):
         for source in (m4b, wav):
             title = 'CrisperPicker' + uuid.uuid4().hex[:10]
             name = title + source.suffix
-            inserted = run('shell', 'content', 'insert', '--uri',
-                           'content://media/external/downloads', '--bind',
-                           '_display_name:s:' + name, '--bind',
-                           'mime_type:s:application/octet-stream', '--bind',
-                           'relative_path:s:Download/').stdout.decode()
-            match = re.search(r'content://media/[^\s]+/\d+', inserted)
-            if not match:
-                raise RuntimeError('Cannot create isolated Downloads fixture: ' + inserted)
+            # Shared storage can come up well after the emulator has booted;
+            # until then nothing is inserted, and `content` still exits with 0.
+            deadline = time.monotonic() + 60
+            while True:
+                answer = run('shell', 'content', 'insert', '--uri',
+                             'content://media/external/downloads', '--bind',
+                             '_display_name:s:' + name, '--bind',
+                             'mime_type:s:application/octet-stream', '--bind',
+                             'relative_path:s:Download/')
+                match = re.search(r'content://media/[^\s]+/\d+', answer.stdout.decode())
+                if match:
+                    break
+                if time.monotonic() > deadline:
+                    raise RuntimeError('Cannot create isolated Downloads fixture: ' +
+                                       (answer.stdout + answer.stderr).decode()[-2000:])
+                time.sleep(3)
             uri = match[0]
             try:
                 run('shell', 'content', 'write', '--uri', uri, input=source.read_bytes())

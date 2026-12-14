@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Search by meaning** (desktop): find a passage in a transcript by what
+  it is about, with CrispEmbed on your computer, and jump to it.
 - **On-device transcription** (desktop): transcribe your downloaded books
   with CrispASR, search the text and jump to any line.
 - **A–B replay**: mark a passage and have it repeat.

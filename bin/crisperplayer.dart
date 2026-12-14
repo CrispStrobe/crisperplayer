@@ -135,7 +135,15 @@ ${DirectServerCommand.usage}
   transcribe-status / transcribe-cancel
   transcript [BOOK_ID] [--search TEXT]
                          Print timed transcript lines (optionally matching)
-  transcript-delete [BOOK_ID]  Delete a generated transcript
+  transcript-delete [BOOK_ID]  Delete a generated transcript (and its index)
+  passage-index [BOOK_ID] [--wait]
+                         Index a transcript for search by meaning with the
+                         CrispEmbed program and model chosen in Settings
+  passage-index-status [BOOK_ID] / passage-index-cancel
+  passage-index-delete [BOOK_ID]
+  passage-search QUERY... [--book BOOK_ID] [--limit N]
+                         Find passages by meaning, in one book or in every
+                         indexed book; computed on this device
   notes [BOOK_ID]        Print your bookmarks and notes as Markdown,
                          by chapter, with timestamps
   loop-a / loop-b / loop-clear
@@ -332,6 +340,7 @@ Future<void> main(List<String> arguments) async {
           'loop-clear' ||
           'transcribe-status' ||
           'transcribe-cancel' ||
+          'passage-index-cancel' ||
           'previous-chapter':
         if (args.isNotEmpty) {
           throw FormatException('$command takes no arguments');
@@ -360,6 +369,8 @@ Future<void> main(List<String> arguments) async {
           'bookmarks' ||
           'notes' ||
           'transcript-delete' ||
+          'passage-index-status' ||
+          'passage-index-delete' ||
           'chapters' ||
           'history' ||
           'refresh-chapters' ||
@@ -790,6 +801,52 @@ Future<void> main(List<String> arguments) async {
             throw StateError(result['error'] as String);
           }
         }
+      case 'passage-index':
+        final wait = args.remove('--wait');
+        if (args.length > 1) {
+          throw const FormatException('passage-index accepts one book ID');
+        }
+        result = await client.command(command, {
+          if (args.isNotEmpty) 'bookId': args.single,
+        });
+        if (wait) {
+          stderr.writeln('Indexing…');
+          while (true) {
+            await Future<void>.delayed(const Duration(milliseconds: 300));
+            final status = await client.command('passage-index-status') as Map;
+            if (status['running'] != true) {
+              result = status['last'];
+              break;
+            }
+          }
+          if (result is Map && result['error'] != null) {
+            throw StateError(result['error'] as String);
+          }
+        }
+      case 'passage-search':
+        String? take(String flag) {
+          final at = args.indexOf(flag);
+          if (at < 0) return null;
+          if (at + 1 >= args.length) {
+            throw FormatException('$flag needs a value');
+          }
+          final value = args[at + 1];
+          args.removeRange(at, at + 2);
+          return value;
+        }
+        final book = take('--book');
+        final limit = take('--limit');
+        if (args.isEmpty) {
+          throw const FormatException('passage-search needs a query');
+        }
+        result = await client.command(command, {
+          'query': args.join(' '),
+          'bookId': ?book,
+          if (limit != null)
+            'limit':
+                int.tryParse(limit) ??
+                (throw const FormatException('--limit must be a number')),
+        });
       case 'transcript':
         final at = args.indexOf('--search');
         String? search;

@@ -1,3 +1,4 @@
+import 'services/transcription/passage_search_service.dart';
 import 'services/transcription/transcription_service.dart';
 import 'screens/browser_upload_screen.dart';
 import 'services/catalog/librivox.dart';
@@ -188,6 +189,11 @@ Future<void> main() async {
       db: database,
       setup: () => settings.transcriberSetup,
     );
+    final passageSearch = PassageSearchService(
+      db: database,
+      setup: () => settings.embedderSetup,
+      storeDir: library.storageDirectory,
+    );
     if ((Platform.isMacOS || Platform.isLinux || Platform.isWindows) &&
         (kDebugMode || const bool.fromEnvironment('CRISPERPLAYER_CLI'))) {
       try {
@@ -203,6 +209,7 @@ Future<void> main() async {
           folderSync: folderSync,
           podcasts: podcasts,
           transcriber: transcriber,
+          passages: passageSearch,
           libriVox: LibriVoxImporter(
             database,
             library,
@@ -255,6 +262,7 @@ Future<void> main() async {
           shareIntakeProvider.overrideWithValue(shareIntake),
           podcastServiceProvider.overrideWithValue(podcasts),
           transcriptionProvider.overrideWith((ref) => transcriber),
+          passageSearchProvider.overrideWith((ref) => passageSearch),
           podcastIndexCredentialStoreProvider.overrideWithValue(
             KeychainCredentialStore(
               backend: credentialBackend,

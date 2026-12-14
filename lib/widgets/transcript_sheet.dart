@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/providers.dart';
 import '../services/audio/playback_service.dart';
 import '../services/podcast/podcast_extras.dart';
+import '../services/transcription/passage_search_service.dart';
 import '../utils/format.dart';
 
 /// A downloaded episode's transcript (empty for every other book).
@@ -16,6 +17,12 @@ final transcriptKindProvider = FutureProvider.family<String?, String>(
   (ref, bookId) => ref.watch(transcriptionProvider).transcriptKind(bookId),
 );
 
+/// Whether the book's transcript can be searched by meaning right now.
+final passageIndexStateProvider =
+    FutureProvider.family<PassageIndexState, String>(
+      (ref, bookId) => ref.watch(passageSearchProvider).state(bookId),
+    );
+
 /// Shows a transcript button only when the book has one.
 class TranscriptButton extends ConsumerWidget {
   final String bookId;
@@ -26,6 +33,9 @@ class TranscriptButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cues = ref.watch(transcriptProvider(bookId)).value ?? const [];
     if (cues.isEmpty) return const SizedBox.shrink();
+    final meaningReady =
+        PassageSearchService.supported &&
+        ref.watch(settingsProvider).embedderSetup.isComplete;
     return IconButton(
       icon: const Icon(Icons.subtitles_outlined),
       tooltip: 'Transcript',
@@ -40,9 +50,26 @@ class TranscriptButton extends ConsumerWidget {
               ref.read(transcriptKindProvider(bookId)).value == 'generated',
           onDelete: () async {
             await ref.read(transcriptionProvider).deleteGenerated(bookId);
+            await ref.read(passageSearchProvider).delete(bookId);
             ref.invalidate(transcriptProvider(bookId));
             ref.invalidate(transcriptKindProvider(bookId));
+            ref.invalidate(passageIndexStateProvider(bookId));
           },
+          meaningIndexed:
+              meaningReady &&
+              ref.read(passageIndexStateProvider(bookId)).value ==
+                  PassageIndexState.current,
+          searchMeaning: meaningReady
+              ? (query) => ref
+                    .read(passageSearchProvider)
+                    .search(query, bookId: bookId)
+              : null,
+          buildMeaningIndex: meaningReady
+              ? () async {
+                  await ref.read(passageSearchProvider).index(bookId);
+                  ref.invalidate(passageIndexStateProvider(bookId));
+                }
+              : null,
         ),
       ),
     );
@@ -60,6 +87,14 @@ class TranscriptSheet extends StatefulWidget {
 
   /// Where tapping a line goes; playback's book seek by default.
   final Future<void> Function(Duration)? onSeek;
+
+  /// Search by meaning (CP-12), when an embedder is set up on this device.
+  /// [meaningIndexed] says whether the current transcript is indexed;
+  /// otherwise [buildMeaningIndex] offers to index it first.
+  final bool meaningIndexed;
+  final Future<List<PassageHit>> Function(String query)? searchMeaning;
+  final Future<void> Function()? buildMeaningIndex;
+
   const TranscriptSheet({
     super.key,
     required this.cues,
@@ -67,6 +102,9 @@ class TranscriptSheet extends StatefulWidget {
     this.generated = false,
     this.onDelete,
     this.onSeek,
+    this.meaningIndexed = false,
+    this.searchMeaning,
+    this.buildMeaningIndex,
   });
 
   Future<void> seek(Duration to) => (onSeek ?? svc.seekBook)(to);
@@ -81,6 +119,39 @@ class _TranscriptSheetState extends State<TranscriptSheet> {
   bool _follow = true;
   final _search = TextEditingController();
   String _query = '';
+
+  // Search by meaning: off until chosen; results arrive on submit.
+  late bool _indexed = widget.meaningIndexed;
+  bool _byMeaning = false;
+  bool _busy = false;
+  String? _meaningError;
+  List<PassageHit>? _hits;
+
+  bool get _meaningAvailable =>
+      widget.searchMeaning != null &&
+      (_indexed || widget.buildMeaningIndex != null);
+
+  Future<void> _runMeaning() async {
+    final query = _search.text.trim();
+    if (query.isEmpty || _busy) return;
+    setState(() {
+      _busy = true;
+      _meaningError = null;
+    });
+    try {
+      if (!_indexed) {
+        await widget.buildMeaningIndex!();
+        if (!mounted) return;
+        setState(() => _indexed = true);
+      }
+      final hits = await widget.searchMeaning!(query);
+      if (mounted) setState(() => _hits = hits);
+    } catch (e) {
+      if (mounted) setState(() => _meaningError = '$e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -99,14 +170,50 @@ class _TranscriptSheetState extends State<TranscriptSheet> {
             decoration: InputDecoration(
               isDense: true,
               prefixIcon: const Icon(Icons.search),
-              hintText: 'Search the transcript',
-              helperText: _query.isEmpty
+              hintText: _byMeaning
+                  ? 'Describe what you are looking for'
+                  : 'Search the transcript',
+              helperText: _byMeaning
+                  ? (_busy
+                        ? (_indexed
+                              ? 'Searching on this device…'
+                              : 'Indexing on this device, once…')
+                        : _meaningError ??
+                              (_hits == null
+                                  ? 'Press Enter to search by meaning'
+                                  : '${_hits!.length} closest passages'))
+                  : _query.isEmpty
                   ? (widget.generated ? 'Made on this device' : null)
                   : '$matches ${matches == 1 ? 'match' : 'matches'}',
+              helperMaxLines: 3,
             ),
-            onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+            textInputAction: TextInputAction.search,
+            onChanged: (v) => setState(() {
+              _query = v.trim().toLowerCase();
+              if (v.trim().isEmpty) _hits = null;
+            }),
+            onSubmitted: (_) {
+              if (_byMeaning) _runMeaning();
+            },
           ),
         ),
+        if (_meaningAvailable)
+          IconButton(
+            key: const Key('transcript-meaning'),
+            tooltip: _byMeaning ? 'Search for words' : 'Search by meaning',
+            isSelected: _byMeaning,
+            icon: const Icon(Icons.manage_search),
+            onPressed: _busy
+                ? null
+                : () => setState(() {
+                    _byMeaning = !_byMeaning;
+                    _hits = null;
+                    _meaningError = null;
+                    if (_byMeaning && _search.text.trim().isNotEmpty) {
+                      _runMeaning();
+                    }
+                  }),
+          ),
         if (widget.generated && widget.onDelete != null)
           IconButton(
             key: const Key('transcript-delete'),
@@ -167,6 +274,31 @@ class _TranscriptSheetState extends State<TranscriptSheet> {
         },
       );
 
+  /// Search by meaning: the closest passages, best first.
+  Widget _passages(ScrollController controller, List<PassageHit> hits) =>
+      ListView.builder(
+        controller: controller,
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        itemCount: hits.length,
+        itemBuilder: (context, i) {
+          final passage = hits[i].passage;
+          return ListTile(
+            dense: true,
+            leading: Text(formatDuration(passage.start)),
+            title: Text(passage.text),
+            onTap: () {
+              setState(() {
+                _follow = true;
+                _query = '';
+                _hits = null;
+                _search.clear();
+              });
+              widget.seek(passage.start);
+            },
+          );
+        },
+      );
+
   void _scrollTo(int index) {
     final ctx = _keys[index]?.currentContext;
     if (ctx == null) return;
@@ -185,15 +317,18 @@ class _TranscriptSheetState extends State<TranscriptSheet> {
       maxChildSize: 0.95,
       builder: (context, controller) {
         final matches = [
-          if (_query.isNotEmpty)
+          if (_query.isNotEmpty && !_byMeaning)
             for (var i = 0; i < widget.cues.length; i++)
               if (widget.cues[i].text.toLowerCase().contains(_query)) i,
         ];
         return Column(
           children: [
             _header(context, matches.length),
+            if (_busy) const LinearProgressIndicator(),
             Expanded(
-              child: _query.isNotEmpty
+              child: _byMeaning && _hits != null
+                  ? _passages(controller, _hits!)
+                  : _query.isNotEmpty && !_byMeaning
                   ? _results(controller, matches)
                   : _followingList(controller),
             ),

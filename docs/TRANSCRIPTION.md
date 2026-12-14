@@ -82,8 +82,10 @@ CRISPER_ASR_BIN=/path/to/crispasr CRISPER_ASR_MODEL=/path/to/ggml-tiny.bin \
 
 It passed with CrispASR 0.8.55 and `ggml-tiny.bin`.
 
+A transcript can also be searched by meaning: see
+[Search by meaning](PASSAGE_SEARCH.md).
+
 Still open:
 
 - mobile, which needs the library embedded rather than a separate program;
-- passage search with CrispEmbed (CP-12);
 - transcript recaps for the Return Trail.

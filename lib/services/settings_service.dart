@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'transcription/transcription_service.dart' show TranscriberSetup;
+import 'transcription/passage_search_service.dart' show EmbedderSetup;
 
 class SettingsService extends ChangeNotifier {
   final SharedPreferences _p;
@@ -207,5 +208,16 @@ class SettingsService extends ChangeNotifier {
     _p.setString('transcriber_executable', value.executable);
     _p.setString('transcriber_model', value.model);
     _changed(_p.setString('transcriber_language', value.language));
+  }
+
+  /// Search by meaning (CP-12): the user's own CrispEmbed program and a
+  /// text-embedding model, by path.
+  EmbedderSetup get embedderSetup => EmbedderSetup(
+    executable: _p.getString('embedder_executable') ?? '',
+    model: _p.getString('embedder_model') ?? '',
+  );
+  set embedderSetup(EmbedderSetup value) {
+    _p.setString('embedder_executable', value.executable);
+    _changed(_p.setString('embedder_model', value.model));
   }
 }

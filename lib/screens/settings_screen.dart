@@ -13,8 +13,10 @@ import '../services/audio/speed_processing.dart';
 import '../services/db/app_database.dart';
 import '../services/settings_service.dart';
 import '../utils/platform_utils.dart';
+import '../services/transcription/passage_search_service.dart';
 import '../services/transcription/transcription_service.dart';
 import '../widgets/about_app_dialog.dart';
+import '../widgets/embedder_setup_dialog.dart';
 import '../widgets/transcriber_setup_dialog.dart';
 import '../widgets/credential_storage_sheet.dart';
 import '../widgets/listening_journal_view.dart';
@@ -218,6 +220,19 @@ class SettingsScreen extends ConsumerWidget {
               ),
               onTap: () =>
                   showTranscriberSetup(context, ref.read(settingsProvider)),
+            ),
+          if (PassageSearchService.supported)
+            ListTile(
+              key: const Key('settings-meaning-search'),
+              leading: const Icon(Icons.manage_search),
+              title: const Text('Search by meaning'),
+              subtitle: Text(
+                ref.watch(settingsProvider).embedderSetup.isComplete
+                    ? 'CrispEmbed is set up'
+                    : 'Choose a CrispEmbed program and model',
+              ),
+              onTap: () =>
+                  showEmbedderSetup(context, ref.read(settingsProvider)),
             ),
           ListTile(
             key: const Key('settings-shortcuts'),

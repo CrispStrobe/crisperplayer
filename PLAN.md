@@ -84,6 +84,16 @@ Select one track per PR after the dependencies are available. These use the user
 > timestamps, in the app and the CLI. Passage search and transcript recaps
 > remain, after CP-11. [Notes and replay](docs/NOTES_AND_REPLAY.md)
 
+> **CP-12 passage search checkpoint.** Any transcript (generated or a
+> publisher's) is split into passages of about 30 seconds and embedded on
+> the desktop with the user's own CrispEmbed program and model; the index
+> is a file per book that records the model and transcript hash and is
+> rebuilt when either changes. Results seek to the passage start, in the
+> transcript sheet and the CLI (`passage-index`, `passage-search`). A
+> fixed set of eight known queries with all-MiniLM-L6-v2 found all eight
+> at rank 1. Transcript recaps and mobile remain.
+> [Search by meaning](docs/PASSAGE_SEARCH.md)
+
 > **CP-14 checkpoint.** The browser player reads DRM-free EPUB and text
 > aloud with on-device Web Speech voices, keeping the place per file
 > without storing the text. No-voice, vanished-voice, denied-storage and

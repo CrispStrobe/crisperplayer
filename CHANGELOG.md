@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Read PDFs aloud**: text-based PDFs, by chapter, without running heads
+  or page numbers. `crisperplayer read-text FILE` shows what will be read.
 - **Read aloud on Windows and Linux**: Windows' built-in voices, and
   espeak-ng on Linux.
 - **Browser player**: sleep timer (minutes or end of track), A–B replay and

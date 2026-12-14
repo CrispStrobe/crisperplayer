@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:crisperplayer/utils/format.dart' show parseTimecode;
 import 'package:crisperplayer/cli/control_client.dart';
 import 'package:crisperplayer/cli/direct_server.dart';
+import 'package:crisperplayer/services/read_aloud/pdf_text.dart';
+import 'package:crisperplayer/services/read_aloud/text_document.dart';
 import 'package:crisperplayer/services/server/smb_check.dart'
     show formatSmbCheck;
 import 'package:crisperplayer/utils/folder_import.dart';
@@ -149,7 +151,13 @@ ${DirectServerCommand.usage}
   loop-a / loop-b / loop-clear
                          A–B replay: mark A, then B to repeat the passage
 
-The desktop app must be running with CLI enabled. Output is JSON.
+  read-text FILE [--plain]
+                         What read aloud would read from an EPUB, PDF or text
+                         file: title, sections and sentences. Runs offline,
+                         without the app.
+
+The desktop app must be running with CLI enabled (except read-text and
+direct). Output is JSON.
 ''';
 
 Future<void> main(List<String> arguments) async {
@@ -170,6 +178,38 @@ Future<void> main(List<String> arguments) async {
     final command = args.removeAt(0);
     if (command == 'direct') {
       await DirectServerCommand.run(args);
+      return;
+    }
+    if (command == 'read-text') {
+      final plain = args.remove('--plain');
+      if (args.length != 1) {
+        throw const FormatException('read-text needs one FILE');
+      }
+      final file = File(args.single);
+      final name = file.uri.pathSegments.last;
+      final title = name.replaceFirst(RegExp(r'\.[^.]+$'), '');
+      final bytes = await file.readAsBytes();
+      final lower = name.toLowerCase();
+      final document = lower.endsWith('.pdf')
+          ? PdfText.read(bytes, fallbackTitle: title)
+          : lower.endsWith('.epub')
+          ? TextDocument.epub(bytes, fallbackTitle: title)
+          : TextDocument.plain(
+              utf8.decode(bytes, allowMalformed: true),
+              title: title,
+            );
+      if (!plain) {
+        stdout.writeln(jsonEncode(document.toJson()));
+        return;
+      }
+      stdout.writeln('# ${document.title}');
+      if (document.author.isNotEmpty) stdout.writeln(document.author);
+      for (final s in document.sections) {
+        stdout.writeln('\n## ${s.title}\n');
+        for (final p in s.paragraphs) {
+          stdout.writeln('${p.join(' ')}\n');
+        }
+      }
       return;
     }
     final client = ControlClient(descriptor);

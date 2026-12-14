@@ -10,8 +10,8 @@ import 'dart:math';
 /// exact unguessable path is served, only with GET or HEAD, and only for a
 /// limited time. Each request is relayed to the registered target with its
 /// headers plus the player's Range/If-Range, and the status, length, range
-/// and type headers come back. Redirects are followed only within the
-/// target's origin: credentials are never sent to another server.
+/// and type headers come back. A target with headers is followed only within
+/// its origin: credentials are never sent to another server.
 class StreamProxy {
   StreamProxy._();
   static final instance = StreamProxy._();
@@ -96,6 +96,8 @@ class StreamProxy {
         for (final name in [
           HttpHeaders.rangeHeader,
           HttpHeaders.ifRangeHeader,
+          // Radio: the station interleaves titles only when asked to.
+          'icy-metadata',
         ]) {
           final value = request.headers.value(name);
           if (value != null) outgoing.headers.set(name, value);
@@ -108,12 +110,18 @@ class StreamProxy {
         final location = answer.headers.value(HttpHeaders.locationHeader);
         await answer.drain<void>();
         final next = location == null ? null : target.resolve(location);
-        if (next == null ||
-            hops >= 4 ||
-            next.scheme != entry.target.scheme ||
-            next.host != entry.target.host ||
-            next.port != entry.target.port) {
-          // Never carry the credentials to another origin.
+        final sameOrigin =
+            next != null &&
+            next.scheme == entry.target.scheme &&
+            next.host == entry.target.host &&
+            next.port == entry.target.port;
+        final anonymousWeb =
+            entry.headers.isEmpty &&
+            next != null &&
+            (next.scheme == 'http' || next.scheme == 'https');
+        if (next == null || hops >= 4 || !(sameOrigin || anonymousWeb)) {
+          // Never carry credentials to another origin. Without any (radio
+          // stations usually redirect to a broadcast server), follow.
           response.statusCode = HttpStatus.badGateway;
           await response.close();
           return;
@@ -133,6 +141,8 @@ class StreamProxy {
       HttpHeaders.acceptRangesHeader,
       HttpHeaders.etagHeader,
       HttpHeaders.lastModifiedHeader,
+      // Without it the player could not separate titles from audio.
+      'icy-metaint',
     ]) {
       final value = upstream.headers.value(name);
       if (value != null) response.headers.set(name, value);

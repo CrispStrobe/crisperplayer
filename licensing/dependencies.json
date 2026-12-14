@@ -362,7 +362,7 @@
         "MIT applies to the independent Dart/native host. Glint decoder originals and patches retain MIT; AAC table data is reproducibly regenerated from pinned Apache-2.0 vo-aacenc inputs with complete notices. Miniaudio and the four-engine DSP closure retain their separate native identities and notices. Target artifact reviews remain unresolved; the package-level grant does not approve them.",
         "Windows/Linux replace the media_kit/libmpv runtime with a bounded Dart worker, Glint frame decoding and native PCM output. Apple/Android continue using existing platform adapters."
       ],
-      "source_tree_sha256": "ba8df35a371afff7a76d481bc42e30db61651c3e2e12003fd345eb3904975bd3"
+      "source_tree_sha256": "40c94c5b96363b2514afb6512a950c7f63485c1e51f4bf970b232b9c6a070d2e"
     },
     {
       "name": "crisperplayer",
@@ -3482,7 +3482,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder.dart",
-      "sha256": "614eeb1c01f85b94ce4995a17113e333bb63b5ba489e4a201c9171e358c03969",
+      "sha256": "c992f2097ef24d3ce5cd8da8c5ade085c6fc771fad0a466017dac46e0ab17bcc",
       "platforms": [
         "linux",
         "windows"
@@ -3492,6 +3492,15 @@
       "package": "crisper_audio",
       "path": "lib/src/decoder_flac.dart",
       "sha256": "ef5dc8dca94568061f8158235538127225dac97eeb654b6a2902b40ce44cac04",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "lib/src/decoder_live.dart",
+      "sha256": "f293d00db7811e4d1d9d2a7823e2887d00857866f090efb7e7c0247c1afb84d0",
       "platforms": [
         "linux",
         "windows"
@@ -3535,6 +3544,15 @@
     },
     {
       "package": "crisper_audio",
+      "path": "lib/src/live_stream.dart",
+      "sha256": "cb9d831bdb5e119dbe0d88f93ba9b394fac1dfa6280db99185a0e5be756dfa40",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
       "path": "lib/src/mp4_aac.dart",
       "sha256": "76766bd36b9923a070b39b04bb3ed5334ff3be3071cdb81bed6e789034f8732b",
       "platforms": [
@@ -3554,7 +3572,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/player.dart",
-      "sha256": "42af04d8dab2ce3158c5a84fb8d317369256afcca08b9d5314ef70ceb09f8aa1",
+      "sha256": "a8d1cee29fbda19f5a34558552b73f5be968783b2d5bba1c4d2065ab99085c47",
       "platforms": [
         "linux",
         "windows"
@@ -3563,7 +3581,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/player_stub.dart",
-      "sha256": "e8a90cb446b081074537b125d5a21e720233288e8680e10c2a101a060da93e19",
+      "sha256": "ecbfff5a456e73bf62e62302836e2533d29ac2bd8da053827ac50abfa4b1cc0a",
       "platforms": [
         "linux",
         "windows"
@@ -3599,7 +3617,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/types.dart",
-      "sha256": "507fac77bfdc204345f921e02e4f87a1136e2c4fa280dfb45215fd4c7706b48e",
+      "sha256": "ca788cbf57a76826cfc502096bf89d5637e7f8db4e408da5dcbf2766a8a27c91",
       "platforms": [
         "linux",
         "windows"

@@ -33,6 +33,8 @@ class NativeAudioSnapshot {
     this.format,
     this.outputLatency = Duration.zero,
     this.error,
+    this.live = false,
+    this.title,
   });
 
   final NativeAudioState state;
@@ -54,6 +56,12 @@ class NativeAudioSnapshot {
   final Duration outputLatency;
   final NativeAudioError? error;
 
+  /// An endless stream from [NativeAudioPlayer.loadLive]: no duration.
+  final bool live;
+
+  /// A live station's current `StreamTitle`, if it sends one.
+  final String? title;
+
   factory NativeAudioSnapshot.fromMessage(Map<Object?, Object?> message) {
     final error = message['error'] as String?;
     return NativeAudioSnapshot(
@@ -68,6 +76,8 @@ class NativeAudioSnapshot {
       channels: message['channels'] as int,
       format: message['format'] as String?,
       outputLatency: Duration(microseconds: message['outputLatency'] as int),
+      live: message['live'] == true,
+      title: message['title'] as String?,
       error: error == null
           ? null
           : NativeAudioError(error, operation: message['operation'] as String),

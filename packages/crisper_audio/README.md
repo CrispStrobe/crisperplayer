@@ -57,6 +57,18 @@ full scan); MP4/M4A/M4B, FLAC and WAV are supported.
 seeks, checks the buffer limit and the bytes read for a start and a seek, and
 covers dropped connections, chunked responses and servers without ranges.
 
+## Live streams
+
+`NativeAudioPlayer.loadLive` plays an endless `http://` stream of MP3 or ADTS
+AAC-LC. `LiveHttpStream` takes only what the socket already holds (up to
+about 1 MiB), removes chunked coding and ICY blocks, and dates each
+`StreamTitle` to its audio. The decoder starts at the first frame followed by
+a matching header and skips corrupt frames, up to 100 in a row. Snapshots
+report `live`, `title` and no duration; seeking is refused and speed is 1. A
+synchronous socket cannot distinguish a quiet peer from a closed one, so 10
+silent seconds end the stream. HE-AAC and HLS are refused by name.
+`test/live_stream_test.dart` covers these against a local station.
+
 ## Native output contract
 
 `native/crisper_output.h` defines ABI version 1. All counts are frames, with

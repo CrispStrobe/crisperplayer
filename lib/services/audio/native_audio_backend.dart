@@ -13,12 +13,14 @@ import 'audio_backend.dart';
 /// Streamed books play too (CP-02d): every remote URL goes through the
 /// loopback [StreamProxy], which owns TLS and stall timeouts, and the
 /// decoder reads it with bounded range requests.
-class NativeAudioBackend implements AudioBackend, RemoteStreamBackend {
+class NativeAudioBackend
+    implements AudioBackend, RemoteStreamBackend, LiveStreamBackend {
   final NativeAudioPlayer _player;
   final _positions = StreamController<Duration>.broadcast(sync: true);
   final _states = StreamController<PlayerState>.broadcast(sync: true);
   final _durations = StreamController<Duration?>.broadcast(sync: true);
   final _indices = StreamController<int?>.broadcast(sync: true);
+  final _titles = StreamController<String?>.broadcast(sync: true);
   late final StreamSubscription<NativeAudioSnapshot> _snapshotSubscription;
   late final StreamSubscription<NativeAudioError> _errorSubscription;
   NativeAudioSnapshot? _previous;
@@ -36,7 +38,10 @@ class NativeAudioBackend implements AudioBackend, RemoteStreamBackend {
     final previous = _previous;
     _previous = next;
     if (next.index != previous?.index) _indices.add(next.index);
-    if (next.duration != previous?.duration) _durations.add(next.duration);
+    if (next.duration != previous?.duration || next.live != previous?.live) {
+      _durations.add(next.live ? null : next.duration);
+    }
+    if (next.live && next.title != previous?.title) _titles.add(next.title);
     if (next.position != previous?.position || next.index != previous?.index) {
       _positions.add(next.position);
     }
@@ -49,6 +54,18 @@ class NativeAudioBackend implements AudioBackend, RemoteStreamBackend {
   bool get supportsSkipSilence => false;
   @override
   bool get supportsRemoteStreams => true;
+  @override
+  bool get supportsLiveStreams => true;
+  @override
+  Stream<String?> get liveTitles => _titles.stream;
+
+  /// Internet radio: MP3 or AAC-LC (ADTS) stations, through the loopback
+  /// relay like every remote URL.
+  @override
+  Future<void> loadLive(Uri url) async {
+    final playableUrl = Uri.parse(await playable(url.toString()));
+    await _transport(_player.loadLive(playableUrl));
+  }
 
   /// A path the decoder can open: files and loopback URLs as they are, any
   /// other http(s) URL through the loopback relay.
@@ -72,7 +89,7 @@ class NativeAudioBackend implements AudioBackend, RemoteStreamBackend {
   @override
   Duration get position => _player.position;
   @override
-  Duration? get duration => _player.duration;
+  Duration? get duration => _player.snapshot.live ? null : _player.duration;
   @override
   int get currentIndex => _player.index ?? 0;
   @override
@@ -168,6 +185,7 @@ class NativeAudioBackend implements AudioBackend, RemoteStreamBackend {
         _states.close(),
         _durations.close(),
         _indices.close(),
+        _titles.close(),
       ]);
     }
   }

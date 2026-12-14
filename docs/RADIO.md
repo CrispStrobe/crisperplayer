@@ -114,7 +114,7 @@ crisperplayer radio-add https://example.org/listen.pls --name "My Station"
 crisperplayer radio-import stations.m3u
 crisperplayer radio-export favorites.m3u            # stdout without FILE
 crisperplayer radio-search jazz --field tag --https # queries radio-browser.info
-crisperplayer radio-play STATION_ID                 # macOS; Windows/Linux refuse
+crisperplayer radio-play STATION_ID                 # plays it in the app
 crisperplayer radio-favorite STATION_ID off
 crisperplayer radio-rename STATION_ID New Name
 crisperplayer radio-stop
@@ -132,11 +132,35 @@ reconnecting) while radio plays. The same operations are available as
 | --- | --- | --- |
 | Android | yes | Media3/ExoPlayer through just_audio |
 | iOS, macOS | yes | AVPlayer through just_audio. With an optional portable speed processor selected, radio uses a second, standard player, because those processors read downloaded files only. |
-| Windows, Linux | yes | Not yet. The native decoder now streams seekable recordings (CP-02d), but live streams have no length or seek index; they need a separate live reader. |
+| Windows, Linux | yes | Native decoder: MP3 and AAC-LC stations ([limits](#windows-and-linux)) |
 
 Apple builds set `NSAllowsArbitraryLoadsForMedia` so that plain-HTTP stations
 can play. This exception covers AVFoundation media loads only, not other app
 traffic. Android already permits cleartext traffic for local servers.
+
+## Windows and Linux
+
+The native decoder plays MP3 and AAC-LC (ADTS) stations through the app's
+loopback relay, which handles HTTPS and redirects. It joins a broadcast
+mid-frame, removes ICY metadata and shows each title when its audio is
+reached. It never blocks on a quiet station: Stop is immediate and also ends
+the download. A station that sends nothing for 10 seconds counts as dropped,
+and the usual automatic reconnect takes over.
+
+Not supported, each with a message that says so:
+
+- **AAC+ (HE-AAC)**, about one in eight stations of the bundled catalogue.
+  The decoder has no SBR; playing only the core layer would sound dull.
+- **HLS** (`.m3u8`) stations, about 7%, and Ogg streams.
+
+Very old SHOUTcast servers that answer `ICY 200 OK` instead of HTTP are
+refused by the relay's HTTP client.
+
+Tried on 2026-12-14 on the macOS build of the native library, with catalogue
+stations: those that answered over HTTPS with MP3 or AAC-LC played, with
+titles where sent. The test network withheld plain-HTTP streams, so those are
+covered only by the local test station. Real Windows and Linux machines
+remain to be tried.
 
 ## Browsing and filters
 

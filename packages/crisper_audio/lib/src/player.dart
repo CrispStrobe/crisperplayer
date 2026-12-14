@@ -221,12 +221,29 @@ class NativeAudioPlayer {
     return _snapshot;
   }
 
+  /// Plays an endless `http://` stream (internet radio): MP3 or ADTS AAC-LC.
+  /// It has no duration and cannot seek; [NativeAudioSnapshot.title] follows
+  /// the station's `StreamTitle`. A station that closes the stream completes.
+  Future<NativeAudioSnapshot> loadLive(Uri uri) async {
+    if (uri.scheme != 'http') {
+      throw ArgumentError.value(uri, 'uri', 'Expected an http:// stream');
+    }
+    await _request('load', {
+      'paths': [uri.toString()],
+      'index': 0,
+      'position': 0,
+      'live': true,
+    }, true);
+    return _snapshot;
+  }
+
   Future<void> play() async => _request('play');
   Future<void> pause() async => _request('pause');
   Future<void> stop() async => _request('stop', const {}, true);
   Future<void> seek(Duration position, {int? index}) async {
     if (position.isNegative) throw ArgumentError.value(position, 'position');
     if (index != null && index < 0) throw RangeError.value(index, 'index');
+    if (_snapshot.live) throw UnsupportedError('A live stream cannot seek');
     await _request('seek', {
       'position': position.inMicroseconds,
       'index': index,
@@ -328,6 +345,7 @@ class _PlayerWorker {
   final _clock = SourceClock();
   Timer? _timer;
   PcmDecoder? _decoder;
+  bool _live = false;
   NativeDsp? _dsp;
   NativeOutput? _output;
   Pointer<Float> _input = nullptr, _pcm = nullptr;
@@ -366,7 +384,9 @@ class _PlayerWorker {
     'state': _state.index,
     'playing': _playing,
     'position': _micros(_positionFrame),
-    'duration': _micros(_totalFrames),
+    'duration': _live ? 0 : _micros(_totalFrames),
+    'live': _live,
+    'title': _live ? (_decoder as LivePcmDecoder?)?.title : null,
     'index': _index,
     'speed': _speed,
     'volume': _volume,
@@ -418,6 +438,7 @@ class _PlayerWorker {
         case 'load':
           _playing = false;
           _paths = List<String>.from(command['paths']! as List);
+          _live = command['live'] == true;
           _failure = _failureOperation = null;
           _open(command['index']! as int, command['position']! as int);
         case 'play':
@@ -444,6 +465,7 @@ class _PlayerWorker {
           _state = NativeAudioState.idle;
         case 'seek':
           if (_paths.isEmpty) throw StateError('Load a source before seeking');
+          if (_live) break; // Refused by the client; never fail the stream.
           _open(
             command['index'] as int? ?? _index ?? 0,
             command['position']! as int,
@@ -451,7 +473,9 @@ class _PlayerWorker {
         case 'speed':
           _updatePosition();
           _speed = command['speed']! as double;
-          if (_decoder != null || _interrupted) {
+          if (_live) {
+            // Applied at the next connection; a reconnect would skip audio.
+          } else if (_decoder != null || _interrupted) {
             _open(_index ?? 0, 0, sourceFrame: _positionFrame);
           }
         case 'volume':
@@ -547,15 +571,23 @@ class _PlayerWorker {
     // attributing presented positions to the previous track first.
     _notify(force: true);
     final epoch = _generation;
-    final decoder = PcmDecoder.open(
-      _paths[index],
-      library: library,
-      checkCancelled: () {
-        if (cancellation.generation != epoch) {
-          throw const NativeAudioCancelled();
-        }
-      },
-    );
+    void checkCancelled() {
+      if (cancellation.generation != epoch) {
+        throw const NativeAudioCancelled();
+      }
+    }
+
+    final decoder = _live
+        ? PcmDecoder.openLive(
+            Uri.parse(_paths[index]),
+            library: library,
+            checkCancelled: checkCancelled,
+          )
+        : PcmDecoder.open(
+            _paths[index],
+            library: library,
+            checkCancelled: checkCancelled,
+          );
     _decoder = decoder;
     _index = index;
     _sampleRate = decoder.sampleRate;
@@ -574,7 +606,13 @@ class _PlayerWorker {
       ),
     );
     _startFrame = _positionFrame = decoder.positionFrames;
-    _dsp = NativeDsp(library, engine, _sampleRate, _channels, _speed);
+    _dsp = NativeDsp(
+      library,
+      engine,
+      _sampleRate,
+      _channels,
+      _live ? 1 : _speed,
+    );
     _output = NativeOutput(
       library,
       _sampleRate,
@@ -655,6 +693,10 @@ class _PlayerWorker {
       }
       _inputFrames = decoder.readFrames(_input, _block);
       _inputOffset = 0;
+      // A live station with nothing new yet: try again on the next tick.
+      if (_inputFrames == 0 && decoder is LivePcmDecoder && !decoder.ended) {
+        break;
+      }
       if (_inputFrames == 0) {
         _eof = true;
         dsp.finish();

@@ -27,7 +27,7 @@ class _TextsScreenState extends ConsumerState<TextsScreen> {
   Future<void> _import() async {
     final picked = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const ['epub', 'txt', 'md'],
+      allowedExtensions: const ['epub', 'pdf', 'txt', 'md'],
     );
     final path = picked.isEmpty ? null : picked.first.path;
     if (path == null) return;
@@ -49,14 +49,15 @@ class _TextsScreenState extends ConsumerState<TextsScreen> {
         key: const Key('texts-import'),
         onPressed: _import,
         icon: const Icon(Icons.upload_file),
-        label: const Text('Import EPUB or text'),
+        label: const Text('Import EPUB, PDF or text'),
       ),
       body: ListView(
         children: [
           const Padding(
             padding: EdgeInsets.all(16),
             child: Text(
-              'Your own DRM-free EPUB books and plain-text files, read by a '
+              'Your own DRM-free EPUB books, PDFs with a text layer and '
+              'plain-text files, read by a '
               'voice installed on this device. Your place is kept by '
               'sentence, whatever voice or speed you choose.',
             ),

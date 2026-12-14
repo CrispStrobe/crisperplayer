@@ -205,7 +205,9 @@ class SettingsScreen extends ConsumerWidget {
             key: const Key('settings-read-aloud'),
             leading: const Icon(Icons.record_voice_over),
             title: const Text('Read aloud'),
-            subtitle: const Text('EPUB and text files, read by a device voice'),
+            subtitle: const Text(
+              'EPUB, PDF and text files, read by a device voice',
+            ),
             onTap: () => context.push('/texts'),
           ),
           if (TranscriptionService.supported)

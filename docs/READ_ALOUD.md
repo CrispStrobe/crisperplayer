@@ -1,8 +1,8 @@
 # Read aloud (CP-10)
 
-**Settings → Read aloud** imports your own DRM-free **EPUB** (2 or 3) or
-**plain-text** files (`.txt`, `.md`) and reads them with a voice installed
-on the device.
+**Settings → Read aloud** imports your own DRM-free **EPUB** (2 or 3),
+**PDF** with a text layer, or **plain-text** files (`.txt`, `.md`) and reads
+them with a voice installed on the device.
 
 ## How it works
 
@@ -11,6 +11,22 @@ on the device.
   after its first heading. Its paragraphs are block elements (`p`,
   headings, list items, quotes…), split into sentences. Plain text splits
   into paragraphs at blank lines.
+- **PDF:** the app reads the PDF's own text, without rendering pages:
+  - Pages in order; text in the order it is drawn, decoded through each
+    font's Unicode map or its encoding (ligatures such as "fi" become
+    letters again).
+  - Lines are joined into paragraphs by line spacing, indents, short last
+    lines and font size; headings become their own paragraphs; a word
+    hyphenated at a line end is joined. A paragraph that continues on the
+    next page stays whole, and two-column pages read column by column.
+  - Running headers and footers and page numbers are left out.
+  - The PDF's outline names the chapters; without one, every ten pages
+    make a section ("Pages 1–10").
+  - A PDF encrypted only to restrict printing or copying opens (RC4 and
+    AES, 40 to 256 bits). One that needs a password to open is refused, as
+    is a scanned PDF without a text layer, each with a message saying so.
+  - Parsing runs off the interface thread. Nothing is added to the app:
+    the PDF reader is the app's own Dart code.
 - **Protection:** a book with `META-INF/encryption.xml` or `rights.xml` is
   refused as protected.
 - **No new dependencies:** the zip container is read with `dart:io`'s
@@ -45,6 +61,12 @@ on the device.
   - Without any voice (for example Linux without `espeak-ng`), the text stays readable and keeps its place, and reading
     aloud is disabled with an explanation.
 
+## Seeing what will be read
+
+`crisperplayer read-text FILE [--plain]` prints what read aloud would read
+from an EPUB, PDF or text file (title, sections, sentences) without the app
+running.
+
 ## Tests and open items
 
 `test/read_aloud_test.dart` covers:
@@ -58,6 +80,14 @@ on the device.
 - a missing voice, and no voice at all;
 - the reader's screen-reader labels.
 
+`test/pdf_text_test.dart` reads PDFs made by Chromium (one and two
+columns), LibreOffice, qpdf (object streams; RC4-40, AES-128 and AES-256
+encryption with an empty password) and refuses one that needs a password;
+see `test/fixtures/pdf/README.md` for how each was made. Hand-built PDFs
+cover simple-font encodings and glyph names, TJ spacing, inline images,
+form XObjects, every text filter (Flate, ASCIIHex, ASCII85, LZW), running
+heads, page sections, outlines, scanned and broken pages.
+
 `test/command_speech_engine_test.dart` drives the Windows and Linux engines
 through stand-in scripts (arguments, stdin, one synthesizer per reading,
 stop, failure). With `CRISPER_ESPEAK=/path/to/espeak-ng` it also runs the
@@ -68,4 +98,5 @@ Still open:
 - on-device checks of the native voices (macOS, iOS, Android);
 - an on-device check of the Windows synthesizer (its script is covered only
   by the stand-in);
-- text-based PDF, which comes separately once its reading order is tested.
+- PDF: right-to-left and vertical text, tables, and footnotes, which are
+  read where they are drawn; the browser player does not read PDFs.

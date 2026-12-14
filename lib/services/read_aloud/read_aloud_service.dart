@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 
 import 'command_speech_engine.dart';
+import 'pdf_text.dart';
 import 'text_document.dart';
 
 export 'text_document.dart';
@@ -169,7 +171,7 @@ class ReadAloudService extends ChangeNotifier {
     return next;
   }
 
-  /// Imports an EPUB or plain-text file and returns its id.
+  /// Imports an EPUB, PDF or plain-text file and returns its id.
   Future<String> import(File file) async {
     await init();
     final name = file.uri.pathSegments.last;
@@ -184,13 +186,19 @@ class ReadAloudService extends ChangeNotifier {
         await file.readAsBytes(),
         fallbackTitle: title,
       );
+    } else if (lower.endsWith('.pdf')) {
+      final bytes = await file.readAsBytes();
+      // Parsing a long PDF takes a moment; keep the interface responsive.
+      document = await Isolate.run(
+        () => PdfText.read(bytes, fallbackTitle: title),
+      );
     } else if (lower.endsWith('.txt') || lower.endsWith('.md')) {
       document = TextDocument.plain(
         utf8.decode(await file.readAsBytes(), allowMalformed: true),
         title: title,
       );
     } else {
-      throw const FormatException('Choose an EPUB or a plain-text file.');
+      throw const FormatException('Choose an EPUB, PDF or plain-text file.');
     }
     final id = const Uuid().v4();
     final dir = Directory('${(await _root()).path}/$id');

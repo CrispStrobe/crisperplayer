@@ -52,6 +52,8 @@ dependencies:
   uuid: ^4.3.3
   intl: ">=0.19.0 <0.21.0"
   crypto: ^3.0.3
+  # AES/RC4 for PDFs encrypted without an open password (read aloud).
+  pointycastle: ^4.0.0
   cryptography: ^2.9.0
   flutter_secure_storage: ^11.2.0
   xml: '>=6.6.1 <7.0.0'

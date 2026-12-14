@@ -129,6 +129,14 @@ Select one track per PR after the dependencies are available. These use the user
 > espeak-ng run speaks German into a WAV file. An on-device Windows check
 > and PDF remain.
 
+> **CP-10 PDF.** Text-based PDFs read aloud through the app's own PDF
+> reader (no renderer, no new package): fonts decoded through ToUnicode or
+> their encoding, lines and paragraphs from positions, running heads and
+> page numbers dropped, chapters from the outline, empty-password
+> encryption opened. Fixtures from Chromium, LibreOffice and qpdf, plus
+> hand-built PDFs, are tested; `crisperplayer read-text` shows the result.
+> [Read aloud](docs/READ_ALOUD.md)
+
 > **WebDAV/Nextcloud streaming.** Folders stream through a loopback relay
 > that adds the credentials, keeps redirects on the server's origin and
 > passes ranges; checked live against an rclone WebDAV server. Plex albums

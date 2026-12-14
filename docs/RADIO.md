@@ -132,7 +132,7 @@ reconnecting) while radio plays. The same operations are available as
 | --- | --- | --- |
 | Android | yes | Media3/ExoPlayer through just_audio |
 | iOS, macOS | yes | AVPlayer through just_audio. With an optional portable speed processor selected, radio uses a second, standard player, because those processors read downloaded files only. |
-| Windows, Linux | yes | Native decoder: MP3, AAC and AAC+ stations ([limits](#windows-and-linux)) |
+| Windows, Linux | yes | Native decoder: MP3, AAC, AAC+ and HLS stations ([limits](#windows-and-linux)) |
 
 Apple builds set `NSAllowsArbitraryLoadsForMedia` so that plain-HTTP stations
 can play. This exception covers AVFoundation media loads only, not other app
@@ -152,8 +152,26 @@ Media Feature Pack), and on Linux by GStreamer's AAC plugin, which many desktops
 already have (`gstreamer1.0-libav` on Debian and Ubuntu). Without it, the app
 names the package to install; MP3 stations play regardless.
 
-Not supported, with a message that says so: **HLS** (`.m3u8`) stations, about
-7%, and Ogg streams.
+Ogg streams are not supported, and the app says so.
+
+### HLS
+
+About 7% of the catalogue's stations use HLS. Android, iOS and macOS play them
+with the platform player. On Windows and Linux the relay turns them into one
+continuous stream (`lib/services/radio/hls_*.dart`, plain Dart):
+
+- It picks the best audio the decoder can play. When every choice carries
+  video, it takes the smallest and uses only its sound.
+- It reads MPEG-TS, fragmented MP4 and plain MP3 or AAC segments, and
+  decrypts standard AES-128. Other protection (SAMPLE-AES, DRM) is refused.
+- Titles come from the playlist or from ID3 tags and appear when their audio
+  is reached. On the other platforms, HLS stations show no titles yet.
+- Playback starts three segments before the live end. A lost segment is
+  skipped; a listener who falls behind rejoins near the live end.
+
+Tried on 2026-12-14 on Ubuntu 24.04 with 27 random HLS stations from the
+catalogue, a minute each: 23 kept pace with the broadcast. The other four were
+down themselves. This checked the decoded signal; nobody listened to it.
 
 Very old SHOUTcast servers that answer `ICY 200 OK` instead of HTTP are
 refused by the relay's HTTP client.

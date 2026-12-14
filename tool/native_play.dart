@@ -75,6 +75,7 @@ Future<Map<String, Object?>> _play(
         uri,
         const {},
         name: 'audio',
+        live: live,
       )).toString();
     }
     if (live) {

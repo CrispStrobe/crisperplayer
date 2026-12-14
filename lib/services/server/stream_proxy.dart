@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
+
+import '../radio/hls_audio.dart';
 
 /// A loopback-only HTTP relay for streaming from servers that authenticate
 /// with a header (WebDAV, Nextcloud, Plex), so no credential ever goes into a
@@ -30,7 +34,16 @@ class StreamProxy {
     ..connectionTimeout = const Duration(seconds: 15)
     ..autoUncompress = false;
   final _entries =
-      <String, ({Uri target, Map<String, String> headers, DateTime until})>{};
+      <
+        String,
+        ({
+          Uri target,
+          Map<String, String> headers,
+          bool live,
+          bool hls,
+          DateTime until,
+        })
+      >{};
 
   /// Where a target's redirects led, so the many range requests of one
   /// recording do not each repeat them. Dropped when it stops working.
@@ -49,10 +62,16 @@ class StreamProxy {
   ).join();
 
   /// A local URL that relays to [target] with [headers].
+  ///
+  /// With [live], an HLS playlist is played rather than relayed: the answer is
+  /// the station's audio as one endless stream ([HlsAudio]). [hls] says that it
+  /// is one even if neither its address nor its type shows it.
   Future<Uri> register(
     Uri target,
     Map<String, String> headers, {
     String name = 'audio',
+    bool live = false,
+    bool hls = false,
   }) async {
     if (target.scheme != 'https' && target.scheme != 'http') {
       throw const FormatException('Only HTTP(S) sources can be streamed.');
@@ -68,6 +87,8 @@ class StreamProxy {
     _entries[key] = (
       target: target,
       headers: headers,
+      live: live || hls,
+      hls: hls,
       until: now.add(lifetime),
     );
     final safe = name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
@@ -160,6 +181,17 @@ class StreamProxy {
       await response.close();
       return;
     }
+    if (entry.live &&
+        request.method == 'GET' &&
+        upstream.statusCode == HttpStatus.ok &&
+        (entry.hls ||
+            target.path.toLowerCase().contains('.m3u8') ||
+            (upstream.headers.value(HttpHeaders.contentTypeHeader) ?? '')
+                .toLowerCase()
+                .contains('mpegurl'))) {
+      await _hls(request, target, upstream);
+      return;
+    }
     response.statusCode = upstream.statusCode;
     for (final name in [
       HttpHeaders.contentTypeHeader,
@@ -188,6 +220,56 @@ class StreamProxy {
     } catch (_) {
       // Stalled or broken upstream: the shortened response closes the
       // connection, and the player resumes with a new range request.
+      try {
+        await response.close();
+      } catch (_) {}
+    }
+  }
+
+  static const _titleInterval = 8192;
+
+  /// Answers with the audio of the HLS station whose playlist is [upstream].
+  Future<void> _hls(
+    HttpRequest request,
+    Uri target,
+    HttpClientResponse upstream,
+  ) async {
+    final response = request.response;
+    final HlsAudio station;
+    try {
+      final body = BytesBuilder(copy: false);
+      await for (final part in upstream.timeout(idleTimeout)) {
+        body.add(part);
+        if (body.length > 4 << 20) throw const FormatException('Too long');
+      }
+      station = await HlsAudio.open(
+        _client,
+        target,
+        utf8.decode(body.takeBytes(), allowMalformed: true),
+      );
+    } catch (_) {
+      response.statusCode = HttpStatus.badGateway;
+      await response.close();
+      return;
+    }
+    final titles = request.headers.value('icy-metadata') == '1';
+    response.bufferOutput = false;
+    response.headers
+      ..set(HttpHeaders.contentTypeHeader, 'audio/aac')
+      // Segments arrive in bursts; see LiveHttpStream.idleLimit.
+      ..set('x-live-patience', '${station.patience.inSeconds}');
+    if (titles) response.headers.set('icy-metaint', '$_titleInterval');
+    try {
+      // The listener learns the patience before the first segment arrives.
+      await response.flush();
+      await response.addStream(
+        titles
+            ? withIcyTitles(station.audio(), _titleInterval)
+            : station.audio().map((part) => part.audio),
+      );
+      await response.close();
+    } catch (_) {
+      // The listener left, or the station cannot be played further.
       try {
         await response.close();
       } catch (_) {}

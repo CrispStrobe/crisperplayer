@@ -15,7 +15,8 @@ import 'byte_source.dart' show NetworkSourceException;
 /// audio bytes are held; the rest waits in the socket.
 ///
 /// A synchronous socket cannot tell a quiet peer from a closed one without
-/// blocking, so a station silent for [idleLimit] counts as closed.
+/// blocking, so a station silent for [idleLimit] counts as closed. A relay that
+/// sends in bursts (HLS segments) asks for more with `X-Live-Patience`.
 final class LiveHttpStream {
   LiveHttpStream(
     this.uri, {
@@ -49,7 +50,7 @@ final class LiveHttpStream {
 
   final Uri uri;
   final int bufferLimit;
-  final Duration idleLimit;
+  Duration idleLimit;
 
   /// Polled while [wait]ing; throws to give up.
   final void Function()? checkCancelled;
@@ -168,6 +169,12 @@ final class LiveHttpStream {
       final name = line.substring(0, i).trim().toLowerCase();
       final value = line.substring(i + 1).trim();
       if (name == 'icy-metaint') metaInterval = int.tryParse(value);
+      if (name == 'x-live-patience') {
+        final wanted = Duration(
+          seconds: (int.tryParse(value) ?? 0).clamp(0, 120),
+        );
+        if (wanted > idleLimit) idleLimit = wanted;
+      }
       if (name == 'content-length') _bodyLeft = int.tryParse(value);
       if (name == 'content-type' && value.toLowerCase().contains('mpegurl')) {
         throw const FormatException(

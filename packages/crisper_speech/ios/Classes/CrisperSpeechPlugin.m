@@ -18,7 +18,8 @@
   if ([call.method isEqualToString:@"functions"]) {
     result(@[
       @((int64_t)(intptr_t)&crisper_speech_transcribe),
-      @((int64_t)(intptr_t)&crisper_speech_free)
+      @((int64_t)(intptr_t)&crisper_speech_free),
+      @((int64_t)(intptr_t)&crisper_embed)
     ]);
   } else if ([call.method isEqualToString:@"excludeFromBackup"]) {
     NSURL* url = [NSURL fileURLWithPath:call.arguments];

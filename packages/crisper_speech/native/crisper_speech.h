@@ -27,7 +27,17 @@ CRISPER_SPEECH_API char* crisper_speech_transcribe(const char* model,
                                                    const char* language,
                                                    int32_t threads,
                                                    crisper_speech_job* job);
-CRISPER_SPEECH_API void crisper_speech_free(char* text);
+CRISPER_SPEECH_API void crisper_speech_free(void* memory);
+
+// Turns `count` texts into vectors of length 1, so that texts of similar
+// meaning lie close together. `model` is a BERT or XLM-RoBERTa GGUF file by
+// CrispEmbed. Returns count * *dim floats, or null and *error. `progress_ms`
+// counts finished texts. Free both results with crisper_speech_free.
+CRISPER_SPEECH_API float* crisper_embed(const char* model,
+                                        const char* const* texts, int32_t count,
+                                        int32_t threads,
+                                        crisper_speech_job* job, int32_t* dim,
+                                        char** error);
 
 #ifdef __cplusplus
 }

@@ -195,8 +195,10 @@ Future<void> main() async {
       setup: () => settings.transcriberSetup,
       models: speechModels,
     );
+    final embeddingModels = SpeechModels.forPhone('embedding-models');
     final passageSearch = PassageSearchService(
       db: database,
+      models: embeddingModels,
       setup: () => settings.embedderSetup,
       storeDir: library.storageDirectory,
     );
@@ -269,6 +271,7 @@ Future<void> main() async {
           podcastServiceProvider.overrideWithValue(podcasts),
           speechModelsProvider.overrideWithValue(speechModels),
           transcriptionProvider.overrideWith((ref) => transcriber),
+          embeddingModelsProvider.overrideWithValue(embeddingModels),
           passageSearchProvider.overrideWith((ref) => passageSearch),
           podcastIndexCredentialStoreProvider.overrideWithValue(
             KeychainCredentialStore(

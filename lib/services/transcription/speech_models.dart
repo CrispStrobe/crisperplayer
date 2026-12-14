@@ -8,21 +8,19 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// Whisper models on the phone, in a folder of the app. The settings keep only
+/// Models on the phone, of one kind, in a folder of the app. The settings keep only
 /// a file name, because iOS moves the app's folders when it updates the app.
 class SpeechModels extends ChangeNotifier {
   SpeechModels({required this.directory, http.Client Function()? client})
     : _client = client ?? http.Client.new;
 
   /// The app's own folder; null where no recognizer is built in.
-  static SpeechModels? forPhone() => !CrisperSpeech.available
+  static SpeechModels? forPhone([String folder = 'speech-models']) =>
+      !CrisperSpeech.available
       ? null
       : SpeechModels(
           directory: () async => Directory(
-            p.join(
-              (await getApplicationSupportDirectory()).path,
-              'speech-models',
-            ),
+            p.join((await getApplicationSupportDirectory()).path, folder),
           ),
         );
 
@@ -126,7 +124,7 @@ class SpeechModels extends ChangeNotifier {
     // "ggml" as a little-endian number, or a GGUF file.
     final magic = String.fromCharCodes(head);
     if (magic != 'lmgg' && magic != 'GGUF') {
-      throw StateError('This is not a Whisper model file (ggml-….bin)');
+      throw StateError('This is not a model file (ggml-….bin or .gguf)');
     }
     final target = await file(path);
     if (p.equals(source.path, target.path)) return p.basename(target.path);

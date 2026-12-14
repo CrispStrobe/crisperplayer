@@ -5,6 +5,8 @@ on:
     paths:
       - 'packages/crisper_speech/**'
       - 'scripts/test_android_speech.sh'
+      - 'lib/services/transcription/**'
+      - 'test/passage_search_live_test.dart'
       - '.github/workflows/speech.yml'
   workflow_dispatch:
 
@@ -22,6 +24,10 @@ env:
 
 jobs:
   linux:
+    env:
+      EMBED: all-MiniLM-L6-v2-q8_0.gguf
+      EMBED_SHA256: bd3daf5b22531e68a696705d98b48079fedf534435dfdad16d250402a5b34a1f
+      EMBED_URL: https://huggingface.co/cstr/all-MiniLM-L6-v2-GGUF/resolve/f0673ed53d37dfda08c0407b257440450d816980/all-MiniLM-L6-v2-q8_0.gguf
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -39,17 +45,27 @@ jobs:
         with:
           flutter-version: '3.44.4'
           cache: true
-      - name: Build the recognizer
+      - uses: actions/cache@v4
+        with:
+          path: ~/embed-model
+          key: all-MiniLM-L6-v2-q8_0
+      - name: Fetch the model for search by meaning
+        run: |
+          mkdir -p ~/embed-model && cd ~/embed-model
+          [ -f "$EMBED" ] || curl -fsSL --retry 4 -o "$EMBED" "$EMBED_URL"
+          echo "$EMBED_SHA256  $EMBED" | sha256sum -c
+      - name: Build the recognizer and embedder
         run: |
           cmake -S packages/crisper_speech/native -B build/speech -DCMAKE_BUILD_TYPE=Release
           cmake --build build/speech --parallel
       - run: flutter pub get
-      - name: Transcribe real speech through the Dart code
+      - name: Transcribe real speech and search by meaning through the Dart code
         run: |
           export CRISPER_SPEECH_LIBRARY_PATH="$PWD/build/speech/libcrisper_speech.so"
           export CRISPER_SPEECH_MODEL="$HOME/speech-model/$MODEL"
           export CRISPER_SPEECH_AUDIO="$PWD/packages/crisper_speech/test/fixtures/jfk.wav"
-          flutter test --no-pub packages/crisper_speech/test
+          export CRISPER_EMBED_MODEL="$HOME/embed-model/$EMBED"
+          flutter test --no-pub packages/crisper_speech/test test/passage_search_live_test.dart
 
   android-emulator:
     runs-on: ubuntu-24.04

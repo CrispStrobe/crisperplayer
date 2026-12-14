@@ -1,5 +1,5 @@
 name: crisper_speech
-description: On-device transcription for Android and iOS with CrispASR's Whisper core.
+description: On-device transcription and text embeddings for Android and iOS.
 version: 0.1.0
 publish_to: none
 

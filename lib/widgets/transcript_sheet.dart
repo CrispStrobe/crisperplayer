@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -35,7 +37,7 @@ class TranscriptButton extends ConsumerWidget {
     if (cues.isEmpty) return const SizedBox.shrink();
     final meaningReady =
         PassageSearchService.supported &&
-        ref.watch(settingsProvider).embedderSetup.isComplete;
+        ref.watch(passageSearchProvider).isSetUp;
     return IconButton(
       icon: const Icon(Icons.subtitles_outlined),
       tooltip: 'Transcript',
@@ -70,6 +72,8 @@ class TranscriptButton extends ConsumerWidget {
                   ref.invalidate(passageIndexStateProvider(bookId));
                 }
               : null,
+          meaningProgress: () => ref.read(passageSearchProvider).progress,
+          cancelMeaningIndex: () => ref.read(passageSearchProvider).cancel(),
         ),
       ),
     );
@@ -95,6 +99,11 @@ class TranscriptSheet extends StatefulWidget {
   final Future<List<PassageHit>> Function(String query)? searchMeaning;
   final Future<void> Function()? buildMeaningIndex;
 
+  /// Indexing a long book takes minutes: how far it is (null if unknown),
+  /// and how to stop it.
+  final double? Function()? meaningProgress;
+  final VoidCallback? cancelMeaningIndex;
+
   const TranscriptSheet({
     super.key,
     required this.cues,
@@ -105,6 +114,8 @@ class TranscriptSheet extends StatefulWidget {
     this.meaningIndexed = false,
     this.searchMeaning,
     this.buildMeaningIndex,
+    this.meaningProgress,
+    this.cancelMeaningIndex,
   });
 
   Future<void> seek(Duration to) => (onSeek ?? svc.seekBook)(to);
@@ -125,6 +136,7 @@ class _TranscriptSheetState extends State<TranscriptSheet> {
   bool _byMeaning = false;
   bool _busy = false;
   String? _meaningError;
+  Timer? _ticker;
   List<PassageHit>? _hits;
 
   bool get _meaningAvailable =>
@@ -140,6 +152,9 @@ class _TranscriptSheetState extends State<TranscriptSheet> {
     });
     try {
       if (!_indexed) {
+        _ticker = Timer.periodic(const Duration(milliseconds: 500), (_) {
+          if (mounted) setState(() {});
+        });
         await widget.buildMeaningIndex!();
         if (!mounted) return;
         setState(() => _indexed = true);
@@ -147,14 +162,18 @@ class _TranscriptSheetState extends State<TranscriptSheet> {
       final hits = await widget.searchMeaning!(query);
       if (mounted) setState(() => _hits = hits);
     } catch (e) {
-      if (mounted) setState(() => _meaningError = '$e');
+      if (mounted) {
+        setState(() => _meaningError = e is StateError ? e.message : '$e');
+      }
     } finally {
+      _ticker?.cancel();
       if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
   void dispose() {
+    _ticker?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -324,7 +343,22 @@ class _TranscriptSheetState extends State<TranscriptSheet> {
         return Column(
           children: [
             _header(context, matches.length),
-            if (_busy) const LinearProgressIndicator(),
+            if (_busy)
+              Row(
+                children: [
+                  Expanded(
+                    child: LinearProgressIndicator(
+                      value: _indexed ? null : widget.meaningProgress?.call(),
+                      semanticsLabel: _indexed ? 'Searching' : 'Indexing',
+                    ),
+                  ),
+                  if (!_indexed && widget.cancelMeaningIndex != null)
+                    TextButton(
+                      onPressed: widget.cancelMeaningIndex,
+                      child: const Text('Cancel'),
+                    ),
+                ],
+              ),
             Expanded(
               child: _byMeaning && _hits != null
                   ? _passages(controller, _hits!)

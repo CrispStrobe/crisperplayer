@@ -394,20 +394,20 @@
         "path": "packages/crisper_speech",
         "relative": true
       },
-      "pubspec_sha256": "15b602a68a08efe2686a78db54fe7b7d30472177fcfc67d62bd18660d33dae11",
+      "pubspec_sha256": "7102c676828dc033c9f0c079141702cb60ff86c65213cd64c693e6d99f79f58e",
       "license_expression": "MIT",
       "review_status": "reviewed",
       "license_files": [
         {
           "package": "crisper_speech",
           "path": "LICENSE",
-          "sha256": "9f51a493a52518dfa1963eb322c2643515fe2037fd371b602e359a411079333d"
+          "sha256": "623118c01e221fc70ae3d5b5bd621b7477f901132e213e0b38df219ef562b93f"
         }
       ],
       "notes": [
-        "Own MIT wrapper around an unmodified subset of CrispASR and ggml (both MIT); see native/vendor/UPSTREAM.json. No model is shipped; Whisper weights (MIT, OpenAI) are downloaded when the user asks for one."
+        "Own MIT wrapper around unmodified subsets of CrispASR, ggml and CrispEmbed (all MIT); see native/vendor/UPSTREAM*.json. No model is shipped; Whisper (MIT), multilingual-e5-small (MIT) and all-MiniLM-L6-v2 (Apache-2.0) weights are downloaded when the user asks for one."
       ],
-      "source_tree_sha256": "44cbafe6685b5c96487c14e67490f56c5fa86456686297df7a5a6d1da16893d2"
+      "source_tree_sha256": "e00059a7a50b2d5063a3dbf81131402e79743a45c82b6830832e7901e8da425b"
     },
     {
       "name": "cross_file",
@@ -3958,7 +3958,7 @@
     {
       "package": "crisper_speech",
       "path": "ios/crisper_speech.podspec",
-      "sha256": "65083e60bbe499d242b82b6904e75a7db22eb522b612220e270fd19a01bb1ef7",
+      "sha256": "6e53c060acd0029a3d316e9d3e23bb2c764cf41ace86b1a6b84ada4d5d874ed5",
       "platforms": [
         "ios"
       ]
@@ -3966,7 +3966,7 @@
     {
       "package": "crisper_speech",
       "path": "native/speech.cmake",
-      "sha256": "fc53ca2fd25bbbd7ef3c2cef95deed4c622276b72fc732ab7e11694818f6e134",
+      "sha256": "560dfa1712b29b3d5eb0f6173dfa9a5f9df420c0de55cb6c99d01d9c28e92ba2",
       "platforms": [
         "android"
       ]
@@ -3975,6 +3975,15 @@
       "package": "crisper_speech",
       "path": "native/vendor/UPSTREAM.json",
       "sha256": "3aa52a3306dc07d2220f9d5eb77dad22433c2be9a7adc113547bbe5a5f4f30ad",
+      "platforms": [
+        "android",
+        "ios"
+      ]
+    },
+    {
+      "package": "crisper_speech",
+      "path": "native/vendor/UPSTREAM-crispembed.json",
+      "sha256": "b8d0ffb7f2d32b88ad637e0490aa56bfc84c2bf41062af287cce46ea650fe6f6",
       "platforms": [
         "android",
         "ios"
@@ -4081,7 +4090,7 @@
     {
       "package": "crisperplayer",
       "path": "ios/Podfile.lock",
-      "sha256": "3fd70b370d5afdac90c225bb064e61cdc4adfa86ee1c4319933cd16ce0d49490",
+      "sha256": "e9e84b26e4340378d5277d35a33a19816299a7b2ed9631066acc13f444669659",
       "platforms": [
         "ios"
       ]

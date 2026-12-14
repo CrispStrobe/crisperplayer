@@ -2,12 +2,25 @@
 
 A transcript can be searched by what a passage is about, not only by its
 words: "ships caught in bad weather" finds "A storm rolled in and the
-fishing boats raced for the harbour." Everything runs on this computer
-with CrispEmbed (MIT licence). Neither the transcript nor the query leaves
+fishing boats raced for the harbour." Everything runs on your own device:
+on a computer with CrispEmbed (MIT licence), on Android (64-bit) and iOS with
+an embedder built into the app. Neither the transcript nor the query leaves
 the device.
 
 It works with any transcript the book has: one made on this device
 ([Transcription](TRANSCRIPTION.md)) or a podcast publisher's.
+
+## Set up (phone)
+
+In **Settings → Search by meaning**, tap a model. Only then is it
+downloaded, from huggingface.co, and checked against a fixed checksum:
+
+- **All languages:** multilingual-e5-small (MIT, 132 MB). Question and book
+  may be in different languages.
+- **English only:** all-MiniLM-L6-v2 (Apache 2.0, 25 MB).
+
+A GGUF file of your own works too, if it is a BERT or XLM-RoBERTa embedding
+model.
 
 ## Set up (desktop)
 
@@ -19,7 +32,7 @@ It works with any transcript the book has: one made on this device
 2. In **Settings → Search by meaning**, choose the `crispembed` program
    and the `.gguf` model.
 
-The app bundles and downloads nothing itself.
+On a computer the app bundles and downloads nothing itself.
 
 ## Use
 
@@ -27,7 +40,8 @@ Open a book's transcript and press the search-by-meaning button next to
 the search field. Type what you are looking for and press Enter. The
 first search indexes the book once: the transcript is split into passages
 of about 30 seconds, never across a pause longer than 10 seconds, and each
-passage is embedded. The ten closest passages are listed with their time.
+passage is embedded. This can take minutes for a long book and can be
+cancelled. The ten closest passages are listed with their time.
 Tapping one plays from the start of that passage.
 
 The index is a file per book in the app's support folder
@@ -68,12 +82,20 @@ CRISPER_EMBED_MODEL=~/.cache/crispembed/all-MiniLM-L6-v2-iq4_xs.gguf \
 With CrispEmbed built from source (Metal) and `all-MiniLM-L6-v2` IQ4_XS
 it found all eight at rank 1.
 
+The embedder of the phone apps runs in the same test on a computer. Build it
+with `cmake -S packages/crisper_speech/native -B build/speech`, and set
+`CRISPER_SPEECH_LIBRARY_PATH` to the library instead of `CRISPER_EMBED_BIN`.
+On 2026-12-14, on a Mac, all-MiniLM-L6-v2 found all eight at rank 1, and
+multilingual-e5-small all eleven, three of them asked in German or French about
+the English text. For four test texts in several scripts, its vectors agreed
+with CrispEmbed 0.17.21's (cosine similarity above 0.9997).
+
 ## Notes
 
 - English models do poorly on other languages. For German and other
-  languages choose a multilingual model; models of the E5 family expect
-  `query: ` and `passage: ` prefixes, which are not added yet.
-- Mobile is not supported: like the transcriber, CrispEmbed runs as a
-  separate program.
+  languages choose a multilingual model. Models of the E5 family expect
+  `query: ` and `passage: ` in front of the text. The phone apps add them when
+  the file's name contains `e5`; the desktop app does not yet.
+- Not tried on a physical phone yet, so speed there is unknown.
 - The Return Trail shows what was said in each heard passage; see
   [Return Trail](RETURN_TRAIL.md#transcript-recap).

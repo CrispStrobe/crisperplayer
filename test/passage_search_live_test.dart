@@ -4,15 +4,20 @@
 //   CRISPER_EMBED_BIN    path to the crispembed program
 //   CRISPER_EMBED_MODEL  path to a text-embedding GGUF, e.g.
 //                        all-MiniLM-L6-v2-iq4_xs.gguf
+//
+// With CRISPER_SPEECH_LIBRARY_PATH instead of CRISPER_EMBED_BIN, the embedder
+// of the phone apps runs (packages/crisper_speech).
 @Tags(['live'])
 library;
 
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crisper_speech/crisper_speech.dart';
 import 'package:crisperplayer/services/db/app_database.dart';
 import 'package:crisperplayer/services/podcast/podcast_extras.dart';
 import 'package:crisperplayer/services/transcription/passage_search_service.dart';
+import 'package:crisperplayer/services/transcription/speech_models.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -22,7 +27,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final bin = Platform.environment['CRISPER_EMBED_BIN'] ?? '';
   final model = Platform.environment['CRISPER_EMBED_MODEL'] ?? '';
-  final skip = bin.isEmpty || model.isEmpty
+  final library = Platform.environment['CRISPER_SPEECH_LIBRARY_PATH'] ?? '';
+  final builtIn = bin.isEmpty && library.isNotEmpty;
+  final skip = (bin.isEmpty && !builtIn) || model.isEmpty
       ? 'set CRISPER_EMBED_BIN and CRISPER_EMBED_MODEL'
       : null;
 
@@ -57,15 +64,19 @@ void main() {
               ),
             );
         final store = await h.root.createTemp('store');
+        if (builtIn) await CrisperSpeech.prepare(libraryPath: library);
         final search = PassageSearchService(
           db: h.db,
+          models: builtIn
+              ? SpeechModels(directory: () async => File(model).parent)
+              : null,
           setup: () => EmbedderSetup(executable: bin, model: model),
           storeDir: () async => store,
         );
         expect(await search.index('book'), lines.length);
 
         // A fixed set of known queries, worded unlike their passages.
-        const known = {
+        final known = {
           'ships caught in bad weather': 10,
           'fresh bread': 5,
           'old correspondence': 15,
@@ -74,6 +85,12 @@ void main() {
           'arithmetic in the classroom': 20,
           'sailors hurrying back to port': 10,
           'something discovered upstairs among old things': 15,
+          // Other languages need a multilingual model.
+          if (model.contains('multilingual')) ...{
+            'frisches Brot': 5,
+            'un orage en mer': 10,
+            'Wer sorgt dafür, dass das Licht brennt?': 0,
+          },
         };
         var top1 = 0, top3 = 0;
         for (final MapEntry(key: query, value: minute) in known.entries) {

@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// recording of the sentence "ask not what your country can do for you".
 final _library = Platform.environment['CRISPER_SPEECH_LIBRARY_PATH'];
 final _model = Platform.environment['CRISPER_SPEECH_MODEL'];
+final _embedder = Platform.environment['CRISPER_EMBED_MODEL'];
 final _speech = Platform.environment['CRISPER_SPEECH_AUDIO'];
 
 Uint8List wav(Int16List samples, {int rate = 16000, int channels = 1}) {
@@ -68,6 +69,51 @@ void main() {
       );
       await expectLater(
         CrisperSpeech.start(model: model, audio: audio).result,
+        says('The model cannot be read'),
+      );
+    });
+
+    test(
+      'texts of similar meaning lie close together',
+      () async {
+        final run = CrisperSpeech.embed(
+          model: _embedder!,
+          texts: [
+            'How do I bake bread?',
+            'Knead the dough, let it rise, then put it in the oven.',
+            'The ship left the harbour at dawn.',
+          ],
+        );
+        final [query, bread, ship] = await run.result;
+        double dot(Float32List a, Float32List b) {
+          var sum = 0.0;
+          for (var i = 0; i < a.length; i++) {
+            sum += a[i] * b[i];
+          }
+          return sum;
+        }
+
+        expect(dot(query, query), closeTo(1, 1e-4));
+        expect(dot(query, bread), greaterThan(dot(query, ship) + 0.1));
+        expect(run.done, 3);
+
+        final many = CrisperSpeech.embed(
+          model: _embedder!,
+          texts: List.filled(20000, 'The ship left the harbour at dawn.'),
+        );
+        Future<void>.delayed(const Duration(milliseconds: 300), many.cancel);
+        await expectLater(
+          many.result,
+          throwsA(isA<SpeechException>().having((e) => e.cancelled, 'c', true)),
+        );
+      },
+      skip: _embedder == null ? 'no embedding model' : null,
+    );
+
+    test('a file that is no embedding model is refused', () async {
+      final bad = await file('bad.gguf', Uint8List(100));
+      await expectLater(
+        CrisperSpeech.embed(model: bad, texts: ['a']).result,
         says('The model cannot be read'),
       );
     });

@@ -7,6 +7,9 @@ function(crisper_speech_library name)
   set(g "${v}/ggml/src")
   add_library(${name} SHARED
     ${CRISPER_SPEECH_ROOT}/crisper_speech.cpp
+    ${CRISPER_SPEECH_ROOT}/crisper_embed.cpp
+    ${CRISPER_SPEECH_ROOT}/vendor/crispembed/src/tokenizer.cpp
+    ${CRISPER_SPEECH_ROOT}/vendor/crispembed/src/tokenizer_spm.cpp
     ${CRISPER_SPEECH_ROOT}/pcm_source.cpp
     ${CRISPER_SPEECH_ROOT}/pcm_source_apple.cpp
     ${CRISPER_SPEECH_ROOT}/pcm_source_android.cpp
@@ -35,7 +38,8 @@ function(crisper_speech_library name)
     CXX_VISIBILITY_PRESET hidden)
   target_include_directories(${name} PRIVATE ${CRISPER_SPEECH_ROOT}
     ${CRISPER_SPEECH_ROOT}/generated
-    ${v}/include ${v}/src ${v}/ggml/include ${g} ${g}/ggml-cpu)
+    ${v}/include ${v}/src ${v}/ggml/include ${g} ${g}/ggml-cpu
+    ${CRISPER_SPEECH_ROOT}/vendor/crispembed/src)
   target_compile_definitions(${name} PRIVATE GGML_USE_CPU
     GGML_SCHED_MAX_COPIES=4
     CRISPASR_VERSION="0.8.59" _GNU_SOURCE)

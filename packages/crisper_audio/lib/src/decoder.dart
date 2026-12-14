@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 import 'dart:ffi';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
+import 'byte_source.dart';
 import 'library.dart';
 import 'mp4_aac.dart';
 
@@ -28,7 +28,20 @@ abstract class PcmDecoder {
     void Function()? checkCancelled,
   }) {
     checkCancelled?.call();
-    final file = File(path).openSync();
+    return openSource(
+      ByteSource.open(path, checkCancelled: checkCancelled),
+      library: library,
+      checkCancelled: checkCancelled,
+    );
+  }
+
+  /// Like [open], from an already opened [ByteSource]; the decoder owns and
+  /// closes it.
+  static PcmDecoder openSource(
+    ByteSource file, {
+    DynamicLibrary? library,
+    void Function()? checkCancelled,
+  }) {
     try {
       final reader = _FileReader(file, checkCancelled: checkCancelled);
       if (reader.length < 12) {
@@ -49,14 +62,21 @@ abstract class PcmDecoder {
           _matches(header, 4, 'wide') ||
           _matches(header, 4, 'mdat')) {
         source = _Mp4Source(
-          Mp4AacTrack.open(file, checkCancelled: checkCancelled),
+          Mp4AacTrack.openSource(file, checkCancelled: checkCancelled),
         );
       } else {
+        if (file.remote) {
+          // Their index needs every frame header: a whole download first.
+          throw const FormatException(
+            'MP3 and ADTS AAC play from downloaded files here; download the '
+            'book to play it',
+          );
+        }
         source = _RawFrameSource.scan(reader);
       }
       return _GlintDecoder(reader, source, library ?? openNativeLibrary());
     } catch (_) {
-      file.closeSync();
+      file.close();
       rethrow;
     }
   }
@@ -104,9 +124,9 @@ bool _matches(List<int> data, int offset, String value) {
 /// File offsets are Dart's 64-bit integers on native targets. The small cache
 /// makes a header-only scan sequential without allocating each media frame.
 final class _FileReader {
-  _FileReader(this.file, {this.checkCancelled}) : length = file.lengthSync();
+  _FileReader(this.file, {this.checkCancelled}) : length = file.length;
   final void Function()? checkCancelled;
-  final RandomAccessFile file;
+  final ByteSource file;
   final int length;
   final Uint8List _cache = Uint8List(64 * 1024);
   int _cacheStart = -1;
@@ -135,14 +155,7 @@ final class _FileReader {
   void readInto(int offset, Uint8List buffer, int start, int count) {
     checkCancelled?.call();
     _check(offset, count);
-    file.setPositionSync(offset);
-    var written = 0;
-    while (written < count) {
-      checkCancelled?.call();
-      final got = file.readIntoSync(buffer, start + written, start + count);
-      if (got == 0) throw const FormatException('Truncated audio payload');
-      written += got;
-    }
+    file.readInto(offset, buffer, start, count);
   }
 
   void _check(int offset, int count) {
@@ -448,6 +461,6 @@ final class _GlintDecoder implements PcmDecoder {
     if (_disposed) return;
     _disposed = true;
     _freeNative();
-    _reader.file.closeSync();
+    _reader.file.close();
   }
 }

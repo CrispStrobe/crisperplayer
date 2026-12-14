@@ -42,6 +42,21 @@ uses edit/sample timing; metadata present only in `iTunSMPB` is not applied.
 Unsupported streams report an error. Apple/Android codec support is unchanged
 because those platforms use their own playback adapters.
 
+## Network sources
+
+`PcmDecoder.open` also takes an `http://` URL (CP-02d). `HttpRangeSource`
+reads it with `Range` requests on one kept-alive `RawSynchronousSocket`, in
+64 KiB blocks with eight blocks of read-ahead, holding at most 8 MiB
+(`bufferLimit`). Short or dropped responses are retried three times on a new
+connection before `NetworkSourceException`. `https` is refused: the app
+passes remote URLs through its loopback relay, which owns TLS, credentials
+and a stall timeout, because a synchronous socket has no read timeout of its
+own. MP3 and ADTS are refused over the network (their seek index needs a
+full scan); MP4/M4A/M4B, FLAC and WAV are supported.
+`test/network_source_test.dart` compares network and file decoding after
+seeks, checks the buffer limit and the bytes read for a start and a seek, and
+covers dropped connections, chunked responses and servers without ranges.
+
 ## Native output contract
 
 `native/crisper_output.h` defines ABI version 1. All counts are frames, with

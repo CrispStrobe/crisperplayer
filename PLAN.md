@@ -129,6 +129,17 @@ Select one track per PR after the dependencies are available. These use the user
 > espeak-ng run speaks German into a WAV file. An on-device Windows check
 > and PDF remain.
 
+> **CP-02d checkpoint.** The desktop decoder streams seekable recordings:
+> range requests through the loopback relay (which owns TLS and a 20 s stall
+> timeout), 64 KiB blocks with read-ahead, at most 8 MiB held, three
+> reconnects before an error. Network PCM equals file PCM after seeks (M4B,
+> FLAC, WAV); a start and a seek read under 5% of ten minutes of audio; a
+> whole recording stays within a 1 MiB test limit. MP3/ADTS stay
+> download-only (their index needs a full scan). Tested on the macOS host
+> build of the native library and on the Windows/Linux CI runners; a
+> physical Windows/Linux machine with a real server remains.
+> [Streaming](docs/STREAMING.md#windows-and-linux)
+
 > **CP-10 PDF.** Text-based PDFs read aloud through the app's own PDF
 > reader (no renderer, no new package): fonts decoded through ToUnicode or
 > their encoding, lines and paragraphs from positions, running heads and

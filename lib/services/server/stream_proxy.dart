@@ -17,6 +17,11 @@ class StreamProxy {
   static final instance = StreamProxy._();
 
   static const lifetime = Duration(hours: 12);
+
+  /// A server that sends nothing for this long ends the relayed response,
+  /// so a player reading synchronously (the desktop decoder) sees the
+  /// connection close and asks again instead of waiting forever.
+  Duration idleTimeout = const Duration(seconds: 20);
   static const maxEntries = 256;
 
   HttpServer? _server;
@@ -140,8 +145,16 @@ class StreamProxy {
       await response.close();
       return;
     }
-    await response.addStream(upstream);
-    await response.close();
+    try {
+      await response.addStream(upstream.timeout(idleTimeout));
+      await response.close();
+    } catch (_) {
+      // Stalled or broken upstream: the shortened response closes the
+      // connection, and the player resumes with a new range request.
+      try {
+        await response.close();
+      } catch (_) {}
+    }
   }
 
   /// Stops serving; registered URLs stop working.

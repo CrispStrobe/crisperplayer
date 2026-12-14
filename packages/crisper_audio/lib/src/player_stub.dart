@@ -27,6 +27,7 @@ class NativeAudioPlayer {
     int index = 0,
     Duration position = Duration.zero,
   }) async => _unsupported();
+  Future<NativeAudioSnapshot> loadLive(Uri uri) async => _unsupported();
   Future<void> play() async => _unsupported();
   Future<void> pause() async => _unsupported();
   Future<void> stop() async => _unsupported();

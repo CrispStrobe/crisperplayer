@@ -7,11 +7,13 @@ import 'package:ffi/ffi.dart';
 
 import 'byte_source.dart';
 import 'library.dart';
+import 'live_stream.dart';
 import 'mp4_aac.dart';
 
 part 'decoder_raw.dart';
 part 'decoder_wav.dart';
 part 'decoder_flac.dart';
+part 'decoder_live.dart';
 
 /// A seekable, bounded-memory decoder for local audio files.
 ///
@@ -32,6 +34,24 @@ abstract class PcmDecoder {
       ByteSource.open(path, checkCancelled: checkCancelled),
       library: library,
       checkCancelled: checkCancelled,
+    );
+  }
+
+  /// Opens an endless `http://` stream (internet radio, MP3 or ADTS AAC-LC)
+  /// and waits until its first frames arrive. Reads return what has arrived:
+  /// 0 means none yet unless [LivePcmDecoder.ended].
+  static LivePcmDecoder openLive(
+    Uri uri, {
+    DynamicLibrary? library,
+    void Function()? checkCancelled,
+    Duration idleLimit = const Duration(seconds: 10),
+  }) {
+    checkCancelled?.call();
+    return _LiveDecoder.open(
+      uri,
+      library ?? openNativeLibrary(),
+      checkCancelled: checkCancelled,
+      idleLimit: idleLimit,
     );
   }
 

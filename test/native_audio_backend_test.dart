@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
 
 import 'package:crisper_audio/crisper_audio.dart';
@@ -241,6 +243,113 @@ void main() {
     },
     skip: skip,
   );
+
+  test('a radio station plays through the relay with its titles; it has no '
+      'duration, cannot seek, and completes when it goes off air', () async {
+    final audio = File(
+      'packages/crisper_audio/test/fixtures/stereo_lc.aac',
+    ).readAsBytesSync();
+    const interval = 8000;
+    final asked = <String?>[];
+    final offAir = Completer<void>();
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((r) async {
+      asked.add(r.headers.value('icy-metadata'));
+      r.response.headers
+        ..set('content-type', 'audio/aac')
+        ..set('icy-metaint', '$interval');
+      for (var i = 0; i + interval <= audio.length; i += interval) {
+        r.response.add(audio.sublist(i, i + interval));
+        final text = utf8.encode("StreamTitle='Title ${i ~/ interval}';");
+        r.response.add([2, ...text, ...List.filled(32 - text.length, 0)]);
+      }
+      await r.response.flush();
+      await offAir.future;
+      await r.response.close();
+    });
+    final url = await StreamProxy.instance.register(
+      Uri.parse('http://127.0.0.1:${server.port}/live.aac'),
+      const {},
+      name: 'live.aac',
+    );
+    final player = NativeAudioPlayer(libraryPath: library, testOutput: true);
+    final backend = NativeAudioBackend(player: player);
+    addTearDown(backend.dispose);
+    expect(backend.supportsLiveStreams, isTrue);
+    final titles = <String?>[];
+    final states = <ProcessingState>[];
+    final a = backend.liveTitles.listen(titles.add);
+    final b = backend.states.listen((s) => states.add(s.processingState));
+    addTearDown(a.cancel);
+    addTearDown(b.cancel);
+    await backend.loadLive(url);
+    expect(backend.duration, isNull);
+    await backend.play();
+    var presented = 0;
+    for (var i = 0; i < 400 && presented < 60000; i++) {
+      presented += await player.pump(800);
+    }
+    expect(presented, greaterThanOrEqualTo(60000));
+    expect(backend.position, greaterThan(const Duration(seconds: 1)));
+    expect(asked, ['1']);
+    expect(titles.first, 'Title 0');
+    // Refused without disturbing playback.
+    await expectLater(backend.seek(Duration.zero), throwsUnsupportedError);
+    // Quiet, but still on air: waiting, not finished.
+    for (var i = 0; i < 100; i++) {
+      await player.pump(800);
+    }
+    expect(states.last, ProcessingState.buffering);
+    offAir.complete();
+    for (var i = 0; i < 200 && !states.contains(ProcessingState.completed);) {
+      await player.pump(800);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      i++;
+    }
+    expect(states, contains(ProcessingState.completed));
+  }, skip: skip);
+
+  test('stopping a station ends the download behind the relay', () async {
+    final audio = File(
+      'packages/crisper_audio/test/fixtures/stereo_lc.aac',
+    ).readAsBytesSync();
+    final dropped = Completer<void>();
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(server.close);
+    server.listen((socket) {
+      unawaited(socket.done.then((_) {}, onError: (Object _) {}));
+      socket.listen(
+        (_) {},
+        onError: (Object _) {},
+        onDone: () {
+          if (!dropped.isCompleted) dropped.complete();
+        },
+      );
+      socket.add(
+        ascii.encode('HTTP/1.0 200 OK\r\ncontent-type: audio/aac\r\n\r\n'),
+      );
+      final timer = Timer.periodic(const Duration(milliseconds: 20), (t) {
+        if (dropped.isCompleted) return t.cancel();
+        socket.add(audio);
+      });
+      addTearDown(timer.cancel);
+    });
+    final url = await StreamProxy.instance.register(
+      Uri.parse('http://127.0.0.1:${server.port}/live.aac'),
+      const {},
+      name: 'live.aac',
+    );
+    final player = NativeAudioPlayer(libraryPath: library, testOutput: true);
+    final backend = NativeAudioBackend(player: player);
+    addTearDown(backend.dispose);
+    await backend.loadLive(url);
+    await backend.play();
+    await player.pump(800);
+    expect(dropped.isCompleted, isFalse);
+    await backend.stop();
+    await dropped.future.timeout(const Duration(seconds: 5));
+  }, skip: skip);
 
   test('remote URLs are relayed; files and loopback URLs are not', () async {
     expect(await NativeAudioBackend.playable('/books/a.m4b'), '/books/a.m4b');

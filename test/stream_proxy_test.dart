@@ -153,6 +153,20 @@ void main() {
     });
     expect((await fetch(away)).$1, 502);
     expect(otherSaw, isEmpty, reason: 'the other server was never asked');
+    // Without credentials (radio stations) a redirect elsewhere is followed.
+    final directory = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => directory.close(force: true));
+    directory.listen((r) async {
+      await r.response.redirect(
+        Uri.parse('http://127.0.0.1:${other.port}/live.mp3'),
+      );
+    });
+    final open = await StreamProxy.instance.register(
+      Uri.parse('http://127.0.0.1:${directory.port}/station'),
+      const {},
+    );
+    await fetch(open);
+    expect(otherSaw, [null]);
   });
 
   test('a refused sign-in passes on the status, not the page', () async {

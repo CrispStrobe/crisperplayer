@@ -32,10 +32,17 @@ on the device.
     `TextToSpeech` engine (offline voices only).
   - Both are small channels in the app's own Runner code, with no
     third-party plugin.
+  - **Windows** uses its built-in speech synthesizer (SAPI) through
+    PowerShell: one process stays open while reading, so sentences follow
+    without a pause. Voices are those in Settings → Time & language →
+    Speech.
+  - **Linux** uses `espeak-ng` when it is installed (`apt install
+    espeak-ng`), one short process per sentence.
+  - On both, the text goes in on standard input and the voice name as data,
+    never as part of a command line.
   - If the chosen voice was removed, the system voice is used and you are
     told.
-  - Without any voice (Windows and Linux for now, or a device with none
-    installed), the text stays readable and keeps its place, and reading
+  - Without any voice (for example Linux without `espeak-ng`), the text stays readable and keeps its place, and reading
     aloud is disabled with an explanation.
 
 ## Tests and open items
@@ -51,8 +58,14 @@ on the device.
 - a missing voice, and no voice at all;
 - the reader's screen-reader labels.
 
+`test/command_speech_engine_test.dart` drives the Windows and Linux engines
+through stand-in scripts (arguments, stdin, one synthesizer per reading,
+stop, failure). With `CRISPER_ESPEAK=/path/to/espeak-ng` it also runs the
+real espeak-ng, which lists its voices and speaks German into a WAV file.
+
 Still open:
 
 - on-device checks of the native voices (macOS, iOS, Android);
-- Windows/Linux voices;
+- an on-device check of the Windows synthesizer (its script is covered only
+  by the stand-in);
 - text-based PDF, which comes separately once its reading order is tested.

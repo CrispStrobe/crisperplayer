@@ -123,6 +123,12 @@ Select one track per PR after the dependencies are available. These use the user
 > labels are tested. On-device voice checks, Windows/Linux voices and PDF
 > remain. [Read aloud](docs/READ_ALOUD.md)
 
+> **CP-10 desktop voices.** Windows reads with its built-in synthesizer
+> through one long-lived PowerShell (text on stdin, data as JSON lines);
+> Linux with espeak-ng. Stand-in scripts test both engines, and a live
+> espeak-ng run speaks German into a WAV file. An on-device Windows check
+> and PDF remain.
+
 > **WebDAV/Nextcloud streaming.** Folders stream through a loopback relay
 > that adds the credentials, keeps redirects on the server's origin and
 > passes ranges; checked live against an rclone WebDAV server. Plex albums

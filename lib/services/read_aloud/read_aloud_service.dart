@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 
+import 'command_speech_engine.dart';
 import 'text_document.dart';
 
 export 'text_document.dart';
@@ -100,7 +101,8 @@ class ReadAloudService extends ChangeNotifier {
   int _run = 0;
 
   ReadAloudService({required this.storageDirectory, SpeechEngine? engine})
-    : engine = engine ?? SystemSpeechEngine();
+    : engine =
+          engine ?? CommandSpeechEngine.forPlatform() ?? SystemSpeechEngine();
 
   List<Voice> get voices => _voices;
 
@@ -265,6 +267,8 @@ class ReadAloudService extends ChangeNotifier {
         _notify();
       }
     } on PlatformException {
+      message = 'The system voice stopped unexpectedly.';
+    } on ProcessException {
       message = 'The system voice stopped unexpectedly.';
     } finally {
       if (run == _run) playing = false;

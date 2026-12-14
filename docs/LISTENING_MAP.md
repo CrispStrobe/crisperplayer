@@ -64,7 +64,10 @@ intervening audio played. The map itself can travel between your devices only
 if you turn on **Share the listening map** in encrypted cloud progress sync
 ([details](CLOUD_SYNC.md#listening-map-opt-in)); then the ranges heard on each
 device are joined, still never filling a gap. Audio is never uploaded by
-this feature. The separate Pages browser player does not yet have this map.
+this feature. The separate Pages browser player keeps its own simpler map
+(**Listening map** under the player): ranges played in that browser, per
+track, never counting a seek. It is stored with the book in the browser and
+is not part of its progress backups.
 
 To retain **when** each passage played, enable the separate optional
 [Listening journal](LISTENING_JOURNAL.md). It preserves dated replays and

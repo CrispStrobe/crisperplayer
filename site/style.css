@@ -10,3 +10,4 @@
 .read-text p:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .read-text .current{background:#ffe27a;color:#111b2b;border-radius:3px}
 .listening-tools{margin-top:12px;justify-content:flex-start}.loop{display:flex;gap:6px}.loop button{padding:8px 12px}.loop button[aria-pressed=true]{border-color:var(--accent);background:#263e60}
+.map{padding:0;list-style:none}.map li{margin:8px 0;overflow-wrap:anywhere}.map-bar{position:relative;height:10px;border-radius:5px;background:#0d1726;border:1px solid var(--line);overflow:hidden;margin-top:4px}.map-bar span{position:absolute;top:0;bottom:0;background:var(--accent)}

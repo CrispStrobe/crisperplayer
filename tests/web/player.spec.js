@@ -494,3 +494,28 @@ test('sleep at the end of the track does not go on to the next one', async ({pag
   await expect(page.locator('#track-name')).toHaveText('Track 1 of 2 · Chapter 2.wav');
   await expect.poll(() => page.locator('#audio').evaluate(a => a.paused)).toBe(true);
 });
+test('listening map shows what was played, never what was skipped', async ({page}) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto('./'); await add(page);
+  const play = seconds => page.locator('#audio').evaluate((a, ms) => { a.muted = true; return a.play().then(() => new Promise(r => setTimeout(() => { a.pause(); r(); }, ms))); }, seconds * 1000);
+  await play(2);
+  await page.locator('#seek').fill('40');
+  await play(2);
+  await page.locator('#map summary').click();
+  const spans = await page.evaluate(() => selected.coverage[0]);
+  expect(spans).toHaveLength(2);
+  expect(spans[0][0]).toBeLessThan(0.5); expect(spans[0][1]).toBeGreaterThan(1);
+  expect(spans[1][0]).toBeGreaterThanOrEqual(39.9); expect(spans[1][1]).toBeLessThan(43);
+  await expect(page.locator('#map-tracks li').first()).toContainText(/1\. Chapter 2\.wav · [5-9]% heard/);
+  await expect(page.locator('#map-tracks .map-bar').first().locator('span')).toHaveCount(2);
+  await expect(page.locator('#map-tracks li').nth(1)).toContainText('not played here yet');
+  await page.reload(); await expect(page.locator('#play')).toBeEnabled();
+  await page.locator('#map summary').click();
+  await expect(page.locator('#map-tracks .map-bar').first().locator('span')).toHaveCount(2);
+  page.once('dialog', d => d.accept());
+  await page.locator('#map-clear').click();
+  await expect(page.locator('#status')).toHaveText('Listening map cleared.');
+  await expect(page.locator('#map-tracks .map-bar').first().locator('span')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

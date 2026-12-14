@@ -110,4 +110,84 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   };
   showLoop();
+
+  // Listening map: the ranges this browser actually played, per track,
+  // kept with the book. A seek never counts as listening; gaps stay gaps.
+  const join = spans => {
+    const out = [];
+    for (const [s, e] of [...spans].sort((a, b) => a[0] - b[0])) {
+      if (out.length && s <= out[out.length - 1][1] + 0.25) out[out.length - 1][1] = Math.max(out[out.length - 1][1], e);
+      else out.push([s, e]);
+    }
+    return out.slice(-2000);
+  };
+  globalThis.crisperJoinSpans = join;
+  let heardFrom = null, heardBook = null, heardTrack = -1;
+  function record() {
+    const now = audio.currentTime;
+    if (!selected || audio.paused || !Number.isFinite(now)) { heardFrom = null; return; }
+    if (heardFrom !== null && heardBook === selected && heardTrack === selected.track) {
+      const step = now - heardFrom;
+      // Only continuous playback: a forward jump bigger than a few seconds
+      // of play is a seek, and going back starts a new range.
+      if (step > 0 && step < 3 * Math.max(1, audio.playbackRate)) {
+        const map = selected.coverage ||= {};
+        map[selected.track] = join([...(map[selected.track] || []), [heardFrom, now]]);
+      }
+    }
+    heardFrom = now; heardBook = selected; heardTrack = selected.track;
+  }
+  audio.addEventListener('timeupdate', record);
+  audio.addEventListener('seeking', () => { heardFrom = null; });
+  audio.addEventListener('pause', () => { record(); heardFrom = null; renderMap(); });
+  audio.addEventListener('emptied', () => { heardFrom = null; });
+  audio.addEventListener('loadedmetadata', () => {
+    if (!selected || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+    (selected.durations ||= {})[selected.track] = audio.duration;
+    renderMap();
+  });
+
+  function renderMap() {
+    const list = $('map-tracks'); list.replaceChildren();
+    if (!selected) { $('map-summary').textContent = ''; return; }
+    let heard = 0, known = 0, total = 0;
+    selected.names.forEach((name, index) => {
+      const spans = selected.coverage?.[index] || [];
+      const length = selected.durations?.[index];
+      const sum = spans.reduce((n, [s, e]) => n + e - s, 0);
+      const li = document.createElement('li');
+      const label = document.createElement('span');
+      const bar = document.createElement('div'); bar.className = 'map-bar';
+      bar.setAttribute('role', 'img');
+      if (length) {
+        known++; total += length; heard += Math.min(sum, length);
+        const share = Math.min(100, Math.round(sum / length * 100));
+        label.textContent = `${index + 1}. ${name} · ${share}% heard`;
+        bar.setAttribute('aria-label', `Track ${index + 1}: ${share}% heard`);
+        for (const [s, e] of spans) {
+          const part = document.createElement('span');
+          part.style.left = `${s / length * 100}%`;
+          part.style.width = `${Math.max(0.3, (e - s) / length * 100)}%`;
+          bar.append(part);
+        }
+      } else {
+        label.textContent = `${index + 1}. ${name} · ${sum ? `${duration(sum)} heard` : 'not played here yet'}`;
+        bar.setAttribute('aria-label', `Track ${index + 1}: length not known yet`);
+      }
+      li.append(label, bar); list.append(li);
+    });
+    $('map-summary').textContent = known === selected.names.length && total
+      ? `${Math.round(heard / total * 100)}% of the book heard in this browser`
+      : 'Play a track once to see its share.';
+    $('map-clear').disabled = !Object.values(selected.coverage || {}).some(s => s.length);
+  }
+  globalThis.crisperRenderMap = renderMap;
+  $('map').addEventListener('toggle', renderMap);
+  audio.addEventListener('loadstart', renderMap);
+  setInterval(() => { if (!audio.paused && $('map').open) renderMap(); }, 5000);
+  $('map-clear').onclick = safe(async () => {
+    if (!selected || !confirm('Clear the listening map of this book? Your place and bookmarks stay.')) return;
+    selected.coverage = {}; heardFrom = null;
+    await saveBook(selected); renderMap(); message('Listening map cleared.');
+  });
 })();

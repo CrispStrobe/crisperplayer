@@ -37,7 +37,7 @@ class FakeAudioBackend
   int liveLoads = 0;
   bool failLive = false;
   @override
-  Future<void> loadLive(Uri url) async {
+  Future<void> loadLive(Uri url, {bool hls = false}) async {
     liveLoads++;
     if (failLive) throw StateError('Connection refused');
     liveUrl = url;

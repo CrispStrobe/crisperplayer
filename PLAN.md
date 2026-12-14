@@ -131,9 +131,9 @@ Select one track per PR after the dependencies are available. These use the user
 
 > **CP-06 Windows/Linux checkpoint.** Live radio plays on the native desktop
 > backend: MP3, AAC and AAC+ stations through the relay, ICY titles in time with
-> the audio, non-blocking reads, and the existing reconnect. Tried with real
-> catalogue stations on the macOS host build. HLS and a
-> physical Windows/Linux machine remain.
+> the audio, non-blocking reads, and the existing reconnect. HLS stations
+> are joined into one stream by the relay. Tried with real catalogue stations on
+> Ubuntu. A physical Windows/Linux machine with a sound card remains.
 > [Radio](docs/RADIO.md#windows-and-linux)
 
 > **CP-02d checkpoint.** The desktop decoder streams seekable recordings:

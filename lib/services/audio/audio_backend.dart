@@ -51,7 +51,8 @@ abstract interface class LiveStreamBackend {
   bool get supportsLiveStreams;
 
   /// Replaces the queue with one live stream, ready to play.
-  Future<void> loadLive(Uri url);
+  /// [hls] tells that [url] is an HLS stream even if it does not look like it.
+  Future<void> loadLive(Uri url, {bool hls = false});
 
   /// Now-playing text published by the stream (ICY `StreamTitle`), or null.
   Stream<String?> get liveTitles;
@@ -159,10 +160,11 @@ class JustAudioBackend
   @override
   bool get supportsLiveStreams => !kIsWeb;
   @override
-  Future<void> loadLive(Uri url) async {
+  Future<void> loadLive(Uri url, {bool hls = false}) async {
+    final source = hls ? HlsAudioSource(url) : AudioSource.uri(url);
     final factory = _livePlayerFactory;
     if (factory == null) {
-      await player.setAudioSource(AudioSource.uri(url));
+      await player.setAudioSource(source);
       return;
     }
     final live = _livePlayer ??= factory();
@@ -174,7 +176,7 @@ class JustAudioBackend
       await live.setVolume(player.volume);
       _bind(live);
     }
-    await live.setAudioSource(AudioSource.uri(url));
+    await live.setAudioSource(source);
   }
 
   @override

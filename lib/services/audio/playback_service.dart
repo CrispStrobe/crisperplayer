@@ -692,7 +692,7 @@ class PlaybackService with WidgetsBindingObserver {
     );
     try {
       await (backend as LiveStreamBackend)
-          .loadLive(Uri.parse(station.streamUrl))
+          .loadLive(Uri.parse(station.streamUrl), hls: station.hls)
           .timeout(liveConnectTimeout);
     } catch (error) {
       _loading = false;

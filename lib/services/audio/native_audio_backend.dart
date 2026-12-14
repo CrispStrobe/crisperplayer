@@ -59,17 +59,23 @@ class NativeAudioBackend
   @override
   Stream<String?> get liveTitles => _titles.stream;
 
-  /// Internet radio: MP3 or AAC-LC (ADTS) stations, through the loopback
-  /// relay like every remote URL.
+  /// Internet radio: MP3 or AAC stations, including HLS, through the loopback
+  /// relay like every remote URL. The relay recognizes HLS by itself.
   @override
-  Future<void> loadLive(Uri url) async {
-    final playableUrl = Uri.parse(await playable(url.toString()));
+  Future<void> loadLive(Uri url, {bool hls = false}) async {
+    final playableUrl = Uri.parse(
+      await playable(url.toString(), live: true, hls: hls),
+    );
     await _transport(_player.loadLive(playableUrl));
   }
 
   /// A path the decoder can open: files and loopback URLs as they are, any
   /// other http(s) URL through the loopback relay.
-  static Future<String> playable(String path) async {
+  static Future<String> playable(
+    String path, {
+    bool live = false,
+    bool hls = false,
+  }) async {
     final uri = Uri.tryParse(path);
     if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
       return path;
@@ -83,6 +89,8 @@ class NativeAudioBackend
       uri,
       const {},
       name: name,
+      live: live,
+      hls: hls,
     )).toString();
   }
 

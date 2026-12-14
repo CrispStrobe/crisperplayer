@@ -45,6 +45,7 @@ _Fixture _fixture(
   bool? selfContainedReference,
   bool duplicateConfig = false,
   List<int> asc = const [0x12, 0x10],
+  int packetFrames = 1024,
   List<int>? forcedOffsets,
 }) {
   final path = File('${directory.path}/fixture.m4b');
@@ -92,7 +93,7 @@ _Fixture _fixture(
       ..._full('stts', [
         ..._u32(finalFrames == null ? 1 : 2),
         ..._u32(finalFrames == null ? count : count - 1),
-        ..._u32(1024),
+        ..._u32(packetFrames),
         if (finalFrames != null) ...[..._u32(1), ..._u32(finalFrames)],
       ]),
       ..._full('stsc', [..._u32(1), ..._u32(1), ..._u32(count), ..._u32(1)]),
@@ -320,6 +321,49 @@ void main() {
     }
   });
 
+  for (final (name, asc, coreChannels, channels) in [
+    ('HE-AAC around its core', [0x2b, 0x92, 0x08, 0x00], 2, 2),
+    ('HE-AAC v2 around its core', [0xeb, 0x8a, 0x08, 0x00], 1, 2),
+    ('HE-AAC after its core', [0x13, 0x90, 0x56, 0xe5, 0xa0], 2, 2),
+    (
+      'HE-AAC v2 after its core',
+      [0x13, 0x88, 0x56, 0xe5, 0xa5, 0x48, 0x80],
+      1,
+      2,
+    ),
+    // Only the sample entry tells the doubled rate.
+    ('unsignalled HE-AAC', [0x13, 0x90], 2, 2),
+  ]) {
+    test('$name counts frames at the rate it plays', () {
+      final fixture = _fixture(
+        directory,
+        asc: asc,
+        packetFrames: 2048,
+        trim: 2112,
+        presentationFrames: 5000,
+      );
+      try {
+        final track = Mp4AacTrack.open(fixture.reader);
+        expect(track.sbr, isTrue);
+        expect((track.coreRate, track.coreChannels), (22050, coreChannels));
+        expect((track.sampleRate, track.channels), (44100, channels));
+        expect((track.trimStartFrames, track.totalFrames), (2112, 5000));
+        expect(track.packetAt(3).startFrame, 3 * 2048);
+      } finally {
+        fixture.close();
+      }
+    });
+  }
+
+  test('HE-AAC without a doubled rate is refused', () {
+    final fixture = _fixture(directory, asc: [0x2a, 0x12, 0x08, 0x00]);
+    try {
+      expect(() => Mp4AacTrack.open(fixture.reader), throwsUnsupportedError);
+    } finally {
+      fixture.close();
+    }
+  });
+
   test('data-reference1 must actually point to self-contained media', () {
     final fixture = _fixture(directory, selfContainedReference: false);
     try {
@@ -347,13 +391,12 @@ void main() {
     }
   });
 
-  for (final mode in ['fragmented', 'encrypted', 'HE-AAC', 'multiple edits']) {
+  for (final mode in ['fragmented', 'encrypted', 'multiple edits']) {
     test('$mode is rejected instead of mislabeled as AAC-LC', () {
       final fixture = _fixture(
         directory,
         fragmented: mode == 'fragmented',
         encrypted: mode == 'encrypted',
-        asc: mode == 'HE-AAC' ? [0x2a, 0x10] : [0x12, 0x10],
         trim: mode == 'multiple edits' ? 0 : null,
         editCount: 2,
       );

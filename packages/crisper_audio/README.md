@@ -27,8 +27,8 @@ waveform probes use the same bounded decoder.
 | --- | --- |
 | WAV | Mono/stereo integer PCM 8/16/24/32-bit and float 32/64-bit, including compatible extensible WAV |
 | MP3 | MPEG-1/2/2.5 Layer III; Xing/LAME delay and padding; reservoir and synthesis preroll for seeks |
-| ADTS AAC | Mono/stereo AAC-LC through the system decoder; packet-frame duration and seek preroll |
-| M4A/M4B/MP4 | Local, unencrypted, non-fragmented AAC-LC; paged sample tables, 64-bit chunk offsets and supported `elst`/`stts` presentation trims |
+| ADTS AAC | Mono/stereo AAC-LC and HE-AAC v1/v2 through the system decoder; packet-frame duration and seek preroll |
+| M4A/M4B/MP4 | Local, unencrypted, non-fragmented AAC-LC and HE-AAC v1/v2; paged sample tables, 64-bit chunk offsets and supported `elst`/`stts` presentation trims |
 | Native FLAC | Mono/stereo, 4–24-bit PCM, known STREAMINFO length; bounded frame decoding and CRC-validated frame seeking |
 
 Playback is limited by the shared DSP's 8–192 kHz sample-rate range. The
@@ -36,12 +36,16 @@ decoder never holds a whole book's compressed data or PCM. MP3/ADTS indexes
 retain at most 16,384 checkpoints. FLAC retains a 2 MiB compressed window and
 one block of at most 65,535 frames; larger compressed frames fail explicitly.
 
-HE-AAC recordings (live HE-AAC works), ALAC, encrypted/fragmented MP4, multichannel audio, complex edit
-lists, Ogg Vorbis/Opus/Ogg-FLAC, unknown-length or 32-bit FLAC, and negative
+ALAC, encrypted/fragmented MP4, multichannel audio, complex edit lists, Ogg Vorbis/Opus/Ogg-FLAC, unknown-length or 32-bit FLAC, and negative
 FLAC LPC shifts are outside this decoder's current scope. MP4 gapless trimming
 uses edit/sample timing; metadata present only in `iTunSMPB` is not applied.
 Unsupported streams report an error. Apple/Android codec support is unchanged
 because those platforms use their own playback adapters.
+
+HE-AAC positions and durations count frames at the rate it plays, twice that of
+its AAC-LC core. When a low-rate file does not say whether it is HE-AAC, its
+first packets are decoded to find out. After a seek, HE-AAC v1 decodes 16 packets
+of history and v2 48, because they repeat their parameters only now and then.
 
 ## Network sources
 

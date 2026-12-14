@@ -362,7 +362,7 @@
         "MIT applies to the independent Dart/native host. Glint decoder originals and patches retain MIT; AAC is decoded by the operating system and none is bundled. Miniaudio and the four-engine DSP closure retain their separate native identities and notices. Target artifact reviews remain unresolved; the package-level grant does not approve them.",
         "Windows/Linux replace the media_kit/libmpv runtime with a bounded Dart worker, Glint frame decoding and native PCM output. Apple/Android continue using existing platform adapters."
       ],
-      "source_tree_sha256": "16bd81d5c5fd249997b0c4ebe4613944bc8efa68fee6979e0e5de16ac9ae80ac"
+      "source_tree_sha256": "c0ffa50abb18c8f05bce65bb91f2fe773b4dea5950961edfc8bb80432dc62f4b"
     },
     {
       "name": "crisperplayer",
@@ -3482,7 +3482,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder.dart",
-      "sha256": "a5f3e32190ec9141a3c57ee1cdc15ae770c67a0a8ee71d7a605782e480a591b7",
+      "sha256": "49898482bb498ac085b2ebe14f5d38cbaa0ae7f05b189736dfe2f58c9689eaa3",
       "platforms": [
         "linux",
         "windows"
@@ -3491,7 +3491,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder_aac.dart",
-      "sha256": "b467599ce886727e3e6340d00cb668699f2d1b7d013496110352bcb331409d10",
+      "sha256": "236a134b6954d9c7fe7d1e092a8694a9e6efe3fc3d7b83781668ce7284adfed7",
       "platforms": [
         "linux",
         "windows"
@@ -3572,7 +3572,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/mp4_aac.dart",
-      "sha256": "76766bd36b9923a070b39b04bb3ed5334ff3be3071cdb81bed6e789034f8732b",
+      "sha256": "8c0d4f93d8e0af3e7f765e793f9a767753ab1ef29880cfa7e9e6e0f33c530742",
       "platforms": [
         "linux",
         "windows"

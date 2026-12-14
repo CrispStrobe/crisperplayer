@@ -393,7 +393,7 @@
         },
         {
           "path": "docs/AUDIO_PATENTS.md",
-          "sha256": "ca6c660dda00ef3da9eb99a931e9b314ecde931504398eca906d93d90280f9be",
+          "sha256": "7be1a7701c0d297b1c4ad32075cf78fda4f1dd50a1f5385443111198b9d945db",
           "note": "Dated primary-source patent findings and OS-first AAC direction. Source-license identification is separate from patent coverage; no patent clearance is asserted."
         }
       ],
@@ -522,7 +522,7 @@
         },
         {
           "path": "docs/AUDIO_PATENTS.md",
-          "sha256": "ca6c660dda00ef3da9eb99a931e9b314ecde931504398eca906d93d90280f9be",
+          "sha256": "7be1a7701c0d297b1c4ad32075cf78fda4f1dd50a1f5385443111198b9d945db",
           "note": "Dated patent findings and the system-decoder route for AAC; no patent clearance is asserted."
         }
       ],

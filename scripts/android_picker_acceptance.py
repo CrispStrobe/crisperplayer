@@ -77,23 +77,27 @@ def check_download_import(command, output):
         for source in (m4b, wav):
             title = 'CrisperPicker' + uuid.uuid4().hex[:10]
             name = title + source.suffix
-            # Shared storage can come up well after the emulator has booted;
-            # until then nothing is inserted, and `content` still exits with 0.
+            run('shell', 'content', 'insert', '--uri',
+                'content://media/external/downloads', '--bind',
+                '_display_name:s:' + name, '--bind',
+                'mime_type:s:application/octet-stream', '--bind',
+                'relative_path:s:Download/')
+            # Newer Android prints nothing for an insert, so look the new row up
+            # by its unique name. Shared storage can also lag behind the boot.
             deadline = time.monotonic() + 60
             while True:
-                answer = run('shell', 'content', 'insert', '--uri',
-                             'content://media/external/downloads', '--bind',
-                             '_display_name:s:' + name, '--bind',
-                             'mime_type:s:application/octet-stream', '--bind',
-                             'relative_path:s:Download/')
-                match = re.search(r'content://media/[^\s]+/\d+', answer.stdout.decode())
-                if match:
+                answer = run('shell', 'content', 'query', '--uri',
+                             'content://media/external/downloads', '--projection',
+                             # adb hands this to the device's shell: quote it.
+                             '_id', '--where', f'"_display_name=\'{name}\'"')
+                row = re.search(r'_id=(\d+)', answer.stdout.decode())
+                if row:
                     break
                 if time.monotonic() > deadline:
                     raise RuntimeError('Cannot create isolated Downloads fixture: ' +
                                        (answer.stdout + answer.stderr).decode()[-2000:])
                 time.sleep(3)
-            uri = match[0]
+            uri = 'content://media/external/downloads/' + row[1]
             try:
                 run('shell', 'content', 'write', '--uri', uri, input=source.read_bytes())
                 metadata = run('shell', 'content', 'query', '--uri', uri,

@@ -23,6 +23,9 @@ final class LiveRewinder {
   /// station whose format cannot be kept is then refused by [open].
   final Duration? formatLimit;
 
+  /// The message of the [FormatException] for a station that cannot be kept.
+  static const refusal = 'This station cannot be kept';
+
   final HttpClient _client;
   Uri? _url;
   Duration _from = Duration.zero;
@@ -67,7 +70,7 @@ final class LiveRewinder {
       if (opening != _openings) throw const LiveOpeningCancelled();
       if (known == null) {
         close();
-        throw const FormatException('This station cannot be kept');
+        throw const FormatException(refusal);
       }
       type = known;
     }

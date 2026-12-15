@@ -272,6 +272,72 @@ double tone(List<double> pcm, int channel, double frequency) {
   return re * re + im * im;
 }
 
+/// The Ogg CRC (RFC 3533): polynomial 0x04c11db7, not reflected.
+int oggCrc(List<int> page) {
+  var crc = 0;
+  for (final byte in page) {
+    crc ^= byte << 24;
+    for (var k = 0; k < 8; k++) {
+      crc = (crc & 0x80000000) != 0 ? (crc << 1) ^ 0x04c11db7 : crc << 1;
+      crc &= 0xffffffff;
+    }
+  }
+  return crc;
+}
+
+/// One link of a chained Ogg Opus station: [opus] with serial number
+/// [serial] and a comment header naming [artist] and [title].
+Uint8List opusLink(Uint8List opus, int serial, String artist, String title) {
+  final out = BytesBuilder();
+  var at = 0, index = 0;
+  while (at < opus.length) {
+    final count = opus[at + 26];
+    var body = 0;
+    for (var i = 0; i < count; i++) {
+      body += opus[at + 27 + i];
+    }
+    var page = Uint8List.fromList(opus.sublist(at, at + 27 + count + body));
+    at += page.length;
+    if (index++ == 1) {
+      // The second page holds only OpusTags: write new ones.
+      final tags = BytesBuilder()..add('OpusTags'.codeUnits);
+      void text(String value) {
+        final bytes = utf8.encode(value);
+        tags.add(
+          (ByteData(
+            4,
+          )..setUint32(0, bytes.length, Endian.little)).buffer.asUint8List(),
+        );
+        tags.add(bytes);
+      }
+
+      text('test');
+      tags.add(
+        (ByteData(4)..setUint32(0, 2, Endian.little)).buffer.asUint8List(),
+      );
+      text('ARTIST=$artist');
+      text('TITLE=$title');
+      final packet = tags.takeBytes();
+      final lacing = <int>[];
+      for (var left = packet.length; ; left -= 255) {
+        lacing.add(left >= 255 ? 255 : left);
+        if (left < 255) break;
+      }
+      page = Uint8List.fromList([
+        ...page.sublist(0, 26),
+        lacing.length,
+        ...lacing,
+        ...packet,
+      ]);
+    }
+    final b = ByteData.sublistView(page)..setUint32(14, serial, Endian.little);
+    b.setUint32(22, 0, Endian.little);
+    b.setUint32(22, oggCrc(page), Endian.little);
+    out.add(page);
+  }
+  return out.takeBytes();
+}
+
 void main() {
   late FakeStation station;
   tearDown(() => station.stop());
@@ -333,6 +399,48 @@ void main() {
     skip: skipNative,
   );
 
+  for (final (name, format, raw) in [
+    ('stereo_vorbis.ogg', 'vorbis-live', false),
+    ('stereo.opus', 'opus-live', true),
+  ]) {
+    test('Ogg $format plays the same audio as the file, '
+        '${raw ? 'raw HTTP/1.0' : 'chunked'}', () async {
+      final path = fixture(name);
+      station = FakeStation(File(path).readAsBytesSync())
+        ..raw = raw
+        ..metaint = 3000
+        ..titles = {0: 'ICY titles are removed'};
+      final read = await listen(await station.start());
+      expect(read.format, format);
+      expect(read.ended, isTrue);
+      final file = await local(path);
+      // From the start, as stations send Ogg: all of it, sample for sample.
+      expect(read.pcm.length, greaterThanOrEqualTo(file.length));
+      for (var i = 0; i < file.length; i += 97) {
+        expect(read.pcm[i], closeTo(file[i], 1e-6), reason: 'sample $i');
+      }
+    }, skip: skipNative);
+  }
+
+  test('a chained Ogg station keeps playing and names each link', () async {
+    final opus = File(fixture('stereo.opus')).readAsBytesSync();
+    station = FakeStation(
+      Uint8List.fromList([
+        ...opusLink(opus, 11, 'Band', 'Erster Titel'),
+        ...opusLink(opus, 12, 'Café Ünïcode', 'Zwei'),
+      ]),
+    );
+    final read = await listen(await station.start());
+    expect(read.format, 'opus-live');
+    expect((read.sampleRate, read.channels), (48000, 2));
+    expect(read.titles.whereType<String>(), [
+      'Band - Erster Titel',
+      'Café Ünïcode - Zwei',
+    ]);
+    // Both links, each without its pre-skip.
+    expect(read.pcm.length / 2 / 48000, closeTo(8, 0.05));
+  }, skip: skipNative);
+
   for (final name in ['stereo_he.aac', 'stereo_he_v2.aac']) {
     test('AAC+ plays in full: $name', () async {
       final bytes = File(fixture(name)).readAsBytesSync();
@@ -380,7 +488,7 @@ void main() {
         isA<FormatException>().having(
           (e) => e.message,
           'message',
-          contains('neither MP3 nor AAC'),
+          contains('neither MP3, AAC nor Ogg'),
         ),
       ),
     );

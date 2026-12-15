@@ -61,13 +61,18 @@ class NativeAudioBackend
   @override
   Stream<String?> get liveTitles => _titles.stream;
 
-  /// Internet radio: MP3 or AAC stations, including HLS, through the loopback
-  /// relay like every remote URL, recorded so that it can be rewound.
+  /// Internet radio through the loopback relay like every remote URL. MP3
+  /// and AAC stations, including HLS, are recorded so that they can be
+  /// rewound; others (Ogg Vorbis and Opus) are relayed as they come.
   @override
   Future<void> loadLive(Uri url, {bool hls = false}) =>
       loadLiveAt(url, null, hls: hls);
 
-  final _rewinder = LiveRewinder();
+  final _rewinder = LiveRewinder(formatLimit: const Duration(seconds: 5));
+
+  /// Stations found not to be kept, until when not to try again.
+  final _unkept = <Uri, DateTime>{};
+  static const _unkeptFor = Duration(hours: 1);
 
   @override
   LiveRecording? get recording => _rewinder.recording;
@@ -77,8 +82,23 @@ class NativeAudioBackend
 
   @override
   Future<void> loadLiveAt(Uri url, Duration? at, {bool hls = false}) async {
-    final local = await _rewinder.open(url, at, hls: hls);
-    await _transport(_player.loadLive(local));
+    if (!(_unkept[url]?.isAfter(DateTime.now()) ?? false)) {
+      try {
+        final local = await _rewinder.open(url, at, hls: hls);
+        await _transport(_player.loadLive(local));
+        return;
+      } on FormatException catch (error) {
+        // Only the rewinder's refusal; the decoder's own errors stand.
+        if (_rewinder.recording != null ||
+            error.message != LiveRewinder.refusal) {
+          rethrow;
+        }
+        _unkept[url] = DateTime.now().add(_unkeptFor);
+      }
+    }
+    _rewinder.close();
+    final local = await playable(url.toString(), live: true, hls: hls);
+    await _transport(_player.loadLive(Uri.parse(local)));
   }
 
   @override

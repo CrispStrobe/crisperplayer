@@ -68,6 +68,16 @@ final class _LiveDecoder implements LivePcmDecoder {
   /// The system's decoder, for AAC stations.
   _SystemAac? _aac;
 
+  /// Ogg Vorbis or Opus stations: the current logical stream. Stations start
+  /// a new one, with new headers, at every change of title.
+  _OggCodec? _ogg;
+  _OggPackets? _oggPackets;
+  final _oggQueue = ListQueue<Uint8List>();
+
+  /// Opus frames still to drop at the start of the current logical stream.
+  int _oggSkip = 0;
+  bool _isOgg = false;
+
   /// The decoded audio's rate and channels; AAC+ doubles the core rate and
   /// can turn one coded channel into stereo.
   int _rate = 0, _channels = 0;
@@ -84,6 +94,11 @@ final class _LiveDecoder implements LivePcmDecoder {
     var skipped = 0;
     while (true) {
       _stream.poll();
+      // Ogg stations send whole pages, beginning with the stream's headers.
+      if (_stream.available >= 4 && _matches(_stream.peek(4), 0, 'OggS')) {
+        _openOgg();
+        return;
+      }
       var at = 0;
       _FrameHeader? found;
       while (at + 7 <= _stream.available) {
@@ -117,8 +132,8 @@ final class _LiveDecoder implements LivePcmDecoder {
       }
       if (_stream.closed || skipped > 256 * 1024) {
         throw const FormatException(
-          'The station sends neither MP3 nor AAC-LC (ADTS) audio, which '
-          'direct playback supports',
+          'The station sends neither MP3, AAC nor Ogg Vorbis or Opus audio, '
+          'which direct playback supports',
         );
       }
       _stream.wait();
@@ -134,6 +149,17 @@ final class _LiveDecoder implements LivePcmDecoder {
     _block = _pcm;
     _rate = _format.sampleRate;
     _channels = _format.channels;
+  }
+
+  void _openOgg() {
+    _isOgg = true;
+    // Only decoded audio tells the real output format.
+    while (!_next()) {
+      if (_stream.closed) {
+        throw const FormatException('The station ended before any audio');
+      }
+      _stream.wait();
+    }
   }
 
   void _openAac() {
@@ -163,13 +189,15 @@ final class _LiveDecoder implements LivePcmDecoder {
   @override
   int get positionFrames => _position;
   @override
-  String get format => _aac == null
+  String get format => _ogg != null
+      ? (_ogg!.opus ? 'opus-live' : 'vorbis-live')
+      : _aac == null
       ? 'mp3-live'
       : _rate > _format.sampleRate
       ? 'aac-plus-live'
       : 'aac-adts-live';
   @override
-  String? get title => _stream.title;
+  String? get title => _ogg?.title ?? _stream.title;
   @override
   bool get ended =>
       _stream.closed && !_frameReady && _bufferAt == _bufferFrames;
@@ -199,7 +227,95 @@ final class _LiveDecoder implements LivePcmDecoder {
   }
 
   /// Decodes the next block; false when the station has not sent enough.
-  bool _next() => _frameReady = _aac == null ? _nextMp3() : _nextAac(_aac!);
+  bool _next() => _frameReady = _isOgg
+      ? _nextOgg()
+      : _aac == null
+      ? _nextMp3()
+      : _nextAac(_aac!);
+
+  bool _nextOgg() {
+    while (true) {
+      final codec = _ogg;
+      if (_oggQueue.isNotEmpty && codec != null && codec.ready) {
+        final frames = codec.decode(_oggQueue.removeFirst());
+        if (frames < 0) {
+          _countBadFrame();
+          continue;
+        }
+        _badFrames = 0;
+        final skip = math.min(_oggSkip, frames);
+        _oggSkip -= skip;
+        if (frames == skip) continue;
+        if (skip > 0) {
+          final samples = codec.pcm.asTypedList(frames * codec.channels);
+          samples.setRange(
+            0,
+            (frames - skip) * codec.channels,
+            samples,
+            skip * codec.channels,
+          );
+        }
+        _block = codec.pcm;
+        _bufferAt = 0;
+        _bufferFrames = frames - skip;
+        return true;
+      }
+      _stream.poll();
+      final data = _stream.peek(_stream.available);
+      if (data.length < 4) return false;
+      if (!_matches(data, 0, 'OggS')) {
+        // Lost the page framing: find the next page.
+        _stream.skip(1);
+        if (++_lostBytes > 64 * 1024) {
+          throw const FormatException('The station stream lost its framing');
+        }
+        continue;
+      }
+      if (_OggPage.missing(data, 0) > 0) {
+        if (_stream.available >= _oggMaxPage || _stream.closed) {
+          _stream.skip(1); // No page is this long: a false "OggS".
+          continue;
+        }
+        return false;
+      }
+      final page = _OggPage.parse(data, 0);
+      if (page == null) {
+        _stream.skip(1);
+        _countBadFrame();
+        continue;
+      }
+      _stream.skip(page.length);
+      _lostBytes = 0;
+      if (page.firstOfStream || _oggPackets == null) {
+        // A new logical stream: its headers come first.
+        _oggQueue.clear();
+        _oggPackets = _OggPackets(page.serial).._joined = false;
+        final previous = _ogg;
+        _ogg = _OggCodec(_library);
+        previous?.dispose();
+      }
+      if (page.serial != _oggPackets!.serial) continue;
+      for (final packet in _oggPackets!.add(page)) {
+        final codec = _ogg!;
+        if (!codec.ready) {
+          codec.header(packet);
+          if (codec.ready) _startOgg(codec);
+        } else {
+          _oggQueue.add(packet);
+        }
+      }
+    }
+  }
+
+  void _startOgg(_OggCodec codec) {
+    if (_rate == 0) {
+      _rate = codec.sampleRate;
+      _channels = codec.channels;
+    } else if (codec.sampleRate != _rate || codec.channels != _channels) {
+      throw const NetworkSourceException('The station changed its format');
+    }
+    _oggSkip = codec.preSkip;
+  }
 
   /// The next frame's header once the frame arrived whole, or null.
   _FrameHeader? _frame() {
@@ -327,6 +443,8 @@ final class _LiveDecoder implements LivePcmDecoder {
     _compressed = _pcm = nullptr;
     _info = nullptr;
     _aac?.dispose();
+    _ogg?.dispose();
+    _ogg = null;
     _stream.close();
   }
 }

@@ -174,7 +174,7 @@ def verify_source_manifests(repo: Path = REPO) -> dict:
     owned = [native / path for path in (
         "CMakeLists.txt", "glint.cmake", "crisper_output.cpp", "crisper_output.h",
         "miniaudio_impl.c", "miniaudio_config.h", "dsp_link.cpp",
-        "glint_bridge.cpp", "glint_bridge.h", "system_aac.cpp", "system_aac.h",
+        "glint_bridge.cpp", "glint_bridge.h", "glint_ogg.cpp", "system_aac.cpp", "system_aac.h",
         "system_aac_backend.h", "system_aac_windows.cpp", "system_aac_linux.cpp",
         "system_aac_apple.cpp")]
     owned += [dsp_root / path for path in (

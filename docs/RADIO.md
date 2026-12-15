@@ -135,7 +135,7 @@ reconnecting, `canRewind`, `behindMs`) while radio plays. The same operations ar
 | --- | --- | --- |
 | Android | yes | Media3/ExoPlayer through just_audio |
 | iOS, macOS | yes | AVPlayer through just_audio. With an optional portable speed processor selected, radio uses a second, standard player, because those processors read downloaded files only. |
-| Windows, Linux | yes | Native decoder: MP3, AAC, AAC+ and HLS stations ([limits](#windows-and-linux)) |
+| Windows, Linux | yes | Native decoder: MP3, AAC, AAC+, Ogg Vorbis, Opus and HLS stations ([limits](#windows-and-linux)) |
 
 Apple builds set `NSAllowsArbitraryLoadsForMedia` so that plain-HTTP stations
 can play. This exception covers AVFoundation media loads only, not other app
@@ -196,7 +196,10 @@ Media Feature Pack), and on Linux by GStreamer's AAC plugin, which many desktops
 already have (`gstreamer1.0-libav` on Debian and Ubuntu). Without it, the app
 names the package to install; MP3 stations play regardless.
 
-Ogg streams are not supported, and the app says so.
+Ogg Vorbis and Opus stations play too, decoded by Glint like MP3. Stations
+start a new Ogg stream at each change of title, and its comment header names
+the title. Opus with more than two channels is refused with a message, and so
+are FLAC stations.
 
 ### HLS
 

@@ -310,8 +310,13 @@ void main() {
     expect(states, contains(ProcessingState.completed));
   }, skip: skip);
 
-  for (final file in ['stereo.opus', 'stereo_vorbis.ogg', 'stereo_pcm16.oga']) {
-    test('an Ogg station ($file) is kept: it plays, and plays again from '
+  for (final file in [
+    'stereo.opus',
+    'stereo_vorbis.ogg',
+    'stereo_pcm16.oga',
+    'stereo_pcm16.flac',
+  ]) {
+    test('a station ($file) is kept: it plays, and plays again from '
         'a second in', () async {
       final audio = File(
         'packages/crisper_audio/test/fixtures/$file',
@@ -354,39 +359,6 @@ void main() {
         (backend.liveHeard! - from).inMilliseconds,
         greaterThanOrEqualTo(990),
       );
-    }, skip: skip);
-  }
-
-  for (final file in ['stereo_pcm16.flac']) {
-    test('a FLAC station ($file) plays through the relay, not kept', () async {
-      final audio = File(
-        'packages/crisper_audio/test/fixtures/$file',
-      ).readAsBytesSync();
-      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      addTearDown(() => server.close(force: true));
-      server.listen((r) async {
-        r.response.headers.set(
-          'content-type',
-          file.endsWith('.oga') ? 'audio/ogg' : 'audio/flac',
-        );
-        r.response.add(audio);
-        await r.response.flush();
-        await Future<void>.delayed(const Duration(seconds: 30));
-        await r.response.close();
-      });
-      final player = NativeAudioPlayer(libraryPath: library, testOutput: true);
-      final backend = NativeAudioBackend(player: player);
-      addTearDown(backend.dispose);
-      await backend.loadLive(
-        Uri.parse('http://127.0.0.1:${server.port}/live.flac'),
-      );
-      expect(backend.recording, isNull);
-      await backend.play();
-      var presented = 0;
-      for (var i = 0; i < 400 && presented < 88200; i++) {
-        presented += await player.pump(800);
-      }
-      expect(presented, greaterThanOrEqualTo(88200));
     }, skip: skip);
   }
 

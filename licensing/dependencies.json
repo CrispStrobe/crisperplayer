@@ -4433,7 +4433,7 @@
     {
       "package": "crisperplayer",
       "path": ".github/workflows/android-audio.yml",
-      "sha256": "58967b45389ba995a27c38ab30757e80b0bd46480861e47f9cb75d9a5c72eaa3",
+      "sha256": "d303b4e3d36c249684f9cae47fb204afac01c1b597c7187a8b2de12202938846",
       "platforms": [
         "android"
       ]
@@ -4441,7 +4441,7 @@
     {
       "package": "crisperplayer",
       "path": ".github/workflows/ci.yml",
-      "sha256": "10a7e9c2e33eb00c71e6ab3b56328c4581c707c9be24290b912e717ccc36c76e",
+      "sha256": "8eefbb9637b5474ba54de644a8c24150984370fedca8cf58256c78cef9870a58",
       "platforms": [
         "android"
       ]
@@ -4449,7 +4449,7 @@
     {
       "package": "crisperplayer",
       "path": ".github/workflows/native-audio.yml",
-      "sha256": "319d9bd3c1dd62d068bca05f027b4c4af6a6a83a19c0cb6915081cca43e89168",
+      "sha256": "c80fc4fe376f7d24b6a0b0be52c1d636892fcfd61742415694584f225955d1cb",
       "platforms": [
         "linux",
         "windows"
@@ -4458,7 +4458,7 @@
     {
       "package": "crisperplayer",
       "path": ".github/workflows/portable-dsp.yml",
-      "sha256": "abc37a7e4d5ffe14dcaaad910950c01e948ade3298fd22ad60bf86e66814211a",
+      "sha256": "1d863f065d6b63131a8ebc4f1b993d4c77186b4b11c0f13a71e61a24fe7b68ba",
       "platforms": [
         "android",
         "ios",
@@ -4796,7 +4796,7 @@
     {
       "package": "just_audio",
       "path": "UPSTREAM.patch",
-      "sha256": "cf823e3175e6657ee0b36cbddab0b7e5017c2c408dd57dc0fef9da1cea662756",
+      "sha256": "2fc0fd8fc1328d684fc7df73c1a9a5a1f241526bb92965a5bd3f51cc03b450f2",
       "platforms": [
         "android",
         "ios",

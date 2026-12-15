@@ -2,6 +2,7 @@ name: Phone transcription
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'packages/crisper_speech/**'
       - 'scripts/test_android_speech.sh'
@@ -27,6 +28,7 @@ env:
 
 jobs:
   linux:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -67,6 +69,7 @@ jobs:
           flutter test --no-pub packages/crisper_speech/test test/passage_search_live_test.dart
 
   android-emulator:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:

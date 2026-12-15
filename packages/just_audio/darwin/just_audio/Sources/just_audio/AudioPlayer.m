@@ -385,7 +385,11 @@
     if (_processingState == psIdle || _processingState == psLoading) {
         return -1;
     } else if (_indexedAudioSources && _indexedAudioSources.count > 0) {
-        int v = (int)(1000 * CMTimeGetSeconds(_indexedAudioSources[_index].duration));
+        CMTime duration = _indexedAudioSources[_index].duration;
+        // A live stream has no length. Truncating its NaN seconds gave 0, and
+        // the Dart side then held the position at that "duration".
+        if (!CMTIME_IS_NUMERIC(duration)) return -1;
+        int v = (int)(1000 * CMTimeGetSeconds(duration));
         return v;
     } else {
         return 0;

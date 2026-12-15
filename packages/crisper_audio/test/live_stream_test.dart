@@ -424,6 +424,18 @@ void main() {
     }, skip: skipNative);
   }
 
+  test('a FLAC station that states no total length plays', () async {
+    // Live FLAC streams leave STREAMINFO's total at 0: unknown.
+    final bytes = File(fixture('stereo_pcm16.flac')).readAsBytesSync();
+    bytes[8 + 13] &= 0xf0;
+    bytes.fillRange(8 + 14, 8 + 18, 0);
+    station = FakeStation(bytes);
+    final read = await listen(await station.start());
+    expect(read.format, 'flac-live');
+    final file = await local(fixture('stereo_pcm16.flac'));
+    expect(read.pcm, file);
+  }, skip: skipNative);
+
   test('a chained Ogg station keeps playing and names each link', () async {
     final opus = File(fixture('stereo.opus')).readAsBytesSync();
     station = FakeStation(

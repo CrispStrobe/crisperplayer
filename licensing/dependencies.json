@@ -362,7 +362,7 @@
         "MIT applies to the independent Dart/native host. Glint decoder originals and patches retain MIT; AAC is decoded by the operating system and none is bundled. Miniaudio and the four-engine DSP closure retain their separate native identities and notices. Target artifact reviews remain unresolved; the package-level grant does not approve them.",
         "Windows/Linux replace the media_kit/libmpv runtime with a bounded Dart worker, Glint frame decoding and native PCM output. Apple/Android continue using existing platform adapters."
       ],
-      "source_tree_sha256": "d1338b06b44f7c5e9e66acab124c9c1f59fd5c4c0837bdcee984fb92635d1b92"
+      "source_tree_sha256": "3b278941220e58c2372e0e64590afca598020ff17c0f846db3afa61f0b587223"
     },
     {
       "name": "crisperplayer",
@@ -3852,7 +3852,7 @@
     {
       "package": "crisper_audio",
       "path": "native/vendor/glint/UPSTREAM.json",
-      "sha256": "3cfd8e8be073e2d663a2f5d8f5995397698350b5965c46d2cb9aee5f47303832",
+      "sha256": "4e44eaac09532864522f2dc7bcffb6bbf735b07d6c16c2933a3aa997388b4a48",
       "platforms": [
         "linux",
         "windows"
@@ -3861,7 +3861,7 @@
     {
       "package": "crisper_audio",
       "path": "native/vendor/glint/UPSTREAM.md",
-      "sha256": "69d184b7e68e47af70773b80ceed103c5d2d1b7d730a6f4fbdf56b0e03ef18cf",
+      "sha256": "2f6ceac36cad419be5e342c29d0c684883521799b90a491c9a15770d091030ac",
       "platforms": [
         "linux",
         "windows"
@@ -3870,7 +3870,7 @@
     {
       "package": "crisper_audio",
       "path": "native/vendor/glint/UPSTREAM.patch",
-      "sha256": "9cf1abc4f79e4cf4a6dd5478b1b398b250d5d52ba2418ac056371704de6b3667",
+      "sha256": "2bdd5b59b7beea1273c5d6aafac94cf1c7774cb3bbc0cd5d96ed220f40f96b9b",
       "platforms": [
         "linux",
         "windows"
@@ -3879,7 +3879,7 @@
     {
       "package": "crisper_audio",
       "path": "native/vendor/glint/src/flac_decoder.cpp",
-      "sha256": "d8bb32ba4c53a6abd1f740ea4fb2bd13ccd4112a99d4899ef1453711cf3d245c",
+      "sha256": "644e4b78186bc2e9ad28c411d9fda13f6b274bf55924cebfc7cbcc29c9e58e8d",
       "platforms": [
         "linux",
         "windows"

@@ -36,7 +36,8 @@ C++ exceptions inside the C ABI. Dart reads one compressed frame at a time.
 The FLAC patch exposes its existing independent frame parser and decoder,
 including consumed bytes and absolute sample numbers. It preserves header
 CRC8 and complete-frame CRC16 verification, supports FLAC's 36-bit sample
-number encoding, bounds predictor output and short-frame warmup, and removes
+number encoding, accepts frames of streams whose STREAMINFO states no total
+length (0, as live streams do), bounds predictor output and short-frame warmup, and removes
 an upstream 31-bit unary-code restriction that rejected valid Rice residuals.
 Signed wasted-bit restoration uses multiplication rather than shifting negative
 integers. Only the bounded frame functions are built for this application.

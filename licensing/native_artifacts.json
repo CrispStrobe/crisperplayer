@@ -308,7 +308,7 @@
         },
         {
           "path": ".github/workflows/android-audio.yml",
-          "sha256": "58967b45389ba995a27c38ab30757e80b0bd46480861e47f9cb75d9a5c72eaa3",
+          "sha256": "d303b4e3d36c249684f9cae47fb204afac01c1b597c7187a8b2de12202938846",
           "note": "Builds and inspects debug plus debug-signed R8 release APKs for arm64 and x86-64 after collecting pinned NDK notices."
         },
         {
@@ -378,7 +378,7 @@
         },
         {
           "path": ".github/workflows/portable-dsp.yml",
-          "sha256": "abc37a7e4d5ffe14dcaaad910950c01e948ade3298fd22ad60bf86e66814211a",
+          "sha256": "1d863f065d6b63131a8ebc4f1b993d4c77186b4b11c0f13a71e61a24fe7b68ba",
           "note": "Cross-platform shared-core build/test workflow and adapter validation; only completed retained target output can establish actual CI results."
         },
         {
@@ -452,12 +452,12 @@
         },
         {
           "path": ".github/workflows/android-audio.yml",
-          "sha256": "58967b45389ba995a27c38ab30757e80b0bd46480861e47f9cb75d9a5c72eaa3",
+          "sha256": "d303b4e3d36c249684f9cae47fb204afac01c1b597c7187a8b2de12202938846",
           "note": "Builds and inspects debug plus debug-signed R8 release APKs for arm64 and x86-64 after collecting pinned NDK notices."
         },
         {
           "path": ".github/workflows/ci.yml",
-          "sha256": "10a7e9c2e33eb00c71e6ab3b56328c4581c707c9be24290b912e717ccc36c76e",
+          "sha256": "8eefbb9637b5474ba54de644a8c24150984370fedca8cf58256c78cef9870a58",
           "note": "Manual Android build prepares exact notices and audits the three-ABI release APK before artifact publication."
         },
         {

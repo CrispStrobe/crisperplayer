@@ -175,7 +175,14 @@ final class LiveRecording {
     _sniff(audio);
     for (final piece in _frames.pieces(audio)) {
       _pieces.add(
-        _Piece(piece.data, title, _end, piece.duration, piece.headers),
+        _Piece(
+          piece.data,
+          title,
+          _end,
+          piece.duration,
+          piece.headers,
+          piece.granule,
+        ),
       );
       _end += piece.duration;
       final data = piece.data;
@@ -239,6 +246,7 @@ final class LiveRecording {
     try {
       var next = _indexOf(at);
       var first = true;
+      var shift = 0;
       while (true) {
         if (next < _firstPiece) next = _firstPiece;
         if (next - _firstPiece < _pieces.length) {
@@ -248,9 +256,17 @@ final class LiveRecording {
           final headers = piece.headers;
           if (first && headers != null) {
             yield (audio: headers, title: piece.title);
+            // Players time Ogg by its granules: start this stream at 0, as
+            // if it began here.
+            if (piece.granule > 0) shift = piece.granule;
           }
+          // A new stream (its headers) counts from 0 by itself.
+          if (headers == null) shift = 0;
           first = false;
-          yield (audio: piece.data, title: piece.title);
+          yield (
+            audio: shift > 0 ? _shiftGranules(piece.data, shift) : piece.data,
+            title: piece.title,
+          );
         } else if (_done) {
           return;
         } else {
@@ -275,7 +291,17 @@ final class LiveRecording {
 }
 
 final class _Piece {
-  _Piece(this.data, this.title, this.start, this.duration, this.headers);
+  _Piece(
+    this.data,
+    this.title,
+    this.start,
+    this.duration,
+    this.headers,
+    this.granule,
+  );
+
+  /// For Ogg audio: the granule position at the start of the piece, if known.
+  final int granule;
   final Uint8List data;
 
   /// For Ogg audio: the header pages of the stream it belongs to.
@@ -286,7 +312,12 @@ final class _Piece {
 
 /// A piece of a kept station: whole frames or Ogg pages, and their playing
 /// time. Ogg audio pieces name the header pages of their stream.
-typedef LivePiece = ({Uint8List data, Duration duration, Uint8List? headers});
+typedef LivePiece = ({
+  Uint8List data,
+  Duration duration,
+  Uint8List? headers,
+  int granule,
+});
 
 /// Cuts an MP3 or ADTS stream into pieces of whole frames, about half a second
 /// each, with their playing time; an Ogg Vorbis or Opus stream into pieces of
@@ -321,7 +352,7 @@ final class LiveFrames {
     }
     return [
       for (final (data, duration) in _frames(data))
-        (data: data, duration: duration, headers: null),
+        (data: data, duration: duration, headers: null, granule: -1),
     ];
   }
 
@@ -529,6 +560,7 @@ final class _OggTimer {
   int? _granule;
   final _audio = BytesBuilder();
   int _micros = 0;
+  int _granuleBefore = -1, _pieceGranule = -1;
 
   /// A page at [at]: where its body starts and where it ends, or null if
   /// [data] does not hold all of it yet.
@@ -631,12 +663,18 @@ final class _OggTimer {
       if (_headersLeft <= 0) {
         _headersLeft = 0;
         _headers = _headerPages.takeBytes();
-        out.add((data: _headers!, duration: Duration.zero, headers: null));
+        out.add((
+          data: _headers!,
+          duration: Duration.zero,
+          headers: null,
+          granule: -1,
+        ));
       }
       return;
     }
     var samples = 0;
     final granule = p.granule;
+    _granuleBefore = _granule ?? -1;
     if (granule >= 0) {
       final last = _granule;
       if (last != null) {
@@ -648,6 +686,7 @@ final class _OggTimer {
       }
       _granule = granule;
     }
+    if (_audio.isEmpty) _pieceGranule = _granuleBefore;
     _audio.add(bytes);
     if (_rate > 0 && samples > 0 && samples < _rate * 60) {
       _micros += samples * 1000000 ~/ _rate;
@@ -710,7 +749,50 @@ final class _OggTimer {
       data: _audio.takeBytes(),
       duration: Duration(microseconds: _micros),
       headers: _headers,
+      granule: _pieceGranule,
     ));
     _micros = 0;
   }
+}
+
+/// [pages] with each granule position moved back by [shift], CRCs renewed.
+Uint8List _shiftGranules(Uint8List pages, int shift) {
+  final out = Uint8List.fromList(pages);
+  final b = ByteData.sublistView(out);
+  var at = 0;
+  while (at + 27 <= out.length && _isOgg(out, at)) {
+    final page = _OggTimer.page(out, at);
+    if (page == null) break;
+    final granule = b.getInt64(at + 6, Endian.little);
+    if (granule >= shift) b.setInt64(at + 6, granule - shift, Endian.little);
+    b.setUint32(at + 22, 0, Endian.little);
+    b.setUint32(
+      at + 22,
+      _oggCrc(Uint8List.sublistView(out, at, page.end)),
+      Endian.little,
+    );
+    at = page.end;
+  }
+  return out;
+}
+
+final _crcTable = () {
+  final table = Uint32List(256);
+  for (var i = 0; i < 256; i++) {
+    var r = i << 24;
+    for (var k = 0; k < 8; k++) {
+      r = (r & 0x80000000) != 0 ? (r << 1) ^ 0x04c11db7 : r << 1;
+      r &= 0xffffffff;
+    }
+    table[i] = r;
+  }
+  return table;
+}();
+
+int _oggCrc(Uint8List page) {
+  var crc = 0;
+  for (final byte in page) {
+    crc = ((crc << 8) & 0xffffffff) ^ _crcTable[((crc >> 24) ^ byte) & 0xff];
+  }
+  return crc;
 }

@@ -108,6 +108,13 @@ void main() {
       expect(String.fromCharCodes(bytes.sublist(0, 4)), 'OggS');
       expect(bytes[5] & 2, 2);
       expect(String.fromCharCodes(bytes.sublist(28, 36)), 'OpusHead');
+      // Granules restart near 0 where listening starts, with valid CRCs,
+      // since Android's player times Ogg by them.
+      final pages = _oggPages(bytes);
+      final audio = pages.where((p) => p.granule > 0).toList();
+      // One page (a second here) past the new start; unshifted it is ~3 s.
+      expect(audio.first.granule, lessThanOrEqualTo(48000));
+      expect(pages.every((p) => p.crcOk), isTrue);
       final left = at.inSeconds < 4 ? 6 : 2;
       expect(bytes.length, lessThan(opus.length * (left + 1.2) / 4));
       expect(bytes.length, greaterThan(opus.length * (left - 0.8) / 4));
@@ -355,4 +362,35 @@ void main() {
     expect(second.port, isNot(first.port));
     (await Socket.connect('127.0.0.1', second.port)).destroy();
   });
+}
+
+List<({int granule, bool crcOk})> _oggPages(Uint8List data) {
+  final table = List<int>.generate(256, (i) {
+    var r = i << 24;
+    for (var k = 0; k < 8; k++) {
+      r = (r & 0x80000000) != 0 ? (r << 1) ^ 0x04c11db7 : r << 1;
+      r &= 0xffffffff;
+    }
+    return r;
+  });
+  final pages = <({int granule, bool crcOk})>[];
+  var at = 0;
+  while (at + 27 <= data.length) {
+    final count = data[at + 26];
+    var end = at + 27 + count;
+    for (var i = 0; i < count; i++) {
+      end += data[at + 27 + i];
+    }
+    final page = Uint8List.fromList(data.sublist(at, end));
+    final b = ByteData.sublistView(page);
+    final stored = b.getUint32(22, Endian.little);
+    b.setUint32(22, 0, Endian.little);
+    var crc = 0;
+    for (final byte in page) {
+      crc = ((crc << 8) & 0xffffffff) ^ table[((crc >> 24) ^ byte) & 0xff];
+    }
+    pages.add((granule: b.getInt64(6, Endian.little), crcOk: crc == stored));
+    at = end;
+  }
+  return pages;
 }

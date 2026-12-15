@@ -2,6 +2,7 @@ name: Portable audio DSP
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'packages/just_audio/native/crisper_dsp/**'
       - '.github/workflows/portable-dsp.yml'
@@ -16,6 +17,7 @@ concurrency:
 
 jobs:
   streaming:
+    if: github.event.pull_request.draft != true
     strategy:
       fail-fast: false
       matrix:

@@ -310,7 +310,7 @@ void main() {
     expect(states, contains(ProcessingState.completed));
   }, skip: skip);
 
-  for (final file in ['stereo.opus', 'stereo_vorbis.ogg']) {
+  for (final file in ['stereo.opus', 'stereo_vorbis.ogg', 'stereo_pcm16.oga']) {
     test('an Ogg station ($file) is kept: it plays, and plays again from '
         'a second in', () async {
       final audio = File(
@@ -357,7 +357,7 @@ void main() {
     }, skip: skip);
   }
 
-  for (final file in ['stereo_pcm16.flac', 'stereo_pcm16.oga']) {
+  for (final file in ['stereo_pcm16.flac']) {
     test('a FLAC station ($file) plays through the relay, not kept', () async {
       final audio = File(
         'packages/crisper_audio/test/fixtures/$file',

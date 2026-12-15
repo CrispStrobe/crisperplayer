@@ -167,7 +167,8 @@ read from 30 seconds back; the other three refused the connection.
 
 On Android, iOS and macOS the platform player hears the kept station through
 the app's loopback relay. This works for MP3, AAC and AAC+ stations, including
-[HLS](#hls), and on Android, Windows and Linux also for Ogg Vorbis and Opus.
+[HLS](#hls), and on Android, Windows and Linux also for Ogg Vorbis, Opus and
+FLAC.
 Ogg stations are timed by the granule positions of their pages; the first
 audio page after joining a Vorbis stream has none before it, so up to about a
 second is not counted. A listener who goes back into the middle of a stream
@@ -205,8 +206,9 @@ names the package to install; MP3 stations play regardless.
 Ogg Vorbis and Opus stations play too, decoded by Glint like MP3. Stations
 start a new Ogg stream at each change of title, and its comment header names
 the title. Opus with more than two channels is refused with a message. FLAC
-stations play as well, plain or in Ogg (mono or stereo, up to 24 bits), but
-cannot be rewound yet.
+stations play as well, plain or in Ogg (mono or stereo, up to 24 bits). Ogg
+FLAC stations can be rewound like Vorbis and Opus; plain FLAC stations cannot
+yet. FLAC takes about 1 Mbit/s, so the 48 MB kept hold some six minutes.
 
 ### HLS
 

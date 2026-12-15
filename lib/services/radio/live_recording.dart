@@ -370,7 +370,9 @@ final class LiveFrames {
       if (page == null) return null;
       final packet = Uint8List.sublistView(data, page.bodyAt);
       return page.flags & 2 != 0 &&
-              (_text(packet, 0, 'OpusHead') || _text(packet, 1, 'vorbis'))
+              (_text(packet, 0, 'OpusHead') ||
+                  _text(packet, 1, 'vorbis') ||
+                  _OggTimer._flacHead(packet))
           ? 'audio/ogg'
           : null;
     }
@@ -511,7 +513,14 @@ bool _text(Uint8List data, int at, String text) {
 final class _OggTimer {
   Uint8List _rest = Uint8List(0);
   int _rate = 0;
-  bool _opus = false;
+  bool _opus = false, _flac = false;
+
+  /// The first packet of an Ogg FLAC stream, with its STREAMINFO.
+  static bool _flacHead(Uint8List packet) =>
+      packet.length >= 51 &&
+      packet[0] == 0x7f &&
+      _text(packet, 1, 'FLAC') &&
+      _text(packet, 9, 'fLaC');
 
   /// Header packets still to come in the current stream.
   int _headersLeft = 0;
@@ -594,12 +603,22 @@ final class _OggTimer {
       _cut(out);
       final first = Uint8List.sublistView(bytes, bodyAt);
       _opus = _text(first, 0, 'OpusHead');
+      _flac = _flacHead(first);
       _rate = _opus
           ? 48000
+          : _flac
+          ? first[27] << 12 | first[28] << 4 | first[29] >> 4
           : first.length >= 16 && _text(first, 1, 'vorbis')
           ? ByteData.sublistView(first, 12, 16).getUint32(0, Endian.little)
           : 0;
-      _headersLeft = _rate == 0 ? 0 : (_opus ? 2 : 3);
+      // FLAC states how many metadata packets follow its first one.
+      _headersLeft = _rate == 0
+          ? 0
+          : _opus
+          ? 2
+          : _flac
+          ? 1 + (first[7] << 8 | first[8])
+          : 3;
       _headerPages.clear();
       _headers = null;
       _granule = null;
@@ -624,6 +643,8 @@ final class _OggTimer {
         samples = granule - last;
       } else if (_opus) {
         samples = _opusSamples(bytes, bodyAt);
+      } else if (_flac) {
+        samples = _flacSamples(bytes, bodyAt);
       }
       _granule = granule;
     }
@@ -654,6 +675,29 @@ final class _OggTimer {
           _ => 2,
         };
         samples += frame * count;
+      }
+      start = at;
+    }
+    return samples;
+  }
+
+  /// The block sizes of the FLAC frames that begin on a page, where the frame
+  /// header states them directly (all but the uncommon 8- and 16-bit codes).
+  static int _flacSamples(Uint8List page, int bodyAt) {
+    var samples = 0, at = bodyAt, start = bodyAt;
+    for (var i = 0; i < page[26]; i++) {
+      at += page[27 + i];
+      if (page[27 + i] == 255) continue;
+      if (at > start + 2 &&
+          page[start] == 0xff &&
+          page[start + 1] & 0xfe == 0xf8) {
+        final code = page[start + 2] >> 4;
+        samples += switch (code) {
+          1 => 192,
+          >= 2 && <= 5 => 576 << (code - 2),
+          >= 8 => 256 << (code - 8),
+          _ => 0,
+        };
       }
       start = at;
     }

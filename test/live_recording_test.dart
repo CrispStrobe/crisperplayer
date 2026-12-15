@@ -53,6 +53,8 @@ void main() {
     // The first audio page of a Vorbis stream has no granule before it, and
     // its packets cannot be timed without the setup header: 0.27 s here.
     ('stereo_vorbis.ogg', 3.73),
+    // FLAC frames state their block size; Ogg FLAC times like the others.
+    ('stereo_pcm16.oga', 4.0),
   ]) {
     test('$file is cut into whole pages timed by their granules', () {
       final data = File('$_root/$file').readAsBytesSync();

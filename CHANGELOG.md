@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Live radio on iPhone, iPad and Mac shows how long it has played**: the
+  position stayed at 0, so pausing and rewinding a station could not tell
+  where the listener was. Fixed in the bundled just_audio.
 - **Radio on Windows and Linux**: MP3, AAC, AAC+ and HLS stations
   play, with titles.
 - **Pause and rewind live radio**: up to 30 minutes are kept in memory. Go back

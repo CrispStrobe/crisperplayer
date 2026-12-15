@@ -179,7 +179,9 @@ Tried on 2026-12-14 with AVPlayer on macOS: six catalogue stations sending MP3,
 AAC or AAC+, and eight sending HLS, played from up to 20 seconds back. Ten rewinds in a row
 took just over a second each. `integration_test/live_rewind_test.dart` pauses
 and rewinds an MP3, an AAC and an HLS test station: on an Android emulator for pull
-requests, and on an iOS simulator when CI is started by hand. A physical phone,
+requests, on an iOS simulator when CI is started by hand, and passed in the
+macOS app on 2026-12-15. Before that day just_audio reported a live stream's
+duration on Apple platforms as 0, which held the position at 0. A physical phone,
 AirPlay and a car remain to be tried.
 
 ## Windows and Linux

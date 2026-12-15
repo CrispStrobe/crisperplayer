@@ -258,7 +258,7 @@
         },
         {
           "path": "packages/just_audio/UPSTREAM.patch",
-          "sha256": "cf823e3175e6657ee0b36cbddab0b7e5017c2c408dd57dc0fef9da1cea662756",
+          "sha256": "2fc0fd8fc1328d684fc7df73c1a9a5a1f241526bb92965a5bd3f51cc03b450f2",
           "note": "Complete reviewed changes to upstream just_audio files and independently inventoried local adapter/fork/test/build additions."
         },
         {

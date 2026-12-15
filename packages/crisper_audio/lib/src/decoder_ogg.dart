@@ -464,7 +464,7 @@ final class _OggDecoder implements PcmDecoder {
   int? _nextStart;
   final _ready = ListQueue<_OggBlock>();
   bool _ended = false;
-  int _position = 0;
+  int _position = 0, _badPackets = 0;
   bool _disposed = false;
 
   @override
@@ -538,7 +538,16 @@ final class _OggDecoder implements PcmDecoder {
     while (_ready.isEmpty) {
       if (_queue.isEmpty) {
         if (_ended) return false;
-        final page = _readPage(_reader, _offset);
+        var page = _readPage(_reader, _offset);
+        if (page == null && _offset < _reader.length) {
+          // Damage: go on at the next intact page of this stream.
+          final next = _pageAfter(_offset + 1);
+          if (next != null) {
+            _offset = next.$1;
+            page = next.$2;
+            _packets.restart();
+          }
+        }
         if (page == null) {
           _ended = true;
           continue;
@@ -558,7 +567,14 @@ final class _OggDecoder implements PcmDecoder {
       }
       final (packet, granule) = _queue.removeFirst();
       final frames = _codec.decode(packet);
-      if (frames < 0) throw const FormatException('Corrupt Ogg audio packet');
+      if (frames < 0) {
+        // A damaged packet is passed over; many in a row are not audio.
+        if (++_badPackets > 100) {
+          throw const FormatException('Corrupt Ogg audio');
+        }
+        continue;
+      }
+      _badPackets = 0;
       if (frames > 0) {
         final samples = Float32List.fromList(
           _codec.pcm.asTypedList(frames * channels),

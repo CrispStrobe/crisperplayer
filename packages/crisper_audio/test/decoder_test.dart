@@ -331,6 +331,30 @@ void main() {
                   0.14 * math.sin(2 * math.pi * 1260 * t));
   }
 
+  test('a damaged Ogg page is passed over, not taken for the end', () {
+    final bytes = File(fixture('stereo.opus')).readAsBytesSync();
+    // Inside the fourth page (pages of one second here): its CRC fails.
+    bytes[47 + 88 + 13309 + 12770 + 5000] ^= 0x55;
+    final file = File('${tmp.path}/damaged.opus')..writeAsBytesSync(bytes);
+    final decoder = PcmDecoder.open(
+      file.path,
+      library: DynamicLibrary.open(libraryPath!),
+    );
+    try {
+      var read = 0;
+      while (true) {
+        final n = decoder.readFrames(output, 4096);
+        if (n == 0) break;
+        read += n;
+      }
+      // Only that page's second is lost.
+      expect(read, greaterThan(140000));
+      expect(read, lessThan(192000));
+    } finally {
+      decoder.dispose();
+    }
+  }, skip: skipNative);
+
   test('Ogg FLAC decodes to exactly the samples of the same FLAC frames', () {
     List<double> decode(String name) {
       final decoder = PcmDecoder.open(

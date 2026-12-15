@@ -166,7 +166,9 @@ jobs:
     concurrency:
       group: ios-simulator-${{ github.ref }}
       cancel-in-progress: false
-    timeout-minutes: 30
+    # Every iOS build of the app takes 10 to 15 minutes on these runners, and
+    # the job builds it twice besides the tests.
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2

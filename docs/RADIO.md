@@ -135,7 +135,7 @@ reconnecting, `canRewind`, `behindMs`) while radio plays. The same operations ar
 | --- | --- | --- |
 | Android | yes | Media3/ExoPlayer through just_audio |
 | iOS, macOS | yes | AVPlayer through just_audio. With an optional portable speed processor selected, radio uses a second, standard player, because those processors read downloaded files only. |
-| Windows, Linux | yes | Native decoder: MP3, AAC, AAC+, Ogg Vorbis, Opus and HLS stations ([limits](#windows-and-linux)) |
+| Windows, Linux | yes | Native decoder: MP3, AAC, AAC+, Ogg Vorbis, Opus, FLAC and HLS stations ([limits](#windows-and-linux)) |
 
 Apple builds set `NSAllowsArbitraryLoadsForMedia` so that plain-HTTP stations
 can play. This exception covers AVFoundation media loads only, not other app
@@ -167,8 +167,16 @@ read from 30 seconds back; the other three refused the connection.
 
 On Android, iOS and macOS the platform player hears the kept station through
 the app's loopback relay. This works for MP3, AAC and AAC+ stations, including
-[HLS](#hls). Ogg, Opus and FLAC stations, and any the app cannot open itself, play
-directly and cannot be rewound there.
+[HLS](#hls), and on Android, Windows and Linux also for Ogg Vorbis, Opus and
+FLAC.
+Ogg stations are timed by the granule positions of their pages; the first
+audio page after joining a Vorbis stream has none before it, so up to about a
+second is not counted. A listener who goes back into the middle of a stream
+first gets its header pages again. AVPlayer rewinds Ogg Opus stations through
+the relay on macOS 26 and iOS 26 (the radio test passed in the macOS app and on
+an iOS 26.3 simulator). On iOS 18.6 it refuses Ogg from the relay ("Operation
+Stopped"), so before iOS 26 Ogg stations play directly and cannot be rewound. FLAC stations, and any the app cannot open itself,
+play directly everywhere.
 
 A kept HLS station plays in one quality, the best it offers. If it stands still
 for 8 seconds, the platform player takes over, which adapts the quality to a weak
@@ -200,8 +208,10 @@ names the package to install; MP3 stations play regardless.
 
 Ogg Vorbis and Opus stations play too, decoded by Glint like MP3. Stations
 start a new Ogg stream at each change of title, and its comment header names
-the title. Opus with more than two channels is refused with a message, and so
-are FLAC stations.
+the title. Opus with more than two channels is refused with a message. FLAC
+stations play as well, plain or in Ogg (mono or stereo, up to 24 bits). Ogg
+FLAC stations can be rewound like Vorbis and Opus; plain FLAC stations cannot
+yet. FLAC takes about 1 Mbit/s, so the 48 MB kept hold some six minutes.
 
 ### HLS
 

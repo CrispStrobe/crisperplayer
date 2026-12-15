@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:just_audio/just_audio.dart';
 
@@ -193,8 +194,21 @@ class JustAudioBackend
     byteLimit: _phone ? 32 << 20 : null,
     formatLimit: const Duration(seconds: 5),
     connectionTimeout: const Duration(seconds: 8),
+    keeps: defaultTargetPlatform == TargetPlatform.iOS && !_iosPlaysOgg
+        ? const {'audio/mpeg', 'audio/aac'}
+        : null,
   );
   static bool get _phone => defaultTargetPlatform != TargetPlatform.macOS;
+
+  // AVPlayer rewinds Ogg through the relay on macOS 26 and iOS 26 (radio
+  // test, 2026-12-15); iOS 18 refuses it ("Operation Stopped"), so earlier
+  // iOS keeps MP3 and AAC stations only.
+  static bool get _iosPlaysOgg => iosMajorVersion(iosVersion()) >= 26;
+
+  /// The system version on iOS; tests stand in another.
+  @visibleForTesting
+  static String Function() iosVersion = () =>
+      kIsWeb ? '' : Platform.operatingSystemVersion;
 
   /// Stations left to the platform player itself until the given time: it
   /// alone can play them, or it copes better with a weak connection.
@@ -389,3 +403,9 @@ class JustAudioBackend
     ]);
   }
 }
+
+/// The major version in [Platform.operatingSystemVersion] on iOS, such as
+/// "Version 26.3 (Build 23D5103d)"; 0 if there is none.
+@visibleForTesting
+int iosMajorVersion(String version) =>
+    int.tryParse(RegExp(r'(\d+)\.').firstMatch(version)?.group(1) ?? '') ?? 0;

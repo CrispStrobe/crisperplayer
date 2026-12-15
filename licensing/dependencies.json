@@ -362,7 +362,7 @@
         "MIT applies to the independent Dart/native host. Glint decoder originals and patches retain MIT; AAC is decoded by the operating system and none is bundled. Miniaudio and the four-engine DSP closure retain their separate native identities and notices. Target artifact reviews remain unresolved; the package-level grant does not approve them.",
         "Windows/Linux replace the media_kit/libmpv runtime with a bounded Dart worker, Glint frame decoding and native PCM output. Apple/Android continue using existing platform adapters."
       ],
-      "source_tree_sha256": "c63359bfe16040f38450d8150952279c3e32c33a8afbfa3e66c37826e1d36911"
+      "source_tree_sha256": "e15435f68b076f26b37656ce9adf4bcdb598b5fc4e91a380ba59f5641d30b4eb"
     },
     {
       "name": "crisperplayer",
@@ -1406,7 +1406,7 @@
           "sha256": "63ce4443e916b27424700d7fe970003add9f54944daf732f2dbcc1d8caf1bbad"
         }
       ],
-      "source_tree_sha256": "273616a1b4b53930f82ea72675aa156e146cf7b97ed9ca21a23c915cb426bcec",
+      "source_tree_sha256": "b2727b1c928194a00c264b3ead00ec5bf5fa1055d466d0ccb5313d2ad6f5242e",
       "notes": [
         "Local MIT just_audio adapter with platform defaults retained and separately licensed optional shared native speed processing. Original 0.10.6 archive SHA-256 e60aa97b233ddea025e13dfac59195207f528fa5e9e4a4a49a8c0766701e5fe6; original-file hashes, complete upstream patch and local additions are retained in UPSTREAM_SHA256.json, UPSTREAM.patch and LOCAL_ADDITIONS.json.",
         "The MIT package declaration covers the just_audio wrapper and independent adapters. It does not relabel the seven native source components or the derived WSOLA implementation/fixtures: their MIT/Apache/BSD/MPL/custom permissive grants, exact 258-file original closure and pending per-platform artifact review are recorded in portable-native-speed-processors. NDK libc++, Gradle runtime and the direct desktop Glint/miniaudio host remain separate native components."
@@ -3539,7 +3539,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder_flac.dart",
-      "sha256": "ef5dc8dca94568061f8158235538127225dac97eeb654b6a2902b40ce44cac04",
+      "sha256": "95f18a86c8113aa5cf28bdaf5501a1e0fdc9afd2bf57c96ae2fb158c6640902f",
       "platforms": [
         "linux",
         "windows"
@@ -3548,7 +3548,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder_live.dart",
-      "sha256": "3e9e1ffaa8f8651dae39c213c6be2aa0b67cd1b745e8122e19e0f20f4e45d7c9",
+      "sha256": "964133e0c3db78fddb852b25ae55a1e06a007798b0cd93c928098be9f64a20f9",
       "platforms": [
         "linux",
         "windows"
@@ -3557,7 +3557,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder_ogg.dart",
-      "sha256": "98f05dcd4718c00675ccd790136e3f9563503ca178a9343ca3b48a9fc7ff2fbe",
+      "sha256": "6f7e11bb8d5714fa92dae08f853fd5f9e79767ae5cafa667da85dc6919a8ae6e",
       "platforms": [
         "linux",
         "windows"
@@ -3852,7 +3852,7 @@
     {
       "package": "crisper_audio",
       "path": "native/vendor/glint/UPSTREAM.json",
-      "sha256": "3cfd8e8be073e2d663a2f5d8f5995397698350b5965c46d2cb9aee5f47303832",
+      "sha256": "4e44eaac09532864522f2dc7bcffb6bbf735b07d6c16c2933a3aa997388b4a48",
       "platforms": [
         "linux",
         "windows"
@@ -3861,7 +3861,7 @@
     {
       "package": "crisper_audio",
       "path": "native/vendor/glint/UPSTREAM.md",
-      "sha256": "69d184b7e68e47af70773b80ceed103c5d2d1b7d730a6f4fbdf56b0e03ef18cf",
+      "sha256": "2f6ceac36cad419be5e342c29d0c684883521799b90a491c9a15770d091030ac",
       "platforms": [
         "linux",
         "windows"
@@ -3870,7 +3870,7 @@
     {
       "package": "crisper_audio",
       "path": "native/vendor/glint/UPSTREAM.patch",
-      "sha256": "9cf1abc4f79e4cf4a6dd5478b1b398b250d5d52ba2418ac056371704de6b3667",
+      "sha256": "2bdd5b59b7beea1273c5d6aafac94cf1c7774cb3bbc0cd5d96ed220f40f96b9b",
       "platforms": [
         "linux",
         "windows"
@@ -3879,7 +3879,7 @@
     {
       "package": "crisper_audio",
       "path": "native/vendor/glint/src/flac_decoder.cpp",
-      "sha256": "d8bb32ba4c53a6abd1f740ea4fb2bd13ccd4112a99d4899ef1453711cf3d245c",
+      "sha256": "644e4b78186bc2e9ad28c411d9fda13f6b274bf55924cebfc7cbcc29c9e58e8d",
       "platforms": [
         "linux",
         "windows"

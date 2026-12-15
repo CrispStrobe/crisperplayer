@@ -365,3 +365,100 @@ final class _FlacDecoder implements PcmDecoder {
     reader.file.close();
   }
 }
+
+/// FLAC frames one at a time: Ogg FLAC packets, and FLAC radio streams.
+final class _FlacFrames {
+  _FlacFrames._(
+    this.sampleRate,
+    this.channels,
+    this.maxBlock,
+    this.window,
+    Uint8List streamInfo,
+    DynamicLibrary library,
+  ) : _decode = library.lookupFunction<_FlacDecodeNative, _FlacDecodeDart>(
+        'ca_glint_flac_decode',
+      ) {
+    try {
+      _streamInfo = calloc<Uint8>(34);
+      _streamInfo.asTypedList(34).setAll(0, streamInfo);
+      _input = calloc<Uint8>(window);
+      _info = calloc<_FlacFrameInfo>();
+      pcm = calloc<Float>(maxBlock * channels);
+    } catch (_) {
+      dispose();
+      rethrow;
+    }
+  }
+
+  /// From the 34 bytes of STREAMINFO; the same limits as FLAC files.
+  factory _FlacFrames(Uint8List streamInfo, DynamicLibrary library) {
+    if (streamInfo.length != 34) {
+      throw const FormatException('Invalid FLAC STREAMINFO');
+    }
+    final b = ByteData.sublistView(streamInfo);
+    final minBlock = b.getUint16(0);
+    final maxBlock = b.getUint16(2);
+    final maxEncoded =
+        (streamInfo[7] << 16) | (streamInfo[8] << 8) | streamInfo[9];
+    final rate =
+        (streamInfo[10] << 12) | (streamInfo[11] << 4) | (streamInfo[12] >> 4);
+    final channels = ((streamInfo[12] >> 1) & 7) + 1;
+    final bits = (((streamInfo[12] & 1) << 4) | (streamInfo[13] >> 4)) + 1;
+    if (minBlock < 16 ||
+        maxBlock < minBlock ||
+        maxEncoded > _flacWindow ||
+        rate < 8000 ||
+        rate > 384000 ||
+        channels > 2 ||
+        bits < 4 ||
+        bits > 24) {
+      throw const FormatException(
+        'FLAC requires mono/stereo 4–24-bit PCM, '
+        '8–384 kHz, and frames no larger than 2 MiB',
+      );
+    }
+    // Without a stated frame size, a generous bound that a radio buffer holds.
+    final window = maxEncoded > 0 ? maxEncoded : 256 * 1024;
+    return _FlacFrames._(rate, channels, maxBlock, window, streamInfo, library);
+  }
+
+  final int sampleRate, channels, maxBlock;
+
+  /// The most bytes one frame may take.
+  final int window;
+  final _FlacDecodeDart _decode;
+  Pointer<Uint8> _streamInfo = nullptr, _input = nullptr;
+  Pointer<_FlacFrameInfo> _info = nullptr;
+
+  /// The last decoded frame, interleaved.
+  Pointer<Float> pcm = nullptr;
+
+  /// Decodes the frame at the start of [data]: its PCM frames and encoded
+  /// bytes, or null if no whole, CRC-valid frame starts there.
+  (int, int)? decode(Uint8List data) {
+    final length = math.min(data.length, window);
+    if (length < 6) return null;
+    _input.asTypedList(length).setRange(0, length, data);
+    final frames = _decode(
+      _streamInfo,
+      _input,
+      length,
+      pcm,
+      maxBlock * channels,
+      _info,
+    );
+    if (frames <= 0) return null;
+    return (frames, _info.ref.encodedBytes);
+  }
+
+  void dispose() {
+    for (final p in [_streamInfo, _input]) {
+      if (p != nullptr) calloc.free(p);
+    }
+    if (_info != nullptr) calloc.free(_info);
+    if (pcm != nullptr) calloc.free(pcm);
+    _streamInfo = _input = nullptr;
+    _info = nullptr;
+    pcm = nullptr;
+  }
+}

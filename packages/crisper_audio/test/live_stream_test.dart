@@ -402,8 +402,10 @@ void main() {
   for (final (name, format, raw) in [
     ('stereo_vorbis.ogg', 'vorbis-live', false),
     ('stereo.opus', 'opus-live', true),
+    ('stereo_pcm16.flac', 'flac-live', true),
+    ('stereo_pcm16.oga', 'ogg-flac-live', false),
   ]) {
-    test('Ogg $format plays the same audio as the file, '
+    test('$format from the start plays the same audio as the file, '
         '${raw ? 'raw HTTP/1.0' : 'chunked'}', () async {
       final path = fixture(name);
       station = FakeStation(File(path).readAsBytesSync())
@@ -421,6 +423,33 @@ void main() {
       }
     }, skip: skipNative);
   }
+
+  test('an Ogg FLAC station plays on past a damaged page', () async {
+    // FLAC fills Ogg pages, so finding the next one can take a long search.
+    final bytes = File(fixture('stereo_pcm16.oga')).readAsBytesSync();
+    // Two damaged pages in a row: about 120 KiB to search past.
+    const third = 79 + 76 + 60921;
+    bytes[third + 1000] ^= 0x55;
+    bytes[third + 61159 + 1000] ^= 0x55;
+    station = FakeStation(bytes);
+    final read = await listen(await station.start());
+    expect(read.format, 'ogg-flac-live');
+    expect(read.ended, isTrue);
+    // Those two pages, about 1.4 s, are lost of the four seconds.
+    expect(read.pcm.length / 2 / 44100, greaterThan(2.3));
+  }, skip: skipNative);
+
+  test('a FLAC station that states no total length plays', () async {
+    // Live FLAC streams leave STREAMINFO's total at 0: unknown.
+    final bytes = File(fixture('stereo_pcm16.flac')).readAsBytesSync();
+    bytes[8 + 13] &= 0xf0;
+    bytes.fillRange(8 + 14, 8 + 18, 0);
+    station = FakeStation(bytes);
+    final read = await listen(await station.start());
+    expect(read.format, 'flac-live');
+    final file = await local(fixture('stereo_pcm16.flac'));
+    expect(read.pcm, file);
+  }, skip: skipNative);
 
   test('a chained Ogg station keeps playing and names each link', () async {
     final opus = File(fixture('stereo.opus')).readAsBytesSync();
@@ -488,7 +517,7 @@ void main() {
         isA<FormatException>().having(
           (e) => e.message,
           'message',
-          contains('neither MP3, AAC nor Ogg'),
+          contains('neither MP3, AAC, FLAC nor Ogg'),
         ),
       ),
     );

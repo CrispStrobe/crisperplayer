@@ -48,6 +48,79 @@ void main() {
     });
   }
 
+  for (final (file, seconds) in [
+    ('stereo.opus', 4.0),
+    // The first audio page of a Vorbis stream has no granule before it, and
+    // its packets cannot be timed without the setup header: 0.27 s here.
+    ('stereo_vorbis.ogg', 3.73),
+    // FLAC frames state their block size; Ogg FLAC times like the others.
+    ('stereo_pcm16.oga', 4.0),
+  ]) {
+    test('$file is cut into whole pages timed by their granules', () {
+      final data = File('$_root/$file').readAsBytesSync();
+      expect(LiveFrames.typeOf(data), 'audio/ogg');
+      expect(LiveFrames.typeOf(data.sublist(9000)), isNull);
+      final frames = LiveFrames();
+      final out = BytesBuilder();
+      var time = Duration.zero, headers = 0;
+      for (var at = 0; at < data.length; at += 701) {
+        for (final piece in frames.pieces(
+          Uint8List.sublistView(data, at, (at + 701).clamp(0, data.length)),
+        )) {
+          out.add(piece.data);
+          time += piece.duration;
+          // The headers have no playing time; audio names them.
+          if (piece.headers == null) {
+            expect(piece.duration, Duration.zero);
+            headers++;
+          }
+        }
+      }
+      expect(out.takeBytes(), data);
+      expect(headers, 1);
+      expect(time.inMicroseconds / 1e6, closeTo(seconds, 0.06));
+    });
+  }
+
+  test('a chained Ogg station is timed throughout, and listening from the '
+      'middle of a link starts with that link\'s headers', () async {
+    final opus = File('$_root/stereo.opus').readAsBytesSync();
+    final chained = Uint8List.fromList([...opus, ...opus]);
+    final recording = LiveRecording.of(
+      Stream.fromIterable([
+        for (var at = 0; at < chained.length; at += 4000)
+          (
+            audio: chained.sublist(at, (at + 4000).clamp(0, chained.length)),
+            title: null,
+          ),
+      ]),
+    );
+    addTearDown(recording.close);
+    while (!recording.done) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(recording.end.inMilliseconds / 1000, closeTo(8.0, 0.1));
+    for (final at in [const Duration(seconds: 2), const Duration(seconds: 6)]) {
+      final heard = BytesBuilder();
+      await recording.listen(at).forEach((part) => heard.add(part.audio));
+      final bytes = heard.takeBytes();
+      // Headers first: the stream's first page, beginning the stream.
+      expect(String.fromCharCodes(bytes.sublist(0, 4)), 'OggS');
+      expect(bytes[5] & 2, 2);
+      expect(String.fromCharCodes(bytes.sublist(28, 36)), 'OpusHead');
+      // Granules restart near 0 where listening starts, with valid CRCs,
+      // since Android's player times Ogg by them.
+      final pages = _oggPages(bytes);
+      final audio = pages.where((p) => p.granule > 0).toList();
+      // One page (a second here) past the new start; unshifted it is ~3 s.
+      expect(audio.first.granule, lessThanOrEqualTo(48000));
+      expect(pages.every((p) => p.crcOk), isTrue);
+      final left = at.inSeconds < 4 ? 6 : 2;
+      expect(bytes.length, lessThan(opus.length * (left + 1.2) / 4));
+      expect(bytes.length, greaterThan(opus.length * (left - 0.8) / 4));
+    }
+  });
+
   test('ICY titles come out where they were put in', () async {
     final source = Stream<LiveAudio>.fromIterable([
       (audio: Uint8List(5000), title: 'One'),
@@ -289,4 +362,35 @@ void main() {
     expect(second.port, isNot(first.port));
     (await Socket.connect('127.0.0.1', second.port)).destroy();
   });
+}
+
+List<({int granule, bool crcOk})> _oggPages(Uint8List data) {
+  final table = List<int>.generate(256, (i) {
+    var r = i << 24;
+    for (var k = 0; k < 8; k++) {
+      r = (r & 0x80000000) != 0 ? (r << 1) ^ 0x04c11db7 : r << 1;
+      r &= 0xffffffff;
+    }
+    return r;
+  });
+  final pages = <({int granule, bool crcOk})>[];
+  var at = 0;
+  while (at + 27 <= data.length) {
+    final count = data[at + 26];
+    var end = at + 27 + count;
+    for (var i = 0; i < count; i++) {
+      end += data[at + 27 + i];
+    }
+    final page = Uint8List.fromList(data.sublist(at, end));
+    final b = ByteData.sublistView(page);
+    final stored = b.getUint32(22, Endian.little);
+    b.setUint32(22, 0, Endian.little);
+    var crc = 0;
+    for (final byte in page) {
+      crc = ((crc << 8) & 0xffffffff) ^ table[((crc >> 24) ^ byte) & 0xff];
+    }
+    pages.add((granule: b.getInt64(6, Endian.little), crcOk: crc == stored));
+    at = end;
+  }
+  return pages;
 }

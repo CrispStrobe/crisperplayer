@@ -11,8 +11,8 @@ import 'hls_playlist.dart';
 /// pause, go back and return to the broadcast. Nothing is written to disk.
 ///
 /// Positions count the audio received since the station was opened, measured
-/// by its MP3 or AAC frames: many stations send the first seconds in a burst,
-/// so the time of arrival would be wrong.
+/// by its MP3 or AAC frames or by its Ogg pages: many stations send the first
+/// seconds in a burst, so the time of arrival would be wrong.
 final class LiveRecording {
   LiveRecording._(
     this._source,
@@ -173,9 +173,19 @@ final class LiveRecording {
 
   void _add(Uint8List audio, String? title) {
     _sniff(audio);
-    for (final (data, duration) in _frames.add(audio)) {
-      _pieces.add(_Piece(data, title, _end, duration));
-      _end += duration;
+    for (final piece in _frames.pieces(audio)) {
+      _pieces.add(
+        _Piece(
+          piece.data,
+          title,
+          _end,
+          piece.duration,
+          piece.headers,
+          piece.granule,
+        ),
+      );
+      _end += piece.duration;
+      final data = piece.data;
       _bytes += data.length;
     }
     if (_age.elapsed < burst && _end > _lead) _lead = _end;
@@ -235,12 +245,28 @@ final class LiveRecording {
     _abandoned?.cancel();
     try {
       var next = _indexOf(at);
+      var first = true;
+      var shift = 0;
       while (true) {
         if (next < _firstPiece) next = _firstPiece;
         if (next - _firstPiece < _pieces.length) {
           // Nearly always the last one; the queue has constant-time access.
           final piece = _pieces.elementAt(next++ - _firstPiece);
-          yield (audio: piece.data, title: piece.title);
+          // Ogg: a listener who starts within a stream needs its headers.
+          final headers = piece.headers;
+          if (first && headers != null) {
+            yield (audio: headers, title: piece.title);
+            // Players time Ogg by its granules: start this stream at 0, as
+            // if it began here.
+            if (piece.granule > 0) shift = piece.granule;
+          }
+          // A new stream (its headers) counts from 0 by itself.
+          if (headers == null) shift = 0;
+          first = false;
+          yield (
+            audio: shift > 0 ? _shiftGranules(piece.data, shift) : piece.data,
+            title: piece.title,
+          );
         } else if (_done) {
           return;
         } else {
@@ -265,19 +291,72 @@ final class LiveRecording {
 }
 
 final class _Piece {
-  _Piece(this.data, this.title, this.start, this.duration);
+  _Piece(
+    this.data,
+    this.title,
+    this.start,
+    this.duration,
+    this.headers,
+    this.granule,
+  );
+
+  /// For Ogg audio: the granule position at the start of the piece, if known.
+  final int granule;
   final Uint8List data;
+
+  /// For Ogg audio: the header pages of the stream it belongs to.
+  final Uint8List? headers;
   final String? title;
   final Duration start, duration;
 }
 
+/// A piece of a kept station: whole frames or Ogg pages, and their playing
+/// time. Ogg audio pieces name the header pages of their stream.
+typedef LivePiece = ({
+  Uint8List data,
+  Duration duration,
+  Uint8List? headers,
+  int granule,
+});
+
 /// Cuts an MP3 or ADTS stream into pieces of whole frames, about half a second
-/// each, with their playing time. Anything else passes through as it is, with
-/// no playing time: the decoder says what is wrong with it.
+/// each, with their playing time; an Ogg Vorbis or Opus stream into pieces of
+/// whole pages. Anything else passes through as it is, with no playing time:
+/// the decoder says what is wrong with it.
 final class LiveFrames {
   Uint8List _rest = Uint8List(0);
+  _OggTimer? _ogg;
+  bool _decided = false;
 
-  List<(Uint8List, Duration)> add(Uint8List data) {
+  List<(Uint8List, Duration)> add(Uint8List data) => [
+    for (final piece in pieces(data)) (piece.data, piece.duration),
+  ];
+
+  List<LivePiece> pieces(Uint8List data) {
+    if (!_decided) {
+      if (_rest.length + data.length < 4) {
+        _rest = Uint8List.fromList([..._rest, ...data]);
+        return const [];
+      }
+      final head = Uint8List.fromList([..._rest, ...data.take(4)]);
+      _decided = true;
+      // Ogg stations start with a page; so does the app's relay.
+      if (_isOgg(head, 0)) _ogg = _OggTimer();
+    }
+    if (_ogg case final ogg?) {
+      if (_rest.isNotEmpty) {
+        data = Uint8List.fromList([..._rest, ...data]);
+        _rest = Uint8List(0);
+      }
+      return ogg.add(data);
+    }
+    return [
+      for (final (data, duration) in _frames(data))
+        (data: data, duration: duration, headers: null, granule: -1),
+    ];
+  }
+
+  List<(Uint8List, Duration)> _frames(Uint8List data) {
     if (_rest.isNotEmpty) {
       data =
           (BytesBuilder(copy: false)
@@ -314,8 +393,20 @@ final class LiveFrames {
   }
 
   /// `audio/mpeg` or `audio/aac` if [data] holds three frames in a row, which
-  /// chance does not produce; else null.
+  /// chance does not produce; `audio/ogg` if it begins a Vorbis or Opus
+  /// stream; else null.
   static String? typeOf(Uint8List data) {
+    if (_isOgg(data, 0)) {
+      final page = _OggTimer.page(data, 0);
+      if (page == null) return null;
+      final packet = Uint8List.sublistView(data, page.bodyAt);
+      return page.flags & 2 != 0 &&
+              (_text(packet, 0, 'OpusHead') ||
+                  _text(packet, 1, 'vorbis') ||
+                  _OggTimer._flacHead(packet))
+          ? 'audio/ogg'
+          : null;
+    }
     for (var from = 0; from + 7 <= data.length; from++) {
       var at = from, frames = 0;
       while (frames < 3 && at + 7 <= data.length) {
@@ -434,4 +525,274 @@ String? _icyTitle(Uint8List block, String? before) {
   if (match == null) return before;
   final title = match[1]!.trim();
   return title.isEmpty ? null : title;
+}
+
+bool _isOgg(Uint8List data, int at) => _text(data, at, 'OggS');
+
+bool _text(Uint8List data, int at, String text) {
+  if (at < 0 || at + text.length > data.length) return false;
+  for (var i = 0; i < text.length; i++) {
+    if (data[at + i] != text.codeUnitAt(i)) return false;
+  }
+  return true;
+}
+
+/// Times an Ogg Vorbis or Opus stream by the granule positions of its pages:
+/// the samples up to the end of the page. Each stream (stations start a new
+/// one at every title) begins with header pages; they are kept together as
+/// one piece of no playing time, and every audio piece points to them.
+final class _OggTimer {
+  Uint8List _rest = Uint8List(0);
+  int _rate = 0;
+  bool _opus = false, _flac = false;
+
+  /// The first packet of an Ogg FLAC stream, with its STREAMINFO.
+  static bool _flacHead(Uint8List packet) =>
+      packet.length >= 51 &&
+      packet[0] == 0x7f &&
+      _text(packet, 1, 'FLAC') &&
+      _text(packet, 9, 'fLaC');
+
+  /// Header packets still to come in the current stream.
+  int _headersLeft = 0;
+  final _headerPages = BytesBuilder();
+  Uint8List? _headers;
+  int? _granule;
+  final _audio = BytesBuilder();
+  int _micros = 0;
+  int _granuleBefore = -1, _pieceGranule = -1;
+
+  /// A page at [at]: where its body starts and where it ends, or null if
+  /// [data] does not hold all of it yet.
+  static ({int bodyAt, int end, int flags, int granule, int segments})? page(
+    Uint8List data,
+    int at,
+  ) {
+    if (at + 27 > data.length) return null;
+    final segments = data[at + 26];
+    final bodyAt = at + 27 + segments;
+    if (bodyAt > data.length) return null;
+    var end = bodyAt;
+    for (var i = 0; i < segments; i++) {
+      end += data[at + 27 + i];
+    }
+    if (end > data.length) return null;
+    return (
+      bodyAt: bodyAt,
+      end: end,
+      flags: data[at + 5],
+      granule: ByteData.sublistView(
+        data,
+        at + 6,
+        at + 14,
+      ).getInt64(0, Endian.little),
+      segments: segments,
+    );
+  }
+
+  List<LivePiece> add(Uint8List data) {
+    if (_rest.isNotEmpty) data = Uint8List.fromList([..._rest, ...data]);
+    final out = <LivePiece>[];
+    var at = 0;
+    while (true) {
+      if (!_isOgg(data, at)) {
+        // Lost the framing: find the next page.
+        final next = _next(data, at + 1);
+        if (next < 0) {
+          at = data.length < 3 ? 0 : data.length - 3;
+          break;
+        }
+        at = next;
+        continue;
+      }
+      final p = page(data, at);
+      if (p == null) break;
+      final bytes = Uint8List.fromList(Uint8List.sublistView(data, at, p.end));
+      _page(bytes, p, out);
+      at = p.end;
+    }
+    _cut(out);
+    _rest = Uint8List.fromList(Uint8List.sublistView(data, at));
+    return out;
+  }
+
+  static int _next(Uint8List data, int from) {
+    for (var i = from; i + 4 <= data.length; i++) {
+      if (data[i] == 0x4f && _isOgg(data, i)) return i;
+    }
+    return -1;
+  }
+
+  void _page(
+    Uint8List bytes,
+    ({int bodyAt, int end, int flags, int granule, int segments}) p,
+    List<LivePiece> out,
+  ) {
+    final bodyAt = p.bodyAt - (p.end - bytes.length);
+    if (p.flags & 2 != 0) {
+      // A new stream: its first packet says which codec, and so how many
+      // header packets follow and the sample rate.
+      _cut(out);
+      final first = Uint8List.sublistView(bytes, bodyAt);
+      _opus = _text(first, 0, 'OpusHead');
+      _flac = _flacHead(first);
+      _rate = _opus
+          ? 48000
+          : _flac
+          ? first[27] << 12 | first[28] << 4 | first[29] >> 4
+          : first.length >= 16 && _text(first, 1, 'vorbis')
+          ? ByteData.sublistView(first, 12, 16).getUint32(0, Endian.little)
+          : 0;
+      // FLAC states how many metadata packets follow its first one.
+      _headersLeft = _rate == 0
+          ? 0
+          : _opus
+          ? 2
+          : _flac
+          ? 1 + (first[7] << 8 | first[8])
+          : 3;
+      _headerPages.clear();
+      _headers = null;
+      _granule = null;
+    }
+    if (_headersLeft > 0) {
+      _headerPages.add(bytes);
+      for (var i = 0; i < p.segments; i++) {
+        if (bytes[27 + i] < 255) _headersLeft--;
+      }
+      if (_headersLeft <= 0) {
+        _headersLeft = 0;
+        _headers = _headerPages.takeBytes();
+        out.add((
+          data: _headers!,
+          duration: Duration.zero,
+          headers: null,
+          granule: -1,
+        ));
+      }
+      return;
+    }
+    var samples = 0;
+    final granule = p.granule;
+    _granuleBefore = _granule ?? -1;
+    if (granule >= 0) {
+      final last = _granule;
+      if (last != null) {
+        samples = granule - last;
+      } else if (_opus) {
+        samples = _opusSamples(bytes, bodyAt);
+      } else if (_flac) {
+        samples = _flacSamples(bytes, bodyAt);
+      }
+      _granule = granule;
+    }
+    if (_audio.isEmpty) _pieceGranule = _granuleBefore;
+    _audio.add(bytes);
+    if (_rate > 0 && samples > 0 && samples < _rate * 60) {
+      _micros += samples * 1000000 ~/ _rate;
+    }
+    if (_micros >= 500000) _cut(out);
+  }
+
+  /// The playing time of the Opus packets that end on a page, from their
+  /// table-of-contents bytes (RFC 6716, 3.1).
+  static int _opusSamples(Uint8List page, int bodyAt) {
+    var samples = 0, at = bodyAt, start = bodyAt;
+    for (var i = 0; i < page[26]; i++) {
+      at += page[27 + i];
+      if (page[27 + i] == 255) continue;
+      if (at > start) {
+        final toc = page[start], config = toc >> 3;
+        final frame = config < 12
+            ? const [480, 960, 1920, 2880][config & 3]
+            : config < 16
+            ? const [480, 960][config & 1]
+            : const [120, 240, 480, 960][config & 3];
+        final count = switch (toc & 3) {
+          0 => 1,
+          3 => at > start + 1 ? page[start + 1] & 0x3f : 0,
+          _ => 2,
+        };
+        samples += frame * count;
+      }
+      start = at;
+    }
+    return samples;
+  }
+
+  /// The block sizes of the FLAC frames that begin on a page, where the frame
+  /// header states them directly (all but the uncommon 8- and 16-bit codes).
+  static int _flacSamples(Uint8List page, int bodyAt) {
+    var samples = 0, at = bodyAt, start = bodyAt;
+    for (var i = 0; i < page[26]; i++) {
+      at += page[27 + i];
+      if (page[27 + i] == 255) continue;
+      if (at > start + 2 &&
+          page[start] == 0xff &&
+          page[start + 1] & 0xfe == 0xf8) {
+        final code = page[start + 2] >> 4;
+        samples += switch (code) {
+          1 => 192,
+          >= 2 && <= 5 => 576 << (code - 2),
+          >= 8 => 256 << (code - 8),
+          _ => 0,
+        };
+      }
+      start = at;
+    }
+    return samples;
+  }
+
+  void _cut(List<LivePiece> out) {
+    if (_audio.isEmpty) return;
+    out.add((
+      data: _audio.takeBytes(),
+      duration: Duration(microseconds: _micros),
+      headers: _headers,
+      granule: _pieceGranule,
+    ));
+    _micros = 0;
+  }
+}
+
+/// [pages] with each granule position moved back by [shift], CRCs renewed.
+Uint8List _shiftGranules(Uint8List pages, int shift) {
+  final out = Uint8List.fromList(pages);
+  final b = ByteData.sublistView(out);
+  var at = 0;
+  while (at + 27 <= out.length && _isOgg(out, at)) {
+    final page = _OggTimer.page(out, at);
+    if (page == null) break;
+    final granule = b.getInt64(at + 6, Endian.little);
+    if (granule >= shift) b.setInt64(at + 6, granule - shift, Endian.little);
+    b.setUint32(at + 22, 0, Endian.little);
+    b.setUint32(
+      at + 22,
+      _oggCrc(Uint8List.sublistView(out, at, page.end)),
+      Endian.little,
+    );
+    at = page.end;
+  }
+  return out;
+}
+
+final _crcTable = () {
+  final table = Uint32List(256);
+  for (var i = 0; i < 256; i++) {
+    var r = i << 24;
+    for (var k = 0; k < 8; k++) {
+      r = (r & 0x80000000) != 0 ? (r << 1) ^ 0x04c11db7 : r << 1;
+      r &= 0xffffffff;
+    }
+    table[i] = r;
+  }
+  return table;
+}();
+
+int _oggCrc(Uint8List page) {
+  var crc = 0;
+  for (final byte in page) {
+    crc = ((crc << 8) & 0xffffffff) ^ _crcTable[((crc >> 24) ^ byte) & 0xff];
+  }
+  return crc;
 }

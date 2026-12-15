@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:crisperplayer/services/audio/audio_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ void main() {
     ('MP3', FakeStation.mp3),
     ('AAC', FakeStation.aac),
     ('HLS', FakeStation.hls),
+    ('Opus', FakeStation.opus),
   ]) {
     testWidgets(
       'the platform player pauses and rewinds $name radio',
@@ -67,6 +69,12 @@ void main() {
         });
       },
       timeout: const Timeout(Duration(minutes: 4)),
+      // Before iOS 26, iOS keeps MP3 and AAC stations only; see
+      // JustAudioBackend.
+      skip:
+          name == 'Opus' &&
+          Platform.isIOS &&
+          iosMajorVersion(Platform.operatingSystemVersion) < 26,
     );
   }
 }

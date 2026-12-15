@@ -95,3 +95,7 @@ to the MP3 fixture's 30 dB; mono Opus at 16 kbit/s reaches 8 dB, against 9 dB
 from libopus. The live tests broadcast these files and a two-link chained
 Opus station built from `stereo.opus` with new comment headers.
 
+`stereo_pcm16.oga` (`9c42471ff8e1a5951634d815881a55a6fd93493a8d935c955c7540605dc2e8a8`)
+holds the same FLAC frames as `stereo_pcm16.flac`, moved into Ogg with
+`ffmpeg -c:a copy -f ogg -map_metadata -1`. Tests check that it decodes to
+exactly the same samples, and broadcast both files as FLAC stations.

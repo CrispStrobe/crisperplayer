@@ -423,8 +423,10 @@ int frame_info(const uint8_t* data, size_t len, const StreamInfo& si,
         h.sample_rate != si.sample_rate || h.channels != si.channels ||
         h.bits_per_sample != si.bits_per_sample ||
         h.block_size > si.max_block_size ||
-        h.first_sample >= si.total_samples ||
-        h.first_sample + (uint64_t)h.block_size > si.total_samples)
+        // A total of 0 means unknown, as in live streams.
+        (si.total_samples &&
+         (h.first_sample >= si.total_samples ||
+          h.first_sample + (uint64_t)h.block_size > si.total_samples)))
         return -1;
     info.first_sample = h.first_sample;
     info.samples = h.block_size;

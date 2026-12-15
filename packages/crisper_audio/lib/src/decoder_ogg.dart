@@ -170,6 +170,10 @@ final class _OggCodec {
   final DynamicLibrary _library;
 
   bool opus = false;
+
+  /// Ogg FLAC: one FLAC frame per packet.
+  _FlacFrames? _flac;
+  bool get flac => _flac != null;
   int sampleRate = 0, channels = 0;
 
   /// Opus: frames at the start of the stream that are not presented.
@@ -186,7 +190,8 @@ final class _OggCodec {
   int _packetSize = 0;
 
   /// Decoded interleaved frames of the last [decode].
-  Pointer<Float> pcm = nullptr;
+  Pointer<Float> get pcm => _flac?.pcm ?? _pcm;
+  Pointer<Float> _pcm = nullptr;
   int maxFrames = 0;
 
   bool get ready => _headersLeft == 0;
@@ -217,8 +222,26 @@ final class _OggCodec {
         if (_context == nullptr) {
           throw StateError('Cannot allocate Glint Opus decoder');
         }
-        pcm = calloc<Float>(maxFrames * channels);
+        _pcm = calloc<Float>(maxFrames * channels);
         _headersLeft = 1;
+        return;
+      }
+      if (packet.length >= 51 &&
+          packet[0] == 0x7f &&
+          _matches(packet, 1, 'FLAC') &&
+          _matches(packet, 9, 'fLaC') &&
+          packet[13] & 0x7f == 0) {
+        final frames = _FlacFrames(
+          Uint8List.fromList(Uint8List.sublistView(packet, 17, 51)),
+          _library,
+        );
+        _flac = frames;
+        sampleRate = frames.sampleRate;
+        channels = frames.channels;
+        maxFrames = frames.maxBlock;
+        // The further metadata packets; 0 means their number is not stated,
+        // and decode() passes over them.
+        _headersLeft = packet[7] << 8 | packet[8];
         return;
       }
       if (_vorbisHeader(packet, 1)) {
@@ -227,8 +250,16 @@ final class _OggCodec {
         return;
       }
       throw const FormatException(
-        'The Ogg stream holds neither Vorbis nor Opus',
+        'The Ogg stream holds neither Vorbis, Opus nor FLAC',
       );
+    }
+    if (flac) {
+      // A metadata block; a comment block may name the title.
+      if (packet.isNotEmpty && packet[0] & 0x7f == 4) {
+        title = _comments(packet, 4) ?? title;
+      }
+      _headersLeft--;
+      return;
     }
     if (opus) {
       if (!_matches(packet, 0, 'OpusTags')) {
@@ -271,7 +302,7 @@ final class _OggCodec {
       calloc.free(setupBytes);
       calloc.free(info);
     }
-    pcm = calloc<Float>(maxFrames * channels);
+    _pcm = calloc<Float>(maxFrames * channels);
     _headersLeft = 0;
   }
 
@@ -318,6 +349,11 @@ final class _OggCodec {
   /// after a restart), or -1 for a corrupt packet.
   int decode(Uint8List packet) {
     if (packet.isEmpty) return 0;
+    if (_flac case final frames?) {
+      // Metadata packets whose number was not stated, or a frame.
+      if (packet[0] != 0xff) return 0;
+      return frames.decode(packet)?.$1 ?? -1;
+    }
     if (packet.length > _packetSize) {
       if (_packet != nullptr) calloc.free(_packet);
       _packetSize = math.max(packet.length, 4096);
@@ -343,6 +379,7 @@ final class _OggCodec {
 
   /// Forgets decoder history before decoding from somewhere else.
   void restart() {
+    if (flac) return; // FLAC frames are independent.
     final failed = opus
         ? _library.lookupFunction<_OpusRestartNative, _OpusRestartDart>(
             'ca_glint_opus_restart',
@@ -354,16 +391,18 @@ final class _OggCodec {
   }
 
   void dispose() {
+    _flac?.dispose();
+    _flac = null;
     if (_context != nullptr) {
       _library.lookupFunction<_OggFreeNative, _OggFreeDart>(
         opus ? 'ca_glint_opus_destroy' : 'ca_glint_vorbis_destroy',
       )(_context);
     }
     if (_packet != nullptr) calloc.free(_packet);
-    if (pcm != nullptr) calloc.free(pcm);
+    if (_pcm != nullptr) calloc.free(_pcm);
     _context = nullptr;
     _packet = nullptr;
-    pcm = nullptr;
+    _pcm = nullptr;
   }
 }
 
@@ -425,7 +464,7 @@ final class _OggDecoder implements PcmDecoder {
   int? _nextStart;
   final _ready = ListQueue<_OggBlock>();
   bool _ended = false;
-  int _position = 0;
+  int _position = 0, _badPackets = 0;
   bool _disposed = false;
 
   @override
@@ -437,7 +476,11 @@ final class _OggDecoder implements PcmDecoder {
   @override
   int get positionFrames => _position;
   @override
-  String get format => _codec.opus ? 'opus' : 'vorbis';
+  String get format => _codec.opus
+      ? 'opus'
+      : _codec.flac
+      ? 'ogg-flac'
+      : 'vorbis';
 
   /// The whole page at [offset], or null at the end or on damage.
   static _OggPage? _readPage(_FileReader reader, int offset) {
@@ -495,7 +538,16 @@ final class _OggDecoder implements PcmDecoder {
     while (_ready.isEmpty) {
       if (_queue.isEmpty) {
         if (_ended) return false;
-        final page = _readPage(_reader, _offset);
+        var page = _readPage(_reader, _offset);
+        if (page == null && _offset < _reader.length) {
+          // Damage: go on at the next intact page of this stream.
+          final next = _pageAfter(_offset + 1);
+          if (next != null) {
+            _offset = next.$1;
+            page = next.$2;
+            _packets.restart();
+          }
+        }
         if (page == null) {
           _ended = true;
           continue;
@@ -515,7 +567,14 @@ final class _OggDecoder implements PcmDecoder {
       }
       final (packet, granule) = _queue.removeFirst();
       final frames = _codec.decode(packet);
-      if (frames < 0) throw const FormatException('Corrupt Ogg audio packet');
+      if (frames < 0) {
+        // A damaged packet is passed over; many in a row are not audio.
+        if (++_badPackets > 100) {
+          throw const FormatException('Corrupt Ogg audio');
+        }
+        continue;
+      }
+      _badPackets = 0;
       if (frames > 0) {
         final samples = Float32List.fromList(
           _codec.pcm.asTypedList(frames * channels),
@@ -586,7 +645,11 @@ final class _OggDecoder implements PcmDecoder {
     final target = math.min(sourceFrame, totalFrames);
     // Decoders need history: Opus about 80 ms, Vorbis one long block. The
     // fragment of a packet cut by the page boundary is lost as well.
-    final preroll = _codec.opus ? 12000 : 3 * _codec.maxFrames * 2;
+    final preroll = _codec.opus
+        ? 12000
+        : _codec.flac
+        ? 2 * _codec.maxFrames
+        : 3 * _codec.maxFrames * 2;
     _restart(_pageBefore(target + _codec.preSkip - preroll));
     _position = target;
     if (target == totalFrames) return;

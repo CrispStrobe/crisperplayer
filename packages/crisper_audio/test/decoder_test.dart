@@ -331,6 +331,55 @@ void main() {
                   0.14 * math.sin(2 * math.pi * 1260 * t));
   }
 
+  test('a damaged Ogg page is passed over, not taken for the end', () {
+    final bytes = File(fixture('stereo.opus')).readAsBytesSync();
+    // Inside the fourth page (pages of one second here): its CRC fails.
+    bytes[47 + 88 + 13309 + 12770 + 5000] ^= 0x55;
+    final file = File('${tmp.path}/damaged.opus')..writeAsBytesSync(bytes);
+    final decoder = PcmDecoder.open(
+      file.path,
+      library: DynamicLibrary.open(libraryPath!),
+    );
+    try {
+      var read = 0;
+      while (true) {
+        final n = decoder.readFrames(output, 4096);
+        if (n == 0) break;
+        read += n;
+      }
+      // Only that page's second is lost.
+      expect(read, greaterThan(140000));
+      expect(read, lessThan(192000));
+    } finally {
+      decoder.dispose();
+    }
+  }, skip: skipNative);
+
+  test('Ogg FLAC decodes to exactly the samples of the same FLAC frames', () {
+    List<double> decode(String name) {
+      final decoder = PcmDecoder.open(
+        fixture(name),
+        library: DynamicLibrary.open(libraryPath!),
+      );
+      try {
+        final pcm = <double>[];
+        while (true) {
+          final n = decoder.readFrames(output, 4096);
+          if (n == 0) return pcm;
+          pcm.addAll(output.asTypedList(n * decoder.channels));
+        }
+      } finally {
+        decoder.dispose();
+      }
+    }
+
+    final ogg = decode('stereo_pcm16.oga');
+    expect(ogg, decode('stereo_pcm16.flac'));
+    // The fixture's ramps (fixtures/README.md) at frame 1000.
+    expect(ogg[2000], (1000 * 17 % 20000 - 10000) / 32768);
+    expect(ogg[2001], ((1000 * 31 + 741) % 24000 - 12000) / 32768);
+  }, skip: skipNative);
+
   // Lossy codecs differ from the source, but a decoding error (a wrong
   // window, a shift, a swapped channel) costs far more than the encoder.
   // For comparison: stereo_vbr.mp3 reaches 30 dB, libopus 9 dB on mono.opus.
@@ -381,6 +430,7 @@ void main() {
     ('stereo_vorbis.ogg', 'vorbis', 44100, 2),
     ('stereo.opus', 'opus', 48000, 2),
     ('mono.opus', 'opus', 48000, 1),
+    ('stereo_pcm16.oga', 'ogg-flac', 44100, 2),
   ];
   for (final c in cases) {
     test(

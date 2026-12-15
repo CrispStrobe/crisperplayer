@@ -28,7 +28,7 @@
     {
       "path": "src/flac_decoder.cpp",
       "upstream_sha256": "f576984802266db7c69de1f92f66c9e35334154d9676f81c4b488d8cdc28d978",
-      "vendored_sha256": "d8bb32ba4c53a6abd1f740ea4fb2bd13ccd4112a99d4899ef1453711cf3d245c"
+      "vendored_sha256": "644e4b78186bc2e9ad28c411d9fda13f6b274bf55924cebfc7cbcc29c9e58e8d"
     },
     {
       "path": "src/flac_decoder.hpp",
@@ -272,7 +272,7 @@
     }
   ],
   "patch_file": "UPSTREAM.patch",
-  "patch_sha256": "9cf1abc4f79e4cf4a6dd5478b1b398b250d5d52ba2418ac056371704de6b3667",
+  "patch_sha256": "2bdd5b59b7beea1273c5d6aafac94cf1c7774cb3bbc0cd5d96ed220f40f96b9b",
   "source_scope": "MPEG-1/2/2.5 Layer III and bounded native FLAC frame decoders, the Ogg Vorbis I packet decoder and the mono/stereo Opus decoder (SILK, CELT, hybrid), with their required tables; no AAC, encoders, CLI, WASM or resampler. The upstream FLAC whole-file helper is excluded with CRISPER_FLAC_FRAME_ONLY. The Vorbis and Opus files are unmodified; ../../glint_ogg.cpp includes vorbis_decoder.cpp to reach its per-packet decoder.",
   "selected_license_expression": "MIT"
 }

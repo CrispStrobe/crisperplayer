@@ -28,9 +28,17 @@ def check_download_import(command, output):
     def wait_node(predicate, timeout=40):
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            for node in hierarchy().iter('node'):
+            nodes = list(hierarchy().iter('node'))
+            for node in nodes:
                 if predicate(node.attrib):
                     return node
+            # A slow emulator's own launcher can stop responding; its system
+            # dialog then covers the app. Waiting is what a person would do.
+            if any("isn't responding" in n.get('text', '') for n in nodes):
+                for node in nodes:
+                    if node.get('text') == 'Wait':
+                        tap(node)
+                        break
             time.sleep(1)
         raise RuntimeError('Expected picker/import UI missing; inspect picker-latest.xml')
 

@@ -179,6 +179,8 @@
 }
 
 - (CMTime)duration {
+    // Live radio and live HLS: the seekable range is a window, not a length.
+    if (CMTIME_IS_INDEFINITE(_playerItem.duration)) return kCMTimeIndefinite;
     NSValue *seekableRange = _playerItem.seekableTimeRanges.lastObject;
     if (seekableRange) {
         CMTimeRange seekableDuration = [seekableRange CMTimeRangeValue];

@@ -49,6 +49,14 @@ is included again if just_audio recreates that player's native instance.
 CrisperPlayer presents it as a restart-required preference so active playback
 is never reconfigured mid-passage.
 
+### Apple live streams
+
+`AudioPlayer.m` reports a duration that is not a number as unknown (-1), and
+`UriAudioSource.m` reports an indefinite item duration before looking at the
+seekable range. Upstream truncated the NaN seconds of a live stream to 0; the
+Dart side clamps the position to the duration, so every live station on iOS and
+macOS showed position 0 while it played.
+
 ### Optional Apple PCM playback
 
 `DarwinSpeedProcessor` and nullable `DarwinLoadControl.speedProcessor` transport

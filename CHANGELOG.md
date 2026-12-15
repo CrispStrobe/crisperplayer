@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Live radio on iPhone, iPad and Mac shows how long it has played**: the
+  position stayed at 0, so pausing and rewinding a station could not tell
+  where the listener was. Fixed in the bundled just_audio.
 - **Ogg Vorbis and Opus on Windows and Linux**: radio stations, with their
   titles, and local `.ogg` and `.opus` files, with seeking. Decoded by Glint
   (MIT), like MP3 and FLAC.

@@ -218,6 +218,22 @@ void main() {
       expect(backend.liveHeard, isNull);
     });
 
+    test('an Ogg Opus station is kept, except on Apple platforms', () async {
+      final station = await FakeStation.opus();
+      addTearDown(station.close);
+      await backend.loadLive(station.url);
+      expect(await backend.recording!.format, 'audio/ogg');
+      expect(loaded(), isNot(contains(station.url.toString())));
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final apple = JustAudioBackend(_player(null));
+      addTearDown(apple.dispose);
+      await apple.loadLive(station.url);
+      expect(apple.recording, isNull);
+      expect(loaded(), contains(station.url.toString()));
+    });
+
     test('another format plays directly, and is not tried again', () async {
       final station = await FakeStation.other();
       addTearDown(station.close);

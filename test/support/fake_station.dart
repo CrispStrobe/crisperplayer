@@ -18,6 +18,12 @@ class FakeStation {
   static Future<FakeStation> other() =>
       _open(Uint8List(1000)..setAll(0, 'OggS'.codeUnits), 'audio/ogg', _burst);
 
+  /// Ogg Opus, mono: every 20 ms packet is Opus's three-byte silence.
+  static Future<FakeStation> opus({Duration burst = _burst}) =>
+      _open(Uint8List.fromList([0xf8, 0xff, 0xfe]), _opusType, burst);
+  static const _opusType = 'audio/ogg; codecs=opus';
+  bool get isOgg => _type == _opusType;
+
   /// AAC in HLS segments of two seconds.
   static Future<FakeStation> hls() =>
       _open(aacFrame, 'application/vnd.apple.mpegurl', _burst);
@@ -81,13 +87,42 @@ class FakeStation {
       ..bufferOutput = false
       ..headers.set('content-type', _type);
     final age = Stopwatch()..start();
-    final samples = _frame.length == 417 ? 1152 : 1024;
+    final rate = isOgg ? 48000 : 44100;
+    final samples = isOgg
+        ? 960
+        : _frame.length == 417
+        ? 1152
+        : 1024;
     var sent = 0;
+    final ogg = isOgg ? _OggWriter() : null;
+    if (ogg != null) {
+      final head = ByteData(19)
+        ..setUint8(8, 1) // version
+        ..setUint8(9, 1) // mono
+        ..setUint32(12, 48000, Endian.little);
+      final headBytes = head.buffer.asUint8List()
+        ..setAll(0, 'OpusHead'.codeUnits);
+      response.add(ogg.page([headBytes], granule: 0, first: true));
+      response.add(
+        ogg.page([
+          Uint8List.fromList([...'OpusTags'.codeUnits, 0, 0, 0, 0, 0, 0, 0, 0]),
+        ], granule: 0),
+      );
+    }
     try {
       while (true) {
         final due =
-            (age.elapsed + burst).inMicroseconds * 44100 ~/ 1000000 ~/ samples;
+            (age.elapsed + burst).inMicroseconds * rate ~/ 1000000 ~/ samples;
         final part = BytesBuilder(copy: false);
+        if (ogg != null) {
+          while (sent < due) {
+            final count = (due - sent).clamp(0, 255);
+            sent += count;
+            part.add(
+              ogg.page(List.filled(count, _frame), granule: sent * samples),
+            );
+          }
+        }
         for (; sent < due; sent++) {
           part.add(_frame);
         }
@@ -101,4 +136,48 @@ class FakeStation {
   }
 
   Future<void> close() => _server.close(force: true);
+}
+
+/// Ogg pages (RFC 3533) for one logical stream.
+final class _OggWriter {
+  int _sequence = 0;
+  static final _table = () {
+    final table = List<int>.filled(256, 0);
+    for (var i = 0; i < 256; i++) {
+      var r = i << 24;
+      for (var k = 0; k < 8; k++) {
+        r = (r & 0x80000000) != 0 ? (r << 1) ^ 0x04c11db7 : r << 1;
+        r &= 0xffffffff;
+      }
+      table[i] = r;
+    }
+    return table;
+  }();
+
+  /// Whole [packets], each shorter than 255 bytes.
+  Uint8List page(
+    List<Uint8List> packets, {
+    required int granule,
+    bool first = false,
+  }) {
+    final body = [for (final p in packets) ...p];
+    final page = Uint8List(27 + packets.length + body.length);
+    final b = ByteData.sublistView(page);
+    page.setAll(0, 'OggS'.codeUnits);
+    page[5] = first ? 2 : 0;
+    b.setInt64(6, granule, Endian.little);
+    b.setUint32(14, 0x0c11, Endian.little);
+    b.setUint32(18, _sequence++, Endian.little);
+    page[26] = packets.length;
+    for (var i = 0; i < packets.length; i++) {
+      page[27 + i] = packets[i].length;
+    }
+    page.setAll(27 + packets.length, body);
+    var crc = 0;
+    for (final byte in page) {
+      crc = ((crc << 8) & 0xffffffff) ^ _table[((crc >> 24) ^ byte) & 0xff];
+    }
+    b.setUint32(22, crc, Endian.little);
+    return page;
+  }
 }

@@ -7,6 +7,8 @@ All notable changes to this project will be documented in this file.
 - **Ogg Vorbis and Opus on Windows and Linux**: radio stations, with their
   titles, and local `.ogg` and `.opus` files, with seeking. Decoded by Glint
   (MIT), like MP3 and FLAC.
+- **Pause and rewind Ogg Vorbis and Opus stations** on Android, Windows and
+  Linux, like MP3 and AAC.
 - **Radio on Windows and Linux**: MP3, AAC, AAC+ and HLS stations
   play, with titles.
 - **Pause and rewind live radio**: up to 30 minutes are kept in memory. Go back

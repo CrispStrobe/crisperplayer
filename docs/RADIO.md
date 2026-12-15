@@ -167,8 +167,14 @@ read from 30 seconds back; the other three refused the connection.
 
 On Android, iOS and macOS the platform player hears the kept station through
 the app's loopback relay. This works for MP3, AAC and AAC+ stations, including
-[HLS](#hls). Ogg, Opus and FLAC stations, and any the app cannot open itself, play
-directly and cannot be rewound there.
+[HLS](#hls), and on Android, Windows and Linux also for Ogg Vorbis and Opus.
+Ogg stations are timed by the granule positions of their pages; the first
+audio page after joining a Vorbis stream has none before it, so up to about a
+second is not counted. A listener who goes back into the middle of a stream
+first gets its header pages again. On iOS and macOS, Ogg stations play directly
+and cannot be rewound: AVPlayer plays Ogg only on recent systems, and that is
+untried through the relay. FLAC stations, and any the app cannot open itself,
+play directly everywhere.
 
 A kept HLS station plays in one quality, the best it offers. If it stands still
 for 8 seconds, the platform player takes over, which adapts the quality to a weak

@@ -10,6 +10,7 @@ final class LiveRewinder {
     this.pauseLimit,
     this.byteLimit,
     this.formatLimit,
+    this.keeps,
     Duration connectionTimeout = const Duration(seconds: 15),
   }) : _client = HttpClient()
          ..connectionTimeout = connectionTimeout
@@ -22,6 +23,10 @@ final class LiveRewinder {
   /// For players that must be told the format: how long to wait for it. A
   /// station whose format cannot be kept is then refused by [open].
   final Duration? formatLimit;
+
+  /// With [formatLimit]: the types the player may be given, by default all
+  /// that can be kept (`audio/mpeg`, `audio/aac`, `audio/ogg`).
+  final Set<String>? keeps;
 
   /// The message of the [FormatException] for a station that cannot be kept.
   static const refusal = 'This station cannot be kept';
@@ -68,7 +73,7 @@ final class LiveRewinder {
       final opening = _openings;
       final known = await current.format.timeout(limit, onTimeout: () => null);
       if (opening != _openings) throw const LiveOpeningCancelled();
-      if (known == null) {
+      if (known == null || !(keeps?.contains(known) ?? true)) {
         close();
         throw const FormatException(refusal);
       }

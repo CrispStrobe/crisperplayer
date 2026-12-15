@@ -310,11 +310,11 @@ void main() {
     expect(states, contains(ProcessingState.completed));
   }, skip: skip);
 
-  test(
-    'an Ogg Vorbis station plays through the relay, without rewinding',
-    () async {
+  for (final file in ['stereo.opus', 'stereo_vorbis.ogg']) {
+    test('an Ogg station ($file) is kept: it plays, and plays again from '
+        'a second in', () async {
       final audio = File(
-        'packages/crisper_audio/test/fixtures/stereo_vorbis.ogg',
+        'packages/crisper_audio/test/fixtures/$file',
       ).readAsBytesSync();
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close(force: true));
@@ -326,25 +326,36 @@ void main() {
         await Future<void>.delayed(const Duration(seconds: 30));
         await r.response.close();
       });
+      final url = Uri.parse('http://127.0.0.1:${server.port}/live.ogg');
       final player = NativeAudioPlayer(libraryPath: library, testOutput: true);
       final backend = NativeAudioBackend(player: player);
       addTearDown(backend.dispose);
-      final titles = <String?>[];
-      final a = backend.liveTitles.listen(titles.add);
-      addTearDown(a.cancel);
-      await backend.loadLive(
-        Uri.parse('http://127.0.0.1:${server.port}/live.ogg'),
-      );
-      expect(backend.recording, isNull);
-      await backend.play();
-      var presented = 0;
-      for (var i = 0; i < 400 && presented < 88200; i++) {
-        presented += await player.pump(800);
+      Future<int> play(int frames) async {
+        await backend.play();
+        var presented = 0;
+        for (var i = 0; i < 400 && presented < frames; i++) {
+          presented += await player.pump(800);
+        }
+        return presented;
       }
-      expect(presented, greaterThanOrEqualTo(88200));
-    },
-    skip: skip,
-  );
+
+      await backend.loadLive(url);
+      expect(backend.recording, isNotNull);
+      final rate = file.endsWith('.opus') ? 48000 : 44100;
+      expect(await play(rate * 2), greaterThanOrEqualTo(rate * 2));
+      // Back to one second in: the relay starts with the stream's headers.
+      await backend.stop();
+      await backend.loadLiveAt(url, const Duration(seconds: 1));
+      // Listening starts with the kept piece that holds that second.
+      final from = backend.liveHeard!;
+      expect(from.inMilliseconds, closeTo(1000, 600));
+      expect(await play(rate), greaterThanOrEqualTo(rate));
+      expect(
+        (backend.liveHeard! - from).inMilliseconds,
+        greaterThanOrEqualTo(990),
+      );
+    }, skip: skip);
+  }
 
   test('stopping a station ends the download behind the relay', () async {
     final audio = File(

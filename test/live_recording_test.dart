@@ -48,6 +48,70 @@ void main() {
     });
   }
 
+  for (final (file, seconds) in [
+    ('stereo.opus', 4.0),
+    // The first audio page of a Vorbis stream has no granule before it, and
+    // its packets cannot be timed without the setup header: 0.27 s here.
+    ('stereo_vorbis.ogg', 3.73),
+  ]) {
+    test('$file is cut into whole pages timed by their granules', () {
+      final data = File('$_root/$file').readAsBytesSync();
+      expect(LiveFrames.typeOf(data), 'audio/ogg');
+      expect(LiveFrames.typeOf(data.sublist(9000)), isNull);
+      final frames = LiveFrames();
+      final out = BytesBuilder();
+      var time = Duration.zero, headers = 0;
+      for (var at = 0; at < data.length; at += 701) {
+        for (final piece in frames.pieces(
+          Uint8List.sublistView(data, at, (at + 701).clamp(0, data.length)),
+        )) {
+          out.add(piece.data);
+          time += piece.duration;
+          // The headers have no playing time; audio names them.
+          if (piece.headers == null) {
+            expect(piece.duration, Duration.zero);
+            headers++;
+          }
+        }
+      }
+      expect(out.takeBytes(), data);
+      expect(headers, 1);
+      expect(time.inMicroseconds / 1e6, closeTo(seconds, 0.06));
+    });
+  }
+
+  test('a chained Ogg station is timed throughout, and listening from the '
+      'middle of a link starts with that link\'s headers', () async {
+    final opus = File('$_root/stereo.opus').readAsBytesSync();
+    final chained = Uint8List.fromList([...opus, ...opus]);
+    final recording = LiveRecording.of(
+      Stream.fromIterable([
+        for (var at = 0; at < chained.length; at += 4000)
+          (
+            audio: chained.sublist(at, (at + 4000).clamp(0, chained.length)),
+            title: null,
+          ),
+      ]),
+    );
+    addTearDown(recording.close);
+    while (!recording.done) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(recording.end.inMilliseconds / 1000, closeTo(8.0, 0.1));
+    for (final at in [const Duration(seconds: 2), const Duration(seconds: 6)]) {
+      final heard = BytesBuilder();
+      await recording.listen(at).forEach((part) => heard.add(part.audio));
+      final bytes = heard.takeBytes();
+      // Headers first: the stream's first page, beginning the stream.
+      expect(String.fromCharCodes(bytes.sublist(0, 4)), 'OggS');
+      expect(bytes[5] & 2, 2);
+      expect(String.fromCharCodes(bytes.sublist(28, 36)), 'OpusHead');
+      final left = at.inSeconds < 4 ? 6 : 2;
+      expect(bytes.length, lessThan(opus.length * (left + 1.2) / 4));
+      expect(bytes.length, greaterThan(opus.length * (left - 0.8) / 4));
+    }
+  });
+
   test('ICY titles come out where they were put in', () async {
     final source = Stream<LiveAudio>.fromIterable([
       (audio: Uint8List(5000), title: 'One'),

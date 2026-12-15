@@ -43,7 +43,12 @@ def check_download_import(command, output):
         raise RuntimeError('Expected picker/import UI missing; inspect picker-latest.xml')
 
     def label(value):
-        return lambda a: value in (a.get('text', ''), a.get('content-desc', ''))
+        # A list item's label can carry its explanation on further lines.
+        def first(text):
+            return text.split('\n', 1)[0]
+        return lambda a: value in (a.get('text', ''), a.get('content-desc', ''),
+                                   first(a.get('text', '')),
+                                   first(a.get('content-desc', '')))
 
     def tap(node):
         if node.get('enabled') != 'true':

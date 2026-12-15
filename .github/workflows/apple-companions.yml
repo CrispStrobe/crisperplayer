@@ -4,10 +4,16 @@ on:
     branches: [master]
     paths: ['ios/Companions/**', 'scripts/configure_apple_companions.rb', '.github/workflows/apple-companions.yml']
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: ['ios/Companions/**', 'scripts/configure_apple_companions.rb', '.github/workflows/apple-companions.yml']
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
+    if: github.event.pull_request.draft != true
     runs-on: macos-15
     timeout-minutes: 45
     steps:

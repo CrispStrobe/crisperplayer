@@ -2,6 +2,7 @@ name: Apple audio backend
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'packages/just_audio/**'
       - 'lib/services/audio/speed_processing.dart'
@@ -19,8 +20,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   compile:
+    if: github.event.pull_request.draft != true
     runs-on: macos-15
     timeout-minutes: 45
     concurrency:

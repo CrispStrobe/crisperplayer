@@ -116,7 +116,8 @@ class FakeStation {
         final part = BytesBuilder(copy: false);
         if (ogg != null) {
           while (sent < due) {
-            final count = (due - sent).clamp(0, 255);
+            // Pages of at most a second, as encoders write them.
+            final count = (due - sent).clamp(0, 50);
             sent += count;
             part.add(
               ogg.page(List.filled(count, _frame), granule: sent * samples),

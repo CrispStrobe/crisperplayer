@@ -218,7 +218,7 @@ void main() {
       expect(backend.liveHeard, isNull);
     });
 
-    test('an Ogg Opus station is kept, except on Apple platforms', () async {
+    test('an Ogg Opus station is kept, except on iOS', () async {
       final station = await FakeStation.opus();
       addTearDown(station.close);
       await backend.loadLive(station.url);

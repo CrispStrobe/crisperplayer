@@ -193,15 +193,14 @@ class JustAudioBackend
     byteLimit: _phone ? 32 << 20 : null,
     formatLimit: const Duration(seconds: 5),
     connectionTimeout: const Duration(seconds: 8),
-    keeps: _apple ? const {'audio/mpeg', 'audio/aac'} : null,
+    keeps: defaultTargetPlatform == TargetPlatform.iOS
+        ? const {'audio/mpeg', 'audio/aac'}
+        : null,
   );
   static bool get _phone => defaultTargetPlatform != TargetPlatform.macOS;
 
-  /// AVPlayer plays Ogg only on recent systems, and it is untried through the
-  /// relay: Apple platforms keep MP3 and AAC stations only.
-  static bool get _apple =>
-      defaultTargetPlatform == TargetPlatform.iOS ||
-      defaultTargetPlatform == TargetPlatform.macOS;
+  // iOS keeps MP3 and AAC stations only: whether AVPlayer plays Ogg through
+  // the relay there is untried. On macOS 26 it does (radio test, 2026-12-15).
 
   /// Stations left to the platform player itself until the given time: it
   /// alone can play them, or it copes better with a weak connection.

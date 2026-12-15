@@ -69,8 +69,8 @@ void main() {
         });
       },
       timeout: const Timeout(Duration(minutes: 4)),
-      // Apple platforms keep MP3 and AAC stations only; see JustAudioBackend.
-      skip: name == 'Opus' && (Platform.isIOS || Platform.isMacOS),
+      // iOS keeps MP3 and AAC stations only; see JustAudioBackend.
+      skip: name == 'Opus' && Platform.isIOS,
     );
   }
 }

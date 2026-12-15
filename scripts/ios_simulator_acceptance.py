@@ -17,10 +17,14 @@ def main():
     try:
         subprocess.run(['xcrun', 'simctl', 'boot', simulator], check=True)
         subprocess.run(['xcrun', 'simctl', 'bootstatus', simulator, '-b'], check=True)
-        # One run for all three: each separate run would build the app again.
+        # One run for both: each separate run would build the app again.
+        # integration_test/live_rewind_test.dart is left out: on GitHub's iOS
+        # simulators AVPlayer plays files and HLS but never advances on an
+        # endless HTTP stream, real stations played directly included
+        # (checked 2026-12-15). It passes on the Android emulator; run it on
+        # a real iPhone with `flutter test integration_test/live_rewind_test.dart`.
         subprocess.run(['flutter', 'test', 'integration_test/app_test.dart',
-                        'integration_test/browser_upload_test.dart',
-                        'integration_test/live_rewind_test.dart', '-d', simulator], check=True)
+                        'integration_test/browser_upload_test.dart', '-d', simulator], check=True)
     finally:
         subprocess.run(['xcrun', 'simctl', 'shutdown', simulator], capture_output=True)
         subprocess.run(['xcrun', 'simctl', 'delete', simulator], check=True)

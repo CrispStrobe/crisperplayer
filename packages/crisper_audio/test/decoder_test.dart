@@ -318,6 +318,58 @@ void main() {
   final skipNative = libraryPath == null
       ? 'Set CRISPER_AUDIO_LIBRARY_PATH to run real Glint decoder regressions'
       : false;
+
+  // The fixtures' source signal (README.md), without its low noise.
+  double signal(double t, int channel) {
+    final envelope = 0.55 + 0.35 * math.sin(2 * math.pi * 1.7 * t);
+    return channel == 0
+        ? envelope *
+              (0.20 * math.sin(2 * math.pi * (300 * t + 300 * t * t)) +
+                  0.15 * math.sin(2 * math.pi * 740 * t))
+        : envelope *
+              (0.19 * math.sin(2 * math.pi * (431 * t + 93 * t * t)) +
+                  0.14 * math.sin(2 * math.pi * 1260 * t));
+  }
+
+  // Lossy codecs differ from the source, but a decoding error (a wrong
+  // window, a shift, a swapped channel) costs far more than the encoder.
+  // For comparison: stereo_vbr.mp3 reaches 30 dB, libopus 9 dB on mono.opus.
+  for (final (name, minimum) in [
+    ('stereo_vorbis.ogg', 28.0),
+    ('stereo.opus', 28.0),
+    ('mono.opus', 6.0),
+  ]) {
+    test('$name decodes close to the source signal', () {
+      final decoder = PcmDecoder.open(
+        fixture(name),
+        library: DynamicLibrary.open(libraryPath!),
+      );
+      try {
+        var error = 0.0, energy = 0.0, frame = 0;
+        while (true) {
+          final n = decoder.readFrames(output, 997);
+          if (n == 0) break;
+          final pcm = output.asTypedList(n * decoder.channels);
+          for (var i = 0; i < n; i++, frame++) {
+            final t = frame / decoder.sampleRate;
+            if (t < 0.2 || t > 3.8) continue;
+            for (var c = 0; c < decoder.channels; c++) {
+              final wanted = decoder.channels == 1
+                  ? (signal(t, 0) + signal(t, 1)) / 2
+                  : signal(t, c);
+              final d = pcm[i * decoder.channels + c] - wanted;
+              error += d * d;
+              energy += wanted * wanted;
+            }
+          }
+        }
+        final snr = 10 * math.log(energy / error) / math.ln10;
+        expect(snr, greaterThan(minimum), reason: '$name: $snr dB');
+      } finally {
+        decoder.dispose();
+      }
+    }, skip: skipNative);
+  }
   final cases = [
     ('stereo_vbr.mp3', 'mp3', 44100, 2),
     ('mono_mpeg2.mp3', 'mp3', 22050, 1),
@@ -326,6 +378,9 @@ void main() {
     ('stereo_lc.m4b', 'aac-mp4', 44100, 2),
     ('stereo_pcm16.flac', 'flac', 44100, 2),
     ('stereo_pcm24.flac', 'flac', 44100, 2),
+    ('stereo_vorbis.ogg', 'vorbis', 44100, 2),
+    ('stereo.opus', 'opus', 48000, 2),
+    ('mono.opus', 'opus', 48000, 1),
   ];
   for (final c in cases) {
     test(
@@ -380,9 +435,11 @@ void main() {
             expect(decoder.positionFrames, at);
             final n = decoder.readFrames(output, 211);
             final actual = output.asTypedList(n * decoder.channels);
-            // System AAC decoders synthesize noise bands anew after a seek;
-            // the position is still exact, and a shift by one frame fails.
-            final aac = c.$2.startsWith('aac');
+            // System AAC decoders synthesize noise bands anew after a seek,
+            // and Opus converges from its pre-roll instead of repeating the
+            // sequential state; the position is still exact, and a shift by
+            // one frame fails.
+            final aac = c.$2.startsWith('aac') || c.$2 == 'opus';
             var error = 0.0, energy = 0.0;
             for (var i = 0; i < actual.length; i++) {
               final wanted = reference[at * decoder.channels + i];
@@ -467,36 +524,30 @@ void main() {
     changed.fillRange(8 + 14, 8 + 18, 0);
     file.writeAsBytesSync(changed);
     expect(
-      () => PcmDecoder.open(
-        file.path,
-        library: DynamicLibrary.open(libraryPath),
-      ),
+      () =>
+          PcmDecoder.open(file.path, library: DynamicLibrary.open(libraryPath)),
       throwsFormatException,
     );
   }, skip: skipNative);
 
-  test(
-    'FLAC seek cooperatively cancels between bounded scan blocks',
-    () {
-      var calls = 0;
-      var cancel = false;
-      final cancelled = StateError('cancel FLAC seek');
-      final decoder = PcmDecoder.open(
-        fixture('stereo_pcm16.flac'),
-        library: DynamicLibrary.open(libraryPath!),
-        checkCancelled: () {
-          if (cancel && ++calls >= 5) throw cancelled;
-        },
-      );
-      try {
-        cancel = true;
-        expect(() => decoder.seek(140000), throwsA(same(cancelled)));
-      } finally {
-        decoder.dispose();
-      }
-    },
-    skip: skipNative,
-  );
+  test('FLAC seek cooperatively cancels between bounded scan blocks', () {
+    var calls = 0;
+    var cancel = false;
+    final cancelled = StateError('cancel FLAC seek');
+    final decoder = PcmDecoder.open(
+      fixture('stereo_pcm16.flac'),
+      library: DynamicLibrary.open(libraryPath!),
+      checkCancelled: () {
+        if (cancel && ++calls >= 5) throw cancelled;
+      },
+    );
+    try {
+      cancel = true;
+      expect(() => decoder.seek(140000), throwsA(same(cancelled)));
+    } finally {
+      decoder.dispose();
+    }
+  }, skip: skipNative);
 
   test(
     'Variable-block FLAC crosses the 2 MiB window and seeks without PCM indexing',
@@ -615,56 +666,52 @@ void main() {
     skip: skipNative,
   );
 
-  test(
-    'a broken AAC packet cannot shift or shorten the recording',
-    () {
-      final clean = File(fixture('stereo_lc.aac')).readAsBytesSync();
-      final broken = Uint8List.fromList(clean);
-      var at = 0;
-      for (var packet = 0; ; packet++) {
-        final size =
-            ((clean[at + 3] & 3) << 11) |
-            (clean[at + 4] << 3) |
-            (clean[at + 5] >> 5);
-        if (packet == 40) {
-          // Header intact, impossible channel data.
-          broken.fillRange(at + 7, at + size, 0xff);
-          break;
-        }
-        at += size;
+  test('a broken AAC packet cannot shift or shorten the recording', () {
+    final clean = File(fixture('stereo_lc.aac')).readAsBytesSync();
+    final broken = Uint8List.fromList(clean);
+    var at = 0;
+    for (var packet = 0; ; packet++) {
+      final size =
+          ((clean[at + 3] & 3) << 11) |
+          (clean[at + 4] << 3) |
+          (clean[at + 5] >> 5);
+      if (packet == 40) {
+        // Header intact, impossible channel data.
+        broken.fillRange(at + 7, at + size, 0xff);
+        break;
       }
-      Float32List all(Uint8List data) {
-        final file = File('${tmp.path}/case.aac')..writeAsBytesSync(data);
-        final decoder = PcmDecoder.open(
-          file.path,
-          library: DynamicLibrary.open(libraryPath!),
-        );
-        try {
-          final pcm = Float32List(decoder.totalFrames * 2);
-          var read = 0;
-          while (true) {
-            final n = decoder.readFrames(output, 4096);
-            if (n == 0) break;
-            pcm.setRange(read * 2, (read + n) * 2, output.asTypedList(n * 2));
-            read += n;
-          }
-          expect(read, decoder.totalFrames);
-          return pcm;
-        } finally {
-          decoder.dispose();
+      at += size;
+    }
+    Float32List all(Uint8List data) {
+      final file = File('${tmp.path}/case.aac')..writeAsBytesSync(data);
+      final decoder = PcmDecoder.open(
+        file.path,
+        library: DynamicLibrary.open(libraryPath!),
+      );
+      try {
+        final pcm = Float32List(decoder.totalFrames * 2);
+        var read = 0;
+        while (true) {
+          final n = decoder.readFrames(output, 4096);
+          if (n == 0) break;
+          pcm.setRange(read * 2, (read + n) * 2, output.asTypedList(n * 2));
+          read += n;
         }
+        expect(read, decoder.totalFrames);
+        return pcm;
+      } finally {
+        decoder.dispose();
       }
+    }
 
-      final a = all(clean), b = all(broken);
-      expect(b.length, a.length);
-      // From a few packets later on it is the same audio at the same place.
-      var error = 0.0, energy = 0.0;
-      for (var i = 48 * 1024 * 2; i < a.length - 4096; i++) {
-        error += math.pow(a[i] - b[i], 2);
-        energy += a[i] * a[i];
-      }
-      expect(error / energy, lessThan(0.01));
-    },
-    skip: skipNative,
-  );
+    final a = all(clean), b = all(broken);
+    expect(b.length, a.length);
+    // From a few packets later on it is the same audio at the same place.
+    var error = 0.0, energy = 0.0;
+    for (var i = 48 * 1024 * 2; i < a.length - 4096; i++) {
+      error += math.pow(a[i] - b[i], 2);
+      energy += a[i] * a[i];
+    }
+    expect(error / energy, lessThan(0.01));
+  }, skip: skipNative);
 }

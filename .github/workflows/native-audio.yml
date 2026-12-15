@@ -17,6 +17,7 @@ on:
       - 'windows/**'
       - '.github/workflows/native-audio.yml'
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'packages/crisper_audio/**'
       - 'packages/just_audio/native/crisper_dsp/**'
@@ -41,6 +42,7 @@ concurrency:
 
 jobs:
   native:
+    if: github.event.pull_request.draft != true
     name: Native audio (${{ matrix.target }})
     strategy:
       fail-fast: false

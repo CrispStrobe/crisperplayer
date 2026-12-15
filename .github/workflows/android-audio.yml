@@ -2,6 +2,7 @@ name: Android audio processors
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'packages/just_audio/**'
       - 'lib/services/audio/**'
@@ -34,6 +35,7 @@ concurrency:
 
 jobs:
   native:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -57,6 +59,7 @@ jobs:
           if-no-files-found: warn
 
   android:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:

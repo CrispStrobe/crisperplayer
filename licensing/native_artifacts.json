@@ -393,7 +393,7 @@
         },
         {
           "path": "docs/AUDIO_PATENTS.md",
-          "sha256": "7be1a7701c0d297b1c4ad32075cf78fda4f1dd50a1f5385443111198b9d945db",
+          "sha256": "792be445732af8f839f737e8381f8a1f92fe965220c413d6ff851a0332559de0",
           "note": "Dated primary-source patent findings and OS-first AAC direction. Source-license identification is separate from patent coverage; no patent clearance is asserted."
         }
       ],
@@ -484,7 +484,7 @@
       "source_review_status": "pinned_with_reversible_patch",
       "license_review_status": "reviewed_selected_source_grants",
       "artifact_review_status": "pending_target_artifact_validation",
-      "scope": "Glint's MP3 and FLAC frame decoders with documented bounded-frame patches. No AAC decoder, encoders, whole-file convenience decoder, FFmpeg or mpv runtime is compiled; audit_native_audio.py rejects AAC sources. AAC is decoded by the operating system (Media Foundation, or an installed GStreamer plugin loaded at run time), which is neither linked nor shipped.",
+      "scope": "Glint's MP3 and FLAC frame decoders with documented bounded-frame patches, and its unmodified Ogg Vorbis and mono/stereo Opus decoders. No AAC decoder, encoders, whole-file convenience decoder, FFmpeg or mpv runtime is compiled; audit_native_audio.py rejects AAC sources. AAC is decoded by the operating system (Media Foundation, or an installed GStreamer plugin loaded at run time), which is neither linked nor shipped.",
       "source": {
         "repository": "https://github.com/CrispStrobe/glint",
         "revision": "7b458cff0fc9c397f671c422db4770c72fc22f5c"
@@ -492,12 +492,12 @@
       "evidence": [
         {
           "path": "packages/crisper_audio/native/vendor/glint/UPSTREAM.json",
-          "sha256": "a77f6607998accbf0b2294b90ee9eb14f05c42210eb4b138158c6681314cd377",
+          "sha256": "3cfd8e8be073e2d663a2f5d8f5995397698350b5965c46d2cb9aee5f47303832",
           "note": "Exact original/current file hashes, upstream commit and local patch identity; separately checked by audit_native_audio.py."
         },
         {
           "path": "packages/crisper_audio/native/vendor/glint/UPSTREAM.md",
-          "sha256": "96e8977176217192d2fc78fe59450e59dfab43272b1900fe43366041a23fc95a",
+          "sha256": "69d184b7e68e47af70773b80ceed103c5d2d1b7d730a6f4fbdf56b0e03ef18cf",
           "note": "Selected codec scope and local modifications."
         },
         {
@@ -507,7 +507,7 @@
         },
         {
           "path": "assets/licenses/DESKTOP-AUDIO.txt",
-          "sha256": "c4550b19d2ad1ddebca96adab5013a80bbae2fc2b224a2a7f946a60fbf33b7e3",
+          "sha256": "ada0750ef251d0fa18ec8b6d9a3e7053877d25d50fbe30ee022bde2b3c57b25d",
           "note": "In-app decoder/output grants."
         },
         {
@@ -522,7 +522,7 @@
         },
         {
           "path": "docs/AUDIO_PATENTS.md",
-          "sha256": "7be1a7701c0d297b1c4ad32075cf78fda4f1dd50a1f5385443111198b9d945db",
+          "sha256": "792be445732af8f839f737e8381f8a1f92fe965220c413d6ff851a0332559de0",
           "note": "Dated patent findings and the system-decoder route for AAC; no patent clearance is asserted."
         }
       ],
@@ -567,7 +567,7 @@
         },
         {
           "path": "scripts/audit_native_audio.py",
-          "sha256": "709c1e38c1cd486ffa6cb8bf70c329560ed6680c7634d0abc289ed26a587f512",
+          "sha256": "d7fefa2bfa8d72e41e3ef8b9e0267853afc1683132361c3c45f06ad8a7c3d37a",
           "note": "Loads actual native payload, exercises all four engines and output clock, queue and decoder ABI; verifies source hashes and rejects mpv/FFmpeg-family payloads."
         },
         {
@@ -862,7 +862,7 @@
           },
           {
             "path": "assets/licenses/DESKTOP-AUDIO.txt",
-            "sha256": "c4550b19d2ad1ddebca96adab5013a80bbae2fc2b224a2a7f946a60fbf33b7e3",
+            "sha256": "ada0750ef251d0fa18ec8b6d9a3e7053877d25d50fbe30ee022bde2b3c57b25d",
             "note": "Retains historical binary evidence and LGPL obligations while explaining the controlled build and capability-gated processors."
           },
           {

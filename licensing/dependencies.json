@@ -362,7 +362,7 @@
         "MIT applies to the independent Dart/native host. Glint decoder originals and patches retain MIT; AAC is decoded by the operating system and none is bundled. Miniaudio and the four-engine DSP closure retain their separate native identities and notices. Target artifact reviews remain unresolved; the package-level grant does not approve them.",
         "Windows/Linux replace the media_kit/libmpv runtime with a bounded Dart worker, Glint frame decoding and native PCM output. Apple/Android continue using existing platform adapters."
       ],
-      "source_tree_sha256": "62cb2d340073076233049264eeea6f41e93bf05d3f35170d8afef5aad233f244"
+      "source_tree_sha256": "c63359bfe16040f38450d8150952279c3e32c33a8afbfa3e66c37826e1d36911"
     },
     {
       "name": "crisperplayer",
@@ -3512,7 +3512,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder.dart",
-      "sha256": "49898482bb498ac085b2ebe14f5d38cbaa0ae7f05b189736dfe2f58c9689eaa3",
+      "sha256": "26b3d29f64a36965fad06e2747e05cb38fdfa1247588e7b0b9fc770211176855",
       "platforms": [
         "linux",
         "windows"
@@ -3548,7 +3548,16 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder_live.dart",
-      "sha256": "1612e67ddc2a8b30b6f7b4a86ff04a8e7826da56ade5a0f82e97962302abea82",
+      "sha256": "3e9e1ffaa8f8651dae39c213c6be2aa0b67cd1b745e8122e19e0f20f4e45d7c9",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "lib/src/decoder_ogg.dart",
+      "sha256": "98f05dcd4718c00675ccd790136e3f9563503ca178a9343ca3b48a9fc7ff2fbe",
       "platforms": [
         "linux",
         "windows"
@@ -3719,7 +3728,7 @@
     {
       "package": "crisper_audio",
       "path": "native/glint.cmake",
-      "sha256": "eba327f94f5478e02a90bfa4af1ed3b8a6cad329b651b4a89cb1e222a6cf4908",
+      "sha256": "e84cd4bfefc3691eb7f6b86874c89c45193a8dfaf63df972bcede1262a9255c2",
       "platforms": [
         "linux",
         "windows"
@@ -3737,7 +3746,16 @@
     {
       "package": "crisper_audio",
       "path": "native/glint_bridge.h",
-      "sha256": "e77e093f773de94c46dab14955189010c04fa0f4c76579c65b2b19a2324c51d2",
+      "sha256": "afbacde197c3a0840fa442e4e28119e55464ae65bfb840288b6bc070964dd09d",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/glint_ogg.cpp",
+      "sha256": "7cff89a760c7d8173face5af525d3a49259cf77c223781704b63574fc6d557f5",
       "platforms": [
         "linux",
         "windows"
@@ -3834,7 +3852,7 @@
     {
       "package": "crisper_audio",
       "path": "native/vendor/glint/UPSTREAM.json",
-      "sha256": "a77f6607998accbf0b2294b90ee9eb14f05c42210eb4b138158c6681314cd377",
+      "sha256": "3cfd8e8be073e2d663a2f5d8f5995397698350b5965c46d2cb9aee5f47303832",
       "platforms": [
         "linux",
         "windows"
@@ -3843,7 +3861,7 @@
     {
       "package": "crisper_audio",
       "path": "native/vendor/glint/UPSTREAM.md",
-      "sha256": "96e8977176217192d2fc78fe59450e59dfab43272b1900fe43366041a23fc95a",
+      "sha256": "69d184b7e68e47af70773b80ceed103c5d2d1b7d730a6f4fbdf56b0e03ef18cf",
       "platforms": [
         "linux",
         "windows"
@@ -3878,6 +3896,15 @@
     },
     {
       "package": "crisper_audio",
+      "path": "native/vendor/glint/src/intmath.hpp",
+      "sha256": "e8115b77cf212f73e19c132a10604c07850fae87bd900c351d5320b72a733430",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
       "path": "native/vendor/glint/src/mp3_decoder.cpp",
       "sha256": "316a1691e984160480017a7dc71a5ddd8366df93abd907f9daefacec6835ecf8",
       "platforms": [
@@ -3896,8 +3923,422 @@
     },
     {
       "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_celt_bands.cpp",
+      "sha256": "aecff34d59ca5d1ed56ccf6bd8733c42f259df44cfe74a6175174fc65adad769",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_celt_bands.hpp",
+      "sha256": "87729cd2526c92f35ba2e8e62d838b9a7f693b42b2510634392f740a3dda56bb",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_celt_decoder.cpp",
+      "sha256": "4ed3a82022025277e394805d43a890b6e4e65a8dbb166498e43908c02b6ee525",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_celt_decoder.hpp",
+      "sha256": "d8e7b9db9b56858b5b7d40017e43678c982882d4c07b6e8e2c19363ae0e6de0e",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_celt_energy.cpp",
+      "sha256": "47493745900132dca0019454af1d791932c2d718b5d5ea6b1d912ad595e0c2dc",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_celt_energy.hpp",
+      "sha256": "49205ba9d83a9b1389a6e51c1df384385a1b08837ca82b022a4d8f2f5b4e75d8",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_celt_rate.cpp",
+      "sha256": "6d2048b3a3d2fc40a8a95c988ebb8949cc53f2e74e1b99ca692447a9011dea82",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_celt_rate.hpp",
+      "sha256": "c3ecad22466f6812ecf2901c327aab9d7573004cf9307a8551316a4f5290ea59",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_celt_tables.hpp",
+      "sha256": "fc6ae0d8413edf309b69cc2e3099cf50ca677281c503ce93b317fc7bab5fb8ed",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_cwrs.cpp",
+      "sha256": "d388b53249949502684ccff94eaba48ee73e680e0475772623c52d1dfbec7242",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_cwrs.hpp",
+      "sha256": "dc0c996a1847e80de749d3f2257172bb77eb1f6a6a6c0b6c444676efb502d61d",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_decoder.cpp",
+      "sha256": "e192013ea08744946eff509180230370f7fd88dcde36f110a8a3eb345e226781",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_decoder.hpp",
+      "sha256": "6474f707a18dd5bfde6b306a88b13b04410e783d7e21b035b7bb58eaf533180f",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_ec.cpp",
+      "sha256": "37dafec84a50019aae3189672fd7431c42d78afe73e9d5eddcb2bee811611659",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_ec.hpp",
+      "sha256": "a3bea4e8f321d49f01b53dee06e59248ef2647a23b8b7431c86a4078ee5b7ce4",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_laplace.cpp",
+      "sha256": "ee5c6ff6fbf8efe078f05204c2efa73aee1b30e5d35a35a61a863f10036ee0c4",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_laplace.hpp",
+      "sha256": "4318d8ab0de58ab1c677bde19f4e27e912f8575c23cb6d7c0f5470c616fc8557",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_mdct.cpp",
+      "sha256": "87dbb453eb3d18985130f5bca47c85277c503a60eb2e36df5c39e059e4557195",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_mdct.hpp",
+      "sha256": "c56a25191c371085a1286902ca47a83647883cd3b9dce7686e2ea6bd80a8ffda",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_ms_decoder.cpp",
+      "sha256": "1ed16d2bdeafeb955b6d0a67a1f54ed5b8ef83646a01269c626722f8b39f6494",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_ms_decoder.hpp",
+      "sha256": "fae5afe17052ae64acce8d813530e2abe565301d9fd6fe98cdcbff653ede509c",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_ogg.cpp",
+      "sha256": "40a9abcdb9f7322b67899dd6f7612a8668c235ffad392d28822358b8a939af1e",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_ogg.hpp",
+      "sha256": "edc8ebd3c6eba43f52942dca229c534a2a2f6ef6b6c0c9155724df9edd73fe40",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_decoder.cpp",
+      "sha256": "6a739fb845682df77694f027fc10b126fd94faa468940626c6003adb8b6203ac",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_decoder.hpp",
+      "sha256": "9fd45629892ba802dead6b6cf7fcaedde344071771f10f6b45a9916af89c034f",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_excitation.cpp",
+      "sha256": "3f17788c5d300d7e520d24c9c2ec10aca275b8dee1d374a80d4dcfd40a9b6aee",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_excitation.hpp",
+      "sha256": "d8a3467b2d102226b3026a00f42e8d39ba443007b4823c3688b9d165f5af40ab",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_frame.cpp",
+      "sha256": "1c386fcada6dd4916936a45e1d5c0da9981e9fc62bfa530c9116931a2093bf0b",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_frame.hpp",
+      "sha256": "7d2754c922d2038dde8144157f5c80a60ea140400e306a0053e19f74be2e1b4e",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_indices.cpp",
+      "sha256": "0069360a30fe766eb950d24cbbf0142e432d77aad7c68094d12ab43a2ff4d66a",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_indices.hpp",
+      "sha256": "77012a7b82e4428c6ab896a9ff402dad4636e8abef437c00aea4083dfefb6cdc",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_math.hpp",
+      "sha256": "f159d2b2d8cbf4ee6496255079fb486be98b29a7637cbc39bbf512d3a3b397ee",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_nlsf.cpp",
+      "sha256": "d1390a3d6c1539be0ed0fd35b951d2632966e03230c9ebad3ed042e291c4c091",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_nlsf.hpp",
+      "sha256": "ea9e7452968834a0a057591232f2504ff31497dc9f559478889b609dbf12985e",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_plc.cpp",
+      "sha256": "fc2740c40fd14966c43643a5001dfa42ee742d8cdd0e90875f5331034666c2c8",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_plc.hpp",
+      "sha256": "71421c9556f386b8efba6c4d3921f22bb81df80f5994432345e5e7558a753aa6",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_resampler.cpp",
+      "sha256": "c2cc5e6f70a81b4b08ca3f4a0d92a82a7e2ddd86c3de4a37823da6c07e9ad071",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_resampler.hpp",
+      "sha256": "a17bf3c80a0a159d4658127d17688c66d98cce1ed393ed76d8eb0e8e461b207d",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_stereo.cpp",
+      "sha256": "cf8571397a7dd0b451bb6258b186aaa7e53a820d7396f326cf36b0c4feea4689",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_stereo.hpp",
+      "sha256": "c0f3e04da88b6c1b627997f6d1fd3d054f5fdc08abe616deecdec2052e4fd551",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/opus_silk_tables.hpp",
+      "sha256": "44abdbb46f8352af637d69e4761d9bccab568ebc5658b3ae9ee1d7ef79b7cc89",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
       "path": "native/vendor/glint/src/tables.hpp",
       "sha256": "a4012945bf1559895389f9f63d424c7e5de5eac230377bf6dc84bc35347e8cb9",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/vorbis_bits.hpp",
+      "sha256": "42eae021de2c5c32b936b5eaefcab6a8bb3bf43c1a9c1e679315d75192f7ca39",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/vorbis_decoder.cpp",
+      "sha256": "75851649b1dea5685ec2f21fc67069bc988d21b1a848f7fe10df5315d1936126",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/vorbis_decoder.hpp",
+      "sha256": "c1d173454c359099a10bb15bdb7e7305ec748ba63071e8e04149de45ad67fffc",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/vorbis_imdct.hpp",
+      "sha256": "58ad59c7a3e3b66b9a8d4cf7605cea1756bf4d7627c98349849aa471920b2437",
+      "platforms": [
+        "linux",
+        "windows"
+      ]
+    },
+    {
+      "package": "crisper_audio",
+      "path": "native/vendor/glint/src/vorbis_ogg.hpp",
+      "sha256": "0118927eabe1100370efa8934e2425d85cc614447db10b7220e0c94e2d8814af",
       "platforms": [
         "linux",
         "windows"
@@ -4081,7 +4522,7 @@
     {
       "package": "crisperplayer",
       "path": "assets/licenses/DESKTOP-AUDIO.txt",
-      "sha256": "c4550b19d2ad1ddebca96adab5013a80bbae2fc2b224a2a7f946a60fbf33b7e3",
+      "sha256": "ada0750ef251d0fa18ec8b6d9a3e7053877d25d50fbe30ee022bde2b3c57b25d",
       "platforms": [
         "linux",
         "windows"
@@ -4150,7 +4591,7 @@
     {
       "package": "crisperplayer",
       "path": "scripts/audit_native_audio.py",
-      "sha256": "709c1e38c1cd486ffa6cb8bf70c329560ed6680c7634d0abc289ed26a587f512",
+      "sha256": "d7fefa2bfa8d72e41e3ef8b9e0267853afc1683132361c3c45f06ad8a7c3d37a",
       "platforms": [
         "linux",
         "windows"

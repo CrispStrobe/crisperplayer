@@ -7,6 +7,9 @@ All notable changes to this project will be documented in this file.
 - **Live radio on iPhone, iPad and Mac shows how long it has played**: the
   position stayed at 0, so pausing and rewinding a station could not tell
   where the listener was. Fixed in the bundled just_audio.
+- **Ogg Vorbis and Opus on Windows and Linux**: radio stations, with their
+  titles, and local `.ogg` and `.opus` files, with seeking. Decoded by Glint
+  (MIT), like MP3 and FLAC.
 - **Radio on Windows and Linux**: MP3, AAC, AAC+ and HLS stations
   play, with titles.
 - **Pause and rewind live radio**: up to 30 minutes are kept in memory. Go back

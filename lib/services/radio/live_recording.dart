@@ -166,14 +166,25 @@ final class LiveRecording {
     _subscription = _source.listen(
       (part) => _add(part.audio, part.title),
       onError: (Object _) => _finish(),
-      onDone: _finish,
+      onDone: () {
+        // A FLAC frame ends where the next begins; the last one at the end.
+        _store(_frames.finish(), _title);
+        _finish();
+      },
       cancelOnError: true,
     );
   }
 
+  String? _title;
+
   void _add(Uint8List audio, String? title) {
     _sniff(audio);
-    for (final piece in _frames.pieces(audio)) {
+    _title = title;
+    _store(_frames.pieces(audio), title);
+  }
+
+  void _store(List<LivePiece> pieces, String? title) {
+    for (final piece in pieces) {
       _pieces.add(
         _Piece(
           piece.data,
@@ -326,6 +337,10 @@ typedef LivePiece = ({
 final class LiveFrames {
   Uint8List _rest = Uint8List(0);
   _OggTimer? _ogg;
+  _FlacTimer? _flac;
+
+  /// What is held back until the end of the stream: FLAC's last frame.
+  List<LivePiece> finish() => _flac?.finish() ?? const [];
   bool _decided = false;
 
   List<(Uint8List, Duration)> add(Uint8List data) => [
@@ -342,6 +357,14 @@ final class LiveFrames {
       _decided = true;
       // Ogg stations start with a page; so does the app's relay.
       if (_isOgg(head, 0)) _ogg = _OggTimer();
+      if (_text(head, 0, 'fLaC')) _flac = _FlacTimer();
+    }
+    if (_flac case final flac?) {
+      if (_rest.isNotEmpty) {
+        data = Uint8List.fromList([..._rest, ...data]);
+        _rest = Uint8List(0);
+      }
+      return flac.add(data);
     }
     if (_ogg case final ogg?) {
       if (_rest.isNotEmpty) {
@@ -393,9 +416,12 @@ final class LiveFrames {
   }
 
   /// `audio/mpeg` or `audio/aac` if [data] holds three frames in a row, which
-  /// chance does not produce; `audio/ogg` if it begins a Vorbis or Opus
-  /// stream; else null.
+  /// chance does not produce; `audio/ogg` if it begins a Vorbis, Opus or FLAC
+  /// stream in Ogg; `audio/flac` for a FLAC stream; else null.
   static String? typeOf(Uint8List data) {
+    if (_text(data, 0, 'fLaC')) {
+      return _FlacTimer.streamInfo(data) == null ? null : 'audio/flac';
+    }
     if (_isOgg(data, 0)) {
       final page = _OggTimer.page(data, 0);
       if (page == null) return null;
@@ -795,4 +821,177 @@ int _oggCrc(Uint8List page) {
     crc = ((crc << 8) & 0xffffffff) ^ _crcTable[((crc >> 24) ^ byte) & 0xff];
   }
   return crc;
+}
+
+/// Cuts a FLAC stream (not in Ogg) into whole frames, timed by their block
+/// sizes. The `fLaC` marker and metadata blocks are kept together as one
+/// piece of no playing time, and every audio piece points to them. A frame
+/// ends where the next valid frame header begins, so each is held back until
+/// then, and the last until [finish].
+final class _FlacTimer {
+  Uint8List _rest = Uint8List(0);
+  bool _inHeaders = true;
+  Uint8List? _headers;
+  int _rate = 0, _minFrame = 0;
+  final _audio = BytesBuilder();
+  int _micros = 0;
+
+  /// STREAMINFO's 34 bytes, if [data] begins with `fLaC` and holds them.
+  static Uint8List? streamInfo(Uint8List data) =>
+      data.length >= 42 && _text(data, 0, 'fLaC') && data[4] & 0x7f == 0
+      ? Uint8List.sublistView(data, 8, 42)
+      : null;
+
+  List<LivePiece> add(Uint8List data) {
+    if (_rest.isNotEmpty) data = Uint8List.fromList([..._rest, ...data]);
+    final out = <LivePiece>[];
+    var at = 0;
+    if (_inHeaders) {
+      at = _metadata(data);
+      if (at < 0) {
+        _rest = data;
+        return out;
+      }
+      _headers = Uint8List.fromList(Uint8List.sublistView(data, 0, at));
+      _inHeaders = false;
+      out.add((
+        data: _headers!,
+        duration: Duration.zero,
+        headers: null,
+        granule: -1,
+      ));
+    }
+    while (true) {
+      final frame = _frameHeader(data, at);
+      if (frame == null) {
+        // Not at a frame: find the next one.
+        final next = _nextFrame(data, at + 1);
+        if (next < 0) {
+          at = data.length > 16 ? data.length - 16 : at;
+          break;
+        }
+        at = next;
+        continue;
+      }
+      final next = _nextFrame(data, at + (_minFrame > 6 ? _minFrame : 6));
+      if (next < 0) {
+        // Not whole yet; damage so long that it cannot be a frame is dropped.
+        if (data.length - at > 4 << 20) at = data.length - 16;
+        break;
+      }
+      _take(Uint8List.sublistView(data, at, next), frame, out);
+      at = next;
+    }
+    _cut(out);
+    _rest = Uint8List.fromList(Uint8List.sublistView(data, at));
+    return out;
+  }
+
+  List<LivePiece> finish() {
+    final out = <LivePiece>[];
+    final frame = _inHeaders ? null : _frameHeader(_rest, 0);
+    if (frame != null) _take(_rest, frame, out);
+    _rest = Uint8List(0);
+    _cut(out);
+    return out;
+  }
+
+  /// Where the audio frames begin after the metadata, or -1 before then.
+  int _metadata(Uint8List data) {
+    final info = streamInfo(data);
+    if (info == null) return -1;
+    _rate = info[10] << 12 | info[11] << 4 | info[12] >> 4;
+    _minFrame = info[4] << 16 | info[5] << 8 | info[6];
+    var at = 4;
+    while (at + 4 <= data.length) {
+      final last = data[at] & 0x80 != 0;
+      at += 4 + (data[at + 1] << 16 | data[at + 2] << 8 | data[at + 3]);
+      if (at > data.length) return -1;
+      if (last) return at;
+    }
+    return -1;
+  }
+
+  void _take(Uint8List frame, int samples, List<LivePiece> out) {
+    _audio.add(frame);
+    if (_rate > 0) _micros += samples * 1000000 ~/ _rate;
+    if (_micros >= 500000) _cut(out);
+  }
+
+  int _nextFrame(Uint8List data, int from) {
+    for (var i = from; i + 16 <= data.length; i++) {
+      if (data[i] == 0xff && _frameHeader(data, i) != null) return i;
+    }
+    return -1;
+  }
+
+  /// The block size of a valid frame header at [at] (its CRC-8 checked), or
+  /// null.
+  static int? _frameHeader(Uint8List d, int at) {
+    if (at + 16 > d.length || d[at] != 0xff || d[at + 1] & 0xfe != 0xf8) {
+      return null;
+    }
+    final blockCode = d[at + 2] >> 4, rateCode = d[at + 2] & 15;
+    final channels = d[at + 3] >> 4, bits = d[at + 3] >> 1 & 7;
+    if (blockCode == 0 || rateCode == 15 || channels > 10 || bits == 3) {
+      return null;
+    }
+    if (d[at + 3] & 1 != 0) return null;
+    var i = at + 4;
+    final lead = d[i];
+    final extra = lead < 0x80
+        ? 0
+        : lead & 0xe0 == 0xc0
+        ? 1
+        : lead & 0xf0 == 0xe0
+        ? 2
+        : lead & 0xf8 == 0xf0
+        ? 3
+        : lead & 0xfc == 0xf8
+        ? 4
+        : lead & 0xfe == 0xfc
+        ? 5
+        : lead == 0xfe
+        ? 6
+        : -1;
+    if (extra < 0) return null;
+    for (var k = 1; k <= extra; k++) {
+      if (d[i + k] & 0xc0 != 0x80) return null;
+    }
+    i += 1 + extra;
+    var samples = switch (blockCode) {
+      1 => 192,
+      >= 2 && <= 5 => 576 << (blockCode - 2),
+      >= 8 => 256 << (blockCode - 8),
+      _ => 0,
+    };
+    if (blockCode == 6) samples = d[i++] + 1;
+    if (blockCode == 7) {
+      samples = (d[i] << 8 | d[i + 1]) + 1;
+      i += 2;
+    }
+    if (rateCode == 12) i += 1;
+    if (rateCode == 13 || rateCode == 14) i += 2;
+    var crc = 0;
+    for (var k = at; k < i; k++) {
+      crc ^= d[k];
+      for (var b = 0; b < 8; b++) {
+        crc = (crc & 0x80) != 0
+            ? ((crc << 1) ^ 0x07) & 0xff
+            : (crc << 1) & 0xff;
+      }
+    }
+    return crc == d[i] ? samples : null;
+  }
+
+  void _cut(List<LivePiece> out) {
+    if (_audio.isEmpty) return;
+    out.add((
+      data: _audio.takeBytes(),
+      duration: Duration(microseconds: _micros),
+      headers: _headers,
+      granule: -1,
+    ));
+    _micros = 0;
+  }
 }

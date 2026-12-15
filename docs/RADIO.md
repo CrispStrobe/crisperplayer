@@ -210,8 +210,9 @@ Ogg Vorbis and Opus stations play too, decoded by Glint like MP3. Stations
 start a new Ogg stream at each change of title, and its comment header names
 the title. Opus with more than two channels is refused with a message. FLAC
 stations play as well, plain or in Ogg (mono or stereo, up to 24 bits). Ogg
-FLAC stations can be rewound like Vorbis and Opus; plain FLAC stations cannot
-yet. FLAC takes about 1 Mbit/s, so the 48 MB kept hold some six minutes.
+FLAC stations can be rewound like Vorbis and Opus, and on Windows and Linux
+plain FLAC stations too: they are cut at their frames, which end where the next
+CRC-checked frame header begins. FLAC takes about 1 Mbit/s, so the 48 MB kept hold some six minutes.
 
 ### HLS
 

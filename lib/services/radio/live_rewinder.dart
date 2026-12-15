@@ -25,7 +25,7 @@ final class LiveRewinder {
   final Duration? formatLimit;
 
   /// With [formatLimit]: the types the player may be given, by default all
-  /// that can be kept (`audio/mpeg`, `audio/aac`, `audio/ogg`).
+  /// that can be kept (`audio/mpeg`, `audio/aac`, `audio/ogg`, `audio/flac`).
   final Set<String>? keeps;
 
   /// The message of the [FormatException] for a station that cannot be kept.

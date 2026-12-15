@@ -194,9 +194,11 @@ class JustAudioBackend
     byteLimit: _phone ? 32 << 20 : null,
     formatLimit: const Duration(seconds: 5),
     connectionTimeout: const Duration(seconds: 8),
+    // Never plain FLAC: ExoPlayer times it by the frames' sample numbers,
+    // which count from the station's start, and AVPlayer cannot play it.
     keeps: defaultTargetPlatform == TargetPlatform.iOS && !_iosPlaysOgg
         ? const {'audio/mpeg', 'audio/aac'}
-        : null,
+        : const {'audio/mpeg', 'audio/aac', 'audio/ogg'},
   );
   static bool get _phone => defaultTargetPlatform != TargetPlatform.macOS;
 

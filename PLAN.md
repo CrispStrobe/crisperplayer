@@ -64,8 +64,9 @@ Select one track per PR after the dependencies are available. These use the user
 > are implemented on the just_audio backends (Android, iOS, macOS), together
 > with Radio Browser directory search, AirPlay (long-form session and an iOS
 > route picker), car/watch station access and a separate live player for
-> Apple portable processors. Remaining: live fixtures and AirPlay exercised on
-> device, and rewinding on these platforms (Windows and Linux have it). The
+> Apple portable processors. MP3 and AAC stations can be paused and
+> rewound on every platform. Remaining: AirPlay and a car exercised on device,
+> and rewinding HLS stations on these platforms. The
 > bundled offline catalogue (30,000 most played stations from the
 > public-domain directory data, searched locally by default, rebuilt with
 > `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)

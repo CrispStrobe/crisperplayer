@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:crisperplayer/services/audio/audio_backend.dart';
 import 'package:crisperplayer/services/audio/speed_processing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
+
+import 'support/fake_station.dart';
 
 /// Records the real just_audio method-channel traffic per native player.
 class _Transport {
@@ -173,5 +177,65 @@ void main() {
       await backend.dispose();
       transport.close();
     }
+  });
+
+  group('a kept station', () {
+    late _Transport transport;
+    late JustAudioBackend backend;
+    setUp(() {
+      // The test binding answers every request with an error; stations are real.
+      HttpOverrides.global = null;
+      transport = _Transport()..install();
+      backend = JustAudioBackend(_player(null));
+    });
+    tearDown(() async {
+      await backend.dispose();
+      transport.close();
+    });
+    String loaded() => transport.loads.values.last.last.toString();
+
+    test('plays through the relay, goes back, and is forgotten', () async {
+      final station = await FakeStation.mp3();
+      addTearDown(station.close);
+      await backend.loadLive(station.url);
+      final recording = backend.recording!;
+      expect(await recording.format, 'audio/mpeg');
+      expect(loaded(), isNot(contains(station.url.toString())));
+      expect(loaded(), contains('http://127.0.0.1:'));
+
+      await backend.loadLiveAt(station.url, Duration.zero);
+      expect(backend.recording, same(recording));
+      expect(backend.liveHeard, lessThan(const Duration(seconds: 1)));
+      expect(station.listeners, 1);
+
+      backend.endRecording();
+      expect(backend.recording, isNull);
+      expect(backend.liveHeard, isNull);
+    });
+
+    test('another format plays directly, and is not tried again', () async {
+      final station = await FakeStation.other();
+      addTearDown(station.close);
+      for (var i = 0; i < 2; i++) {
+        final watch = Stopwatch()..start();
+        await backend.loadLive(station.url);
+        expect(loaded(), contains(station.url.toString()));
+        expect(backend.recording, isNull);
+        if (i == 1) expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+      }
+    });
+
+    test('HLS and a refused connection go to the platform player', () async {
+      final station = await FakeStation.mp3();
+      final url = station.url;
+      await backend.loadLive(url, hls: true);
+      expect(backend.recording, isNull);
+      expect(loaded(), contains(url.toString()));
+      expect(station.listeners, 0);
+      await station.close();
+      await backend.loadLive(url);
+      expect(backend.recording, isNull);
+      expect(loaded(), contains(url.toString()));
+    });
   });
 }

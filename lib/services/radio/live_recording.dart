@@ -14,13 +14,25 @@ import 'hls_playlist.dart';
 /// by its MP3 or AAC frames: many stations send the first seconds in a burst,
 /// so the time of arrival would be wrong.
 final class LiveRecording {
-  LiveRecording._(this._source, this.patience);
+  LiveRecording._(
+    this._source,
+    this.patience, {
+    Duration? pauseLimit,
+    this._byteLimit,
+  }) : _pauseLimit = pauseLimit ?? window;
 
   /// For tests: records [source] instead of a station.
   factory LiveRecording.of(
     Stream<LiveAudio> source, {
     Duration patience = const Duration(seconds: 10),
-  }) => LiveRecording._(source, patience).._start();
+    Duration? pauseLimit,
+    int? byteLimit,
+  }) => LiveRecording._(
+    source,
+    patience,
+    pauseLimit: pauseLimit,
+    byteLimit: byteLimit,
+  ).._start();
 
   /// How much is kept, whichever is reached first.
   static Duration window = const Duration(minutes: 30);
@@ -29,11 +41,14 @@ final class LiveRecording {
   /// What arrives this soon after opening is the station's head start.
   static Duration burst = const Duration(seconds: 3);
 
-  /// Connects to [url]. Throws when the station refuses.
+  /// Connects to [url]. Throws when the station refuses. The download ends
+  /// after a pause of [pauseLimit], by default the [window].
   static Future<LiveRecording> open(
     HttpClient client,
     Uri url, {
     bool hls = false,
+    Duration? pauseLimit,
+    int? byteLimit,
   }) async {
     var target = url;
     for (var hops = 0; hops < 6; hops++) {
@@ -73,7 +88,12 @@ final class LiveRecording {
           throw const FormatException('The station sends no audio');
         }
         final station = await HlsAudio.open(client, target, playlist);
-        return LiveRecording._(station.audio(), station.patience).._start();
+        return LiveRecording._(
+          station.audio(),
+          station.patience,
+          pauseLimit: pauseLimit,
+          byteLimit: byteLimit,
+        ).._start();
       }
       final interval = int.tryParse(
         response.headers.value('icy-metaint') ?? '',
@@ -81,6 +101,8 @@ final class LiveRecording {
       return LiveRecording._(
         withoutIcyTitles(body, interval),
         const Duration(seconds: 20),
+        pauseLimit: pauseLimit,
+        byteLimit: byteLimit,
       ).._start();
     }
     throw HttpException('Too many redirects', uri: url);
@@ -90,6 +112,10 @@ final class LiveRecording {
 
   /// How long the station can be silent while all is well.
   final Duration patience;
+  final Duration _pauseLimit;
+  final int? _byteLimit;
+  final _format = Completer<String?>();
+  BytesBuilder? _opening = BytesBuilder();
   StreamSubscription<LiveAudio>? _subscription;
   final _age = Stopwatch();
   final _pieces = ListQueue<_Piece>();
@@ -111,6 +137,26 @@ final class LiveRecording {
     return at < start ? start : at;
   }
 
+  /// Whether listening can go on from [at]. Once the station has ended, the
+  /// last few seconds are not worth returning to.
+  bool keeps(Duration at) =>
+      at >= start && at < (_done ? _end - const Duration(seconds: 10) : _end);
+
+  /// The type of the audio, `audio/mpeg` or `audio/aac`, as soon as it is
+  /// known; null for anything else, which cannot be kept by time.
+  Future<String?> get format => _format.future;
+
+  void _sniff(Uint8List audio) {
+    final opening = _opening;
+    if (opening == null) return;
+    opening.add(audio);
+    final type = LiveFrames.typeOf(opening.toBytes());
+    // Three frames of the highest bitrates fit many times over.
+    if (type == null && opening.length < 64 << 10) return;
+    _opening = null;
+    _format.complete(type);
+  }
+
   /// The station ended or was closed. What was kept can still be played.
   bool get done => _done;
 
@@ -126,6 +172,7 @@ final class LiveRecording {
   }
 
   void _add(Uint8List audio, String? title) {
+    _sniff(audio);
     for (final (data, duration) in _frames.add(audio)) {
       _pieces.add(_Piece(data, title, _end, duration));
       _end += duration;
@@ -133,7 +180,8 @@ final class LiveRecording {
     }
     if (_age.elapsed < burst && _end > _lead) _lead = _end;
     while (_pieces.length > 1 &&
-        (_bytes > byteLimit || _end - _pieces.first.start > window)) {
+        (_bytes > (_byteLimit ?? byteLimit) ||
+            _end - _pieces.first.start > window)) {
       _bytes -= _pieces.removeFirst().data.length;
       _firstPiece++;
     }
@@ -150,14 +198,18 @@ final class LiveRecording {
     if (_done) return;
     _done = true;
     _age.stop();
+    if (_opening != null) {
+      _opening = null;
+      _format.complete(null);
+    }
     _notify();
   }
 
-  /// Nobody listens: a pause. After [window] there is nothing left to return
-  /// to, so the download ends.
+  /// Nobody listens: a pause. After a while the download ends; by default once
+  /// there is nothing left to return to.
   void _watchForListeners() {
     _abandoned?.cancel();
-    if (_listeners == 0) _abandoned = Timer(window, close);
+    if (_listeners == 0) _abandoned = Timer(_pauseLimit, close);
   }
 
   int _indexOf(Duration at) {
@@ -259,6 +311,25 @@ final class LiveFrames {
     cut();
     _rest = Uint8List.fromList(Uint8List.sublistView(data, at));
     return out;
+  }
+
+  /// `audio/mpeg` or `audio/aac` if [data] holds three frames in a row, which
+  /// chance does not produce; else null.
+  static String? typeOf(Uint8List data) {
+    for (var from = 0; from + 7 <= data.length; from++) {
+      var at = from, frames = 0;
+      while (frames < 3 && at + 7 <= data.length) {
+        final frame = _frame(data, at);
+        // The same kind each time: bits 1 and 2 of the second byte tell.
+        if (frame == null || (data[at + 1] ^ data[from + 1]) & 0xfe != 0) break;
+        at += frame.bytes;
+        frames++;
+      }
+      if (frames == 3) {
+        return data[from + 1] & 0xf6 == 0xf0 ? 'audio/aac' : 'audio/mpeg';
+      }
+    }
+    return null;
   }
 
   static const _aacRates = [

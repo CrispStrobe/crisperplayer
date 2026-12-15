@@ -44,6 +44,7 @@ class StreamProxy {
           bool hls,
           LiveRecording? recording,
           Duration at,
+          String type,
           DateTime until,
         })
       >{};
@@ -52,6 +53,29 @@ class StreamProxy {
   /// recording do not each repeat them. Dropped when it stops working.
   final _resolved = <String, Uri>{};
   final _random = Random.secure();
+
+  /// iOS can take the listening socket from an app that slept in the
+  /// background, without a word; then a new one is needed.
+  Future<HttpServer> _running() async {
+    final starting = _starting;
+    if (starting != null) {
+      final server = await starting;
+      try {
+        (await Socket.connect(
+          InternetAddress.loopbackIPv4,
+          server.port,
+          timeout: const Duration(seconds: 1),
+        )).destroy();
+        return server;
+      } on IOException catch (error) {
+        // Too busy to answer in time: no reason to drop its other listeners.
+        if (error is SocketException && error.osError == null) return server;
+        if (identical(_starting, starting)) _starting = null;
+        server.close(force: true).ignore();
+      }
+    }
+    return _start();
+  }
 
   Future<HttpServer> _start() => _starting ??= () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -88,25 +112,31 @@ class StreamProxy {
         hls: hls,
         recording: null,
         at: Duration.zero,
+        type: '',
         until: until,
       ),
     );
   }
 
   /// A local URL that plays [recording] from [at] on, and then the broadcast.
-  Future<Uri> registerRecording(LiveRecording recording, Duration at) =>
-      _publish(
-        'live',
-        (until) => (
-          target: Uri(),
-          headers: const {},
-          live: true,
-          hls: false,
-          recording: recording,
-          at: at,
-          until: until,
-        ),
-      );
+  /// System players believe the [type].
+  Future<Uri> registerRecording(
+    LiveRecording recording,
+    Duration at, {
+    String type = 'audio/aac',
+  }) => _publish(
+    'live',
+    (until) => (
+      target: Uri(),
+      headers: const {},
+      live: true,
+      hls: false,
+      recording: recording,
+      at: at,
+      type: type,
+      until: until,
+    ),
+  );
 
   Future<Uri> _publish(
     String name,
@@ -117,12 +147,13 @@ class StreamProxy {
       bool hls,
       LiveRecording? recording,
       Duration at,
+      String type,
       DateTime until,
     })
     Function(DateTime until)
     entry,
   ) async {
-    final server = await _start();
+    final server = await _running();
     final now = DateTime.now();
     _entries.removeWhere((_, e) => e.until.isBefore(now));
     while (_entries.length >= maxEntries) {
@@ -152,7 +183,12 @@ class StreamProxy {
       return;
     }
     if (entry.recording case final recording?) {
-      await _sendLive(request, recording.listen(entry.at), recording.patience);
+      await _sendLive(
+        request,
+        recording.listen(entry.at),
+        recording.patience,
+        type: entry.type,
+      );
       return;
     }
     final key = segments.first;
@@ -302,13 +338,14 @@ class StreamProxy {
   Future<void> _sendLive(
     HttpRequest request,
     Stream<LiveAudio> audio,
-    Duration patience,
-  ) async {
+    Duration patience, {
+    String type = 'audio/aac',
+  }) async {
     final response = request.response;
     final titles = request.headers.value('icy-metadata') == '1';
     response.bufferOutput = false;
     response.headers
-      ..set(HttpHeaders.contentTypeHeader, 'audio/aac')
+      ..set(HttpHeaders.contentTypeHeader, type)
       // HLS segments arrive in bursts; see LiveHttpStream.idleLimit.
       ..set('x-live-patience', '${patience.inSeconds}');
     if (titles) response.headers.set('icy-metaint', '$_titleInterval');
@@ -328,6 +365,9 @@ class StreamProxy {
       } catch (_) {}
     }
   }
+
+  /// For tests: what iOS does to a sleeping app.
+  Future<void> loseSocketForTesting() async => _server?.close(force: true);
 
   /// Stops serving; registered URLs stop working.
   Future<void> close() async {

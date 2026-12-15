@@ -141,6 +141,7 @@ jobs:
             python3 scripts/android_release_smoke.py build/app/outputs/flutter-apk/app-release.apk
             adb uninstall com.crispstrobe.crisperplayer
             flutter test integration_test/browser_upload_test.dart -d emulator-5554
+            flutter test integration_test/live_rewind_test.dart -d emulator-5554
       - uses: actions/upload-artifact@v4
         if: always()
         with:

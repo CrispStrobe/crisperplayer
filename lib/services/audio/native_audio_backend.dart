@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:crisper_audio/crisper_audio.dart';
 import 'package:just_audio/just_audio.dart'
     show LoopMode, PlayerState, ProcessingState;
 
 import '../radio/live_recording.dart';
+import '../radio/live_rewinder.dart';
 import '../server/stream_proxy.dart';
 import 'audio_backend.dart';
 
@@ -67,54 +67,22 @@ class NativeAudioBackend
   Future<void> loadLive(Uri url, {bool hls = false}) =>
       loadLiveAt(url, null, hls: hls);
 
-  final _stations = HttpClient()
-    ..connectionTimeout = const Duration(seconds: 15)
-    ..autoUncompress = false;
-  Uri? _recordedUrl;
-  Duration _liveFrom = Duration.zero;
-  int _openings = 0;
+  final _rewinder = LiveRewinder();
 
   @override
-  LiveRecording? recording;
+  LiveRecording? get recording => _rewinder.recording;
 
   @override
-  Duration? get liveHeard =>
-      recording == null ? null : _liveFrom + _player.position;
+  Duration? get liveHeard => _rewinder.heard(_player.position);
 
   @override
   Future<void> loadLiveAt(Uri url, Duration? at, {bool hls = false}) async {
-    var current = recording;
-    final kept =
-        current != null &&
-        url == _recordedUrl &&
-        (at == null ? !current.done : at >= current.start && at < current.end);
-    if (!kept) {
-      endRecording();
-      at = null;
-      final opening = ++_openings;
-      current = await LiveRecording.open(_stations, url, hls: hls);
-      if (opening != _openings) {
-        current.close();
-        throw StateError('The station was closed while it was opened');
-      }
-      recording = current;
-      _recordedUrl = url;
-    }
-    _liveFrom = current.positionFor(at ?? current.live);
-    final local = await StreamProxy.instance.registerRecording(
-      current,
-      _liveFrom,
-    );
+    final local = await _rewinder.open(url, at, hls: hls);
     await _transport(_player.loadLive(local));
   }
 
   @override
-  void endRecording() {
-    _openings++;
-    recording?.close();
-    recording = null;
-    _recordedUrl = null;
-  }
+  void endRecording() => _rewinder.close();
 
   /// A path the decoder can open: files and loopback URLs as they are, any
   /// other http(s) URL through the loopback relay.
@@ -230,8 +198,7 @@ class NativeAudioBackend
   Future<void> dispose() => _disposing ??= _dispose();
 
   Future<void> _dispose() async {
-    endRecording();
-    _stations.close(force: true);
+    _rewinder.dispose();
     try {
       await _player.dispose();
     } finally {

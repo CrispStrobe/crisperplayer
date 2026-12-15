@@ -308,7 +308,7 @@
         },
         {
           "path": ".github/workflows/android-audio.yml",
-          "sha256": "fb3012fc128dc72e5895e29327a32f4886138929d86a35ea7eaade6f61e86f7a",
+          "sha256": "58967b45389ba995a27c38ab30757e80b0bd46480861e47f9cb75d9a5c72eaa3",
           "note": "Builds and inspects debug plus debug-signed R8 release APKs for arm64 and x86-64 after collecting pinned NDK notices."
         },
         {
@@ -452,12 +452,12 @@
         },
         {
           "path": ".github/workflows/android-audio.yml",
-          "sha256": "fb3012fc128dc72e5895e29327a32f4886138929d86a35ea7eaade6f61e86f7a",
+          "sha256": "58967b45389ba995a27c38ab30757e80b0bd46480861e47f9cb75d9a5c72eaa3",
           "note": "Builds and inspects debug plus debug-signed R8 release APKs for arm64 and x86-64 after collecting pinned NDK notices."
         },
         {
           "path": ".github/workflows/ci.yml",
-          "sha256": "e9901a71a37056c7f5d0ce8482440844e769a4ba3b796af436af9a6418c31e5b",
+          "sha256": "d9811a6c9cbc190cb333b6af45b2e367933401fa5bb4b85468e3ac967d04925c",
           "note": "Manual Android build prepares exact notices and audits the three-ABI release APK before artifact publication."
         },
         {

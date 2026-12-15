@@ -218,20 +218,36 @@ void main() {
       expect(backend.liveHeard, isNull);
     });
 
-    test('an Ogg Opus station is kept, except on iOS', () async {
+    test('an Ogg Opus station is kept, except before iOS 26', () async {
       final station = await FakeStation.opus();
       addTearDown(station.close);
       await backend.loadLive(station.url);
       expect(await backend.recording!.format, 'audio/ogg');
       expect(loaded(), isNot(contains(station.url.toString())));
 
+      // AVPlayer rewinds Ogg through the relay from iOS 26, not on iOS 18.
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      final apple = JustAudioBackend(_player(null));
-      addTearDown(apple.dispose);
-      await apple.loadLive(station.url);
-      expect(apple.recording, isNull);
+      final version = JustAudioBackend.iosVersion;
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        JustAudioBackend.iosVersion = version;
+      });
+      JustAudioBackend.iosVersion = () => 'Version 18.6 (Build 22G86)';
+      final old = JustAudioBackend(_player(null));
+      addTearDown(old.dispose);
+      await old.loadLive(station.url);
+      expect(old.recording, isNull);
       expect(loaded(), contains(station.url.toString()));
+
+      JustAudioBackend.iosVersion = () => 'Version 26.3 (Build 23D5103d)';
+      final recent = JustAudioBackend(_player(null));
+      addTearDown(recent.dispose);
+      await recent.loadLive(station.url);
+      expect(await recent.recording!.format, 'audio/ogg');
+
+      expect(iosMajorVersion('Version 26.3 (Build 23D5103d)'), 26);
+      expect(iosMajorVersion('Version 18.6 (Build 22G86)'), 18);
+      expect(iosMajorVersion(''), 0);
     });
 
     test('another format plays directly, and is not tried again', () async {

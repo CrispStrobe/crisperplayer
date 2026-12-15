@@ -69,8 +69,12 @@ void main() {
         });
       },
       timeout: const Timeout(Duration(minutes: 4)),
-      // iOS keeps MP3 and AAC stations only; see JustAudioBackend.
-      skip: name == 'Opus' && Platform.isIOS,
+      // Before iOS 26, iOS keeps MP3 and AAC stations only; see
+      // JustAudioBackend.
+      skip:
+          name == 'Opus' &&
+          Platform.isIOS &&
+          iosMajorVersion(Platform.operatingSystemVersion) < 26,
     );
   }
 }

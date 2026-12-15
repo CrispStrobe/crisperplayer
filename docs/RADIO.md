@@ -172,10 +172,10 @@ FLAC.
 Ogg stations are timed by the granule positions of their pages; the first
 audio page after joining a Vorbis stream has none before it, so up to about a
 second is not counted. A listener who goes back into the middle of a stream
-first gets its header pages again. On macOS (tried on macOS 26) AVPlayer rewinds
-Ogg Vorbis and Opus stations through the relay as well. On iOS they play
-directly and cannot be rewound: AVPlayer plays Ogg only on recent systems, and
-that is untried through the relay. FLAC stations, and any the app cannot open itself,
+first gets its header pages again. AVPlayer rewinds Ogg Opus stations through
+the relay on macOS 26 and iOS 26 (the radio test passed in the macOS app and on
+an iOS 26.3 simulator). On iOS 18.6 it refuses Ogg from the relay ("Operation
+Stopped"), so before iOS 26 Ogg stations play directly and cannot be rewound. FLAC stations, and any the app cannot open itself,
 play directly everywhere.
 
 A kept HLS station plays in one quality, the best it offers. If it stands still

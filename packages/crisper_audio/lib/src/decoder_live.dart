@@ -356,9 +356,10 @@ final class _LiveDecoder implements LivePcmDecoder {
       final data = _stream.peek(_stream.available);
       if (data.length < 4) return false;
       if (!_matches(data, 0, 'OggS')) {
-        // Lost the page framing: find the next page.
+        // Lost the page framing: find the next page. A damaged page can be
+        // as long as the largest, and FLAC fills them.
         _stream.skip(1);
-        if (++_lostBytes > 64 * 1024) {
+        if (++_lostBytes > 4 * _oggMaxPage) {
           throw const FormatException('The station stream lost its framing');
         }
         continue;

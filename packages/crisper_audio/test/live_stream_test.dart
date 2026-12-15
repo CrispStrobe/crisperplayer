@@ -424,6 +424,21 @@ void main() {
     }, skip: skipNative);
   }
 
+  test('an Ogg FLAC station plays on past a damaged page', () async {
+    // FLAC fills Ogg pages, so finding the next one can take a long search.
+    final bytes = File(fixture('stereo_pcm16.oga')).readAsBytesSync();
+    // Two damaged pages in a row: about 120 KiB to search past.
+    const third = 79 + 76 + 60921;
+    bytes[third + 1000] ^= 0x55;
+    bytes[third + 61159 + 1000] ^= 0x55;
+    station = FakeStation(bytes);
+    final read = await listen(await station.start());
+    expect(read.format, 'ogg-flac-live');
+    expect(read.ended, isTrue);
+    // Those two pages, about 1.4 s, are lost of the four seconds.
+    expect(read.pcm.length / 2 / 44100, greaterThan(2.3));
+  }, skip: skipNative);
+
   test('a FLAC station that states no total length plays', () async {
     // Live FLAC streams leave STREAMINFO's total at 0: unknown.
     final bytes = File(fixture('stereo_pcm16.flac')).readAsBytesSync();

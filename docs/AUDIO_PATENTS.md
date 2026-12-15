@@ -7,7 +7,8 @@ questions. Passing the source/license audit does not answer all three.
 
 ## Current status
 
-No AAC decoder is bundled on any platform. Glint decodes MP3 and FLAC only; its
+No AAC decoder is bundled on any platform. Glint decodes MP3, FLAC, Ogg Vorbis
+and Opus on Windows and Linux; its
 AAC sources and tables were removed from this repository's build and vendored
 closure, and `scripts/audit_native_audio.py` rejects them if they return.
 Nothing falls back to a bundled decoder when the system has none: the app says
@@ -108,8 +109,8 @@ artifact review.
 | Format | Primary-source position | Decision for this app |
 | --- | --- | --- |
 | FLAC | [Xiph](https://xiph.org/flac/license.html) states no format royalties and no known patents covering the formats or implemented methods. Reference libraries are BSD; some accompanying tools are GPL. | Retain current FLAC and consider a permissive library for wider coverage. |
-| Vorbis | [Xiph](https://www.xiph.org/vorbis/faq/) describes a patent/royalty-free format and BSD reference libraries. | Strong addition through libvorbisfile/libvorbis/libogg. |
-| Opus | [The project](https://opus-codec.org/license/) provides BSD code and explicit royalty-free patent grants with defensive conditions. It is patented, not unpatented. | Strong addition for this independently distributed app; retain the actual patent grants alongside source notices. |
+| Vorbis | [Xiph](https://www.xiph.org/vorbis/faq/) describes a patent/royalty-free format and BSD reference libraries. | Added on Windows and Linux through Glint's clean-room Vorbis I decoder (MIT), 2026-12-15. |
+| Opus | [The project](https://opus-codec.org/license/) provides BSD code and explicit royalty-free patent grants with defensive conditions. It is patented, not unpatented. | Added on Windows and Linux through Glint's clean-room decoder (MIT), mono and stereo, 2026-12-15; `DESKTOP-AUDIO.txt` points to the grants. |
 | MP3 | [Fraunhofer](https://www.audioblog.iis.fraunhofer.com/mp3-software-patents-licenses) says the last core patent in its Technicolor program expired on 23 April 2017, while distinguishing possible implementation/enhancement claims. | Retain the permissive implementation; describe that portfolio's expiration accurately. |
 | ALAC | [Apple's reference implementation](https://macosforge.github.io/alac/) is Apache-2.0, with its contributor patent grant. | Viable additional decoder; this is not proof of universal third-party clearance. |
 

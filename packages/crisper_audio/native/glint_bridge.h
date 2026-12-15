@@ -39,6 +39,38 @@ CA_GLINT_EXPORT int32_t ca_glint_flac_frame_info(const uint8_t* streaminfo,
 CA_GLINT_EXPORT int32_t ca_glint_flac_decode(const uint8_t* streaminfo,
     const uint8_t* data, int32_t length, float* pcm, int32_t pcm_samples,
     ca_glint_flac_info* info);
+
+// Ogg Vorbis and Opus, one packet per call; Dart reads the Ogg pages.
+#define CA_GLINT_OGG_CHANNELS 8
+// Largest Vorbis block; a packet yields at most half of it per channel.
+#define CA_GLINT_VORBIS_BLOCK 8192
+// Opus packets last at most 120 ms: 5760 frames at 48 kHz.
+#define CA_GLINT_OPUS_FRAMES 5760
+typedef struct ca_glint_ogg_info {
+    int32_t sample_rate;
+    int32_t channels;
+    int32_t max_frames;
+} ca_glint_ogg_info;
+
+// The identification and setup header packets; the comment header is not
+// needed. Returns NULL for an invalid or unsupported stream.
+CA_GLINT_EXPORT void* ca_glint_vorbis_create(const uint8_t* identification,
+    int32_t identification_length, const uint8_t* setup, int32_t setup_length,
+    ca_glint_ogg_info* info);
+CA_GLINT_EXPORT void ca_glint_vorbis_destroy(void* context);
+// Forgets the overlap: after a seek, the next packet yields no audio.
+CA_GLINT_EXPORT int32_t ca_glint_vorbis_restart(void* context);
+// Interleaved frames finished by this packet (0 for the first after a
+// restart), or <0 for a corrupt packet.
+CA_GLINT_EXPORT int32_t ca_glint_vorbis_decode(void* context,
+    const uint8_t* packet, int32_t length, float* pcm, int32_t max_frames);
+
+// Mono or stereo Opus (channel mapping family 0), decoded at 48 kHz.
+CA_GLINT_EXPORT void* ca_glint_opus_create(int32_t channels);
+CA_GLINT_EXPORT void ca_glint_opus_destroy(void* context);
+CA_GLINT_EXPORT int32_t ca_glint_opus_restart(void* context, int32_t channels);
+CA_GLINT_EXPORT int32_t ca_glint_opus_decode(void* context, int32_t channels,
+    const uint8_t* packet, int32_t length, float* pcm, int32_t max_frames);
 #ifdef __cplusplus
 }
 #endif

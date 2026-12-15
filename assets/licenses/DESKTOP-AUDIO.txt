@@ -13,7 +13,11 @@ https://github.com/CrispStrobe/glint/tree/7b458cff0fc9c397f671c422db4770c72fc22f
 Exact selected files, original/current hashes and local decoder patches:
 packages/crisper_audio/native/vendor/glint/UPSTREAM.json and UPSTREAM.patch
 
-Glint's MP3 and FLAC decoders are MIT.
+Glint's MP3, FLAC, Ogg Vorbis and Opus decoders are MIT.
+
+Opus is covered by royalty-free patent licenses from its contributors for
+implementations of the Opus standard (RFC 6716), with defensive conditions:
+https://opus-codec.org/license/
 
 No AAC decoder is included. AAC is decoded by the operating system: Media
 Foundation on Windows, an installed GStreamer plugin on Linux.

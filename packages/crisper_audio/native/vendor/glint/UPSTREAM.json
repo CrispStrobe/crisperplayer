@@ -34,10 +34,245 @@
       "path": "src/flac_decoder.hpp",
       "upstream_sha256": "a2b94ad4b72d700613ceee2cd559fd7c024be04812bfd7368e48adfbbc270601",
       "vendored_sha256": "af6ec1da869114aca156539c7792f2de5ca63bcd296314dadf55fdda24ebe359"
+    },
+    {
+      "path": "src/intmath.hpp",
+      "upstream_sha256": "e8115b77cf212f73e19c132a10604c07850fae87bd900c351d5320b72a733430",
+      "vendored_sha256": "e8115b77cf212f73e19c132a10604c07850fae87bd900c351d5320b72a733430"
+    },
+    {
+      "path": "src/opus_celt_bands.cpp",
+      "upstream_sha256": "aecff34d59ca5d1ed56ccf6bd8733c42f259df44cfe74a6175174fc65adad769",
+      "vendored_sha256": "aecff34d59ca5d1ed56ccf6bd8733c42f259df44cfe74a6175174fc65adad769"
+    },
+    {
+      "path": "src/opus_celt_bands.hpp",
+      "upstream_sha256": "87729cd2526c92f35ba2e8e62d838b9a7f693b42b2510634392f740a3dda56bb",
+      "vendored_sha256": "87729cd2526c92f35ba2e8e62d838b9a7f693b42b2510634392f740a3dda56bb"
+    },
+    {
+      "path": "src/opus_celt_decoder.cpp",
+      "upstream_sha256": "4ed3a82022025277e394805d43a890b6e4e65a8dbb166498e43908c02b6ee525",
+      "vendored_sha256": "4ed3a82022025277e394805d43a890b6e4e65a8dbb166498e43908c02b6ee525"
+    },
+    {
+      "path": "src/opus_celt_decoder.hpp",
+      "upstream_sha256": "d8e7b9db9b56858b5b7d40017e43678c982882d4c07b6e8e2c19363ae0e6de0e",
+      "vendored_sha256": "d8e7b9db9b56858b5b7d40017e43678c982882d4c07b6e8e2c19363ae0e6de0e"
+    },
+    {
+      "path": "src/opus_celt_energy.cpp",
+      "upstream_sha256": "47493745900132dca0019454af1d791932c2d718b5d5ea6b1d912ad595e0c2dc",
+      "vendored_sha256": "47493745900132dca0019454af1d791932c2d718b5d5ea6b1d912ad595e0c2dc"
+    },
+    {
+      "path": "src/opus_celt_energy.hpp",
+      "upstream_sha256": "49205ba9d83a9b1389a6e51c1df384385a1b08837ca82b022a4d8f2f5b4e75d8",
+      "vendored_sha256": "49205ba9d83a9b1389a6e51c1df384385a1b08837ca82b022a4d8f2f5b4e75d8"
+    },
+    {
+      "path": "src/opus_celt_rate.cpp",
+      "upstream_sha256": "6d2048b3a3d2fc40a8a95c988ebb8949cc53f2e74e1b99ca692447a9011dea82",
+      "vendored_sha256": "6d2048b3a3d2fc40a8a95c988ebb8949cc53f2e74e1b99ca692447a9011dea82"
+    },
+    {
+      "path": "src/opus_celt_rate.hpp",
+      "upstream_sha256": "c3ecad22466f6812ecf2901c327aab9d7573004cf9307a8551316a4f5290ea59",
+      "vendored_sha256": "c3ecad22466f6812ecf2901c327aab9d7573004cf9307a8551316a4f5290ea59"
+    },
+    {
+      "path": "src/opus_celt_tables.hpp",
+      "upstream_sha256": "fc6ae0d8413edf309b69cc2e3099cf50ca677281c503ce93b317fc7bab5fb8ed",
+      "vendored_sha256": "fc6ae0d8413edf309b69cc2e3099cf50ca677281c503ce93b317fc7bab5fb8ed"
+    },
+    {
+      "path": "src/opus_cwrs.cpp",
+      "upstream_sha256": "d388b53249949502684ccff94eaba48ee73e680e0475772623c52d1dfbec7242",
+      "vendored_sha256": "d388b53249949502684ccff94eaba48ee73e680e0475772623c52d1dfbec7242"
+    },
+    {
+      "path": "src/opus_cwrs.hpp",
+      "upstream_sha256": "dc0c996a1847e80de749d3f2257172bb77eb1f6a6a6c0b6c444676efb502d61d",
+      "vendored_sha256": "dc0c996a1847e80de749d3f2257172bb77eb1f6a6a6c0b6c444676efb502d61d"
+    },
+    {
+      "path": "src/opus_decoder.cpp",
+      "upstream_sha256": "e192013ea08744946eff509180230370f7fd88dcde36f110a8a3eb345e226781",
+      "vendored_sha256": "e192013ea08744946eff509180230370f7fd88dcde36f110a8a3eb345e226781"
+    },
+    {
+      "path": "src/opus_decoder.hpp",
+      "upstream_sha256": "6474f707a18dd5bfde6b306a88b13b04410e783d7e21b035b7bb58eaf533180f",
+      "vendored_sha256": "6474f707a18dd5bfde6b306a88b13b04410e783d7e21b035b7bb58eaf533180f"
+    },
+    {
+      "path": "src/opus_ec.cpp",
+      "upstream_sha256": "37dafec84a50019aae3189672fd7431c42d78afe73e9d5eddcb2bee811611659",
+      "vendored_sha256": "37dafec84a50019aae3189672fd7431c42d78afe73e9d5eddcb2bee811611659"
+    },
+    {
+      "path": "src/opus_ec.hpp",
+      "upstream_sha256": "a3bea4e8f321d49f01b53dee06e59248ef2647a23b8b7431c86a4078ee5b7ce4",
+      "vendored_sha256": "a3bea4e8f321d49f01b53dee06e59248ef2647a23b8b7431c86a4078ee5b7ce4"
+    },
+    {
+      "path": "src/opus_laplace.cpp",
+      "upstream_sha256": "ee5c6ff6fbf8efe078f05204c2efa73aee1b30e5d35a35a61a863f10036ee0c4",
+      "vendored_sha256": "ee5c6ff6fbf8efe078f05204c2efa73aee1b30e5d35a35a61a863f10036ee0c4"
+    },
+    {
+      "path": "src/opus_laplace.hpp",
+      "upstream_sha256": "4318d8ab0de58ab1c677bde19f4e27e912f8575c23cb6d7c0f5470c616fc8557",
+      "vendored_sha256": "4318d8ab0de58ab1c677bde19f4e27e912f8575c23cb6d7c0f5470c616fc8557"
+    },
+    {
+      "path": "src/opus_mdct.cpp",
+      "upstream_sha256": "87dbb453eb3d18985130f5bca47c85277c503a60eb2e36df5c39e059e4557195",
+      "vendored_sha256": "87dbb453eb3d18985130f5bca47c85277c503a60eb2e36df5c39e059e4557195"
+    },
+    {
+      "path": "src/opus_mdct.hpp",
+      "upstream_sha256": "c56a25191c371085a1286902ca47a83647883cd3b9dce7686e2ea6bd80a8ffda",
+      "vendored_sha256": "c56a25191c371085a1286902ca47a83647883cd3b9dce7686e2ea6bd80a8ffda"
+    },
+    {
+      "path": "src/opus_ms_decoder.cpp",
+      "upstream_sha256": "1ed16d2bdeafeb955b6d0a67a1f54ed5b8ef83646a01269c626722f8b39f6494",
+      "vendored_sha256": "1ed16d2bdeafeb955b6d0a67a1f54ed5b8ef83646a01269c626722f8b39f6494"
+    },
+    {
+      "path": "src/opus_ms_decoder.hpp",
+      "upstream_sha256": "fae5afe17052ae64acce8d813530e2abe565301d9fd6fe98cdcbff653ede509c",
+      "vendored_sha256": "fae5afe17052ae64acce8d813530e2abe565301d9fd6fe98cdcbff653ede509c"
+    },
+    {
+      "path": "src/opus_ogg.cpp",
+      "upstream_sha256": "40a9abcdb9f7322b67899dd6f7612a8668c235ffad392d28822358b8a939af1e",
+      "vendored_sha256": "40a9abcdb9f7322b67899dd6f7612a8668c235ffad392d28822358b8a939af1e"
+    },
+    {
+      "path": "src/opus_ogg.hpp",
+      "upstream_sha256": "edc8ebd3c6eba43f52942dca229c534a2a2f6ef6b6c0c9155724df9edd73fe40",
+      "vendored_sha256": "edc8ebd3c6eba43f52942dca229c534a2a2f6ef6b6c0c9155724df9edd73fe40"
+    },
+    {
+      "path": "src/opus_silk_decoder.cpp",
+      "upstream_sha256": "6a739fb845682df77694f027fc10b126fd94faa468940626c6003adb8b6203ac",
+      "vendored_sha256": "6a739fb845682df77694f027fc10b126fd94faa468940626c6003adb8b6203ac"
+    },
+    {
+      "path": "src/opus_silk_decoder.hpp",
+      "upstream_sha256": "9fd45629892ba802dead6b6cf7fcaedde344071771f10f6b45a9916af89c034f",
+      "vendored_sha256": "9fd45629892ba802dead6b6cf7fcaedde344071771f10f6b45a9916af89c034f"
+    },
+    {
+      "path": "src/opus_silk_excitation.cpp",
+      "upstream_sha256": "3f17788c5d300d7e520d24c9c2ec10aca275b8dee1d374a80d4dcfd40a9b6aee",
+      "vendored_sha256": "3f17788c5d300d7e520d24c9c2ec10aca275b8dee1d374a80d4dcfd40a9b6aee"
+    },
+    {
+      "path": "src/opus_silk_excitation.hpp",
+      "upstream_sha256": "d8a3467b2d102226b3026a00f42e8d39ba443007b4823c3688b9d165f5af40ab",
+      "vendored_sha256": "d8a3467b2d102226b3026a00f42e8d39ba443007b4823c3688b9d165f5af40ab"
+    },
+    {
+      "path": "src/opus_silk_frame.cpp",
+      "upstream_sha256": "1c386fcada6dd4916936a45e1d5c0da9981e9fc62bfa530c9116931a2093bf0b",
+      "vendored_sha256": "1c386fcada6dd4916936a45e1d5c0da9981e9fc62bfa530c9116931a2093bf0b"
+    },
+    {
+      "path": "src/opus_silk_frame.hpp",
+      "upstream_sha256": "7d2754c922d2038dde8144157f5c80a60ea140400e306a0053e19f74be2e1b4e",
+      "vendored_sha256": "7d2754c922d2038dde8144157f5c80a60ea140400e306a0053e19f74be2e1b4e"
+    },
+    {
+      "path": "src/opus_silk_indices.cpp",
+      "upstream_sha256": "0069360a30fe766eb950d24cbbf0142e432d77aad7c68094d12ab43a2ff4d66a",
+      "vendored_sha256": "0069360a30fe766eb950d24cbbf0142e432d77aad7c68094d12ab43a2ff4d66a"
+    },
+    {
+      "path": "src/opus_silk_indices.hpp",
+      "upstream_sha256": "77012a7b82e4428c6ab896a9ff402dad4636e8abef437c00aea4083dfefb6cdc",
+      "vendored_sha256": "77012a7b82e4428c6ab896a9ff402dad4636e8abef437c00aea4083dfefb6cdc"
+    },
+    {
+      "path": "src/opus_silk_math.hpp",
+      "upstream_sha256": "f159d2b2d8cbf4ee6496255079fb486be98b29a7637cbc39bbf512d3a3b397ee",
+      "vendored_sha256": "f159d2b2d8cbf4ee6496255079fb486be98b29a7637cbc39bbf512d3a3b397ee"
+    },
+    {
+      "path": "src/opus_silk_nlsf.cpp",
+      "upstream_sha256": "d1390a3d6c1539be0ed0fd35b951d2632966e03230c9ebad3ed042e291c4c091",
+      "vendored_sha256": "d1390a3d6c1539be0ed0fd35b951d2632966e03230c9ebad3ed042e291c4c091"
+    },
+    {
+      "path": "src/opus_silk_nlsf.hpp",
+      "upstream_sha256": "ea9e7452968834a0a057591232f2504ff31497dc9f559478889b609dbf12985e",
+      "vendored_sha256": "ea9e7452968834a0a057591232f2504ff31497dc9f559478889b609dbf12985e"
+    },
+    {
+      "path": "src/opus_silk_plc.cpp",
+      "upstream_sha256": "fc2740c40fd14966c43643a5001dfa42ee742d8cdd0e90875f5331034666c2c8",
+      "vendored_sha256": "fc2740c40fd14966c43643a5001dfa42ee742d8cdd0e90875f5331034666c2c8"
+    },
+    {
+      "path": "src/opus_silk_plc.hpp",
+      "upstream_sha256": "71421c9556f386b8efba6c4d3921f22bb81df80f5994432345e5e7558a753aa6",
+      "vendored_sha256": "71421c9556f386b8efba6c4d3921f22bb81df80f5994432345e5e7558a753aa6"
+    },
+    {
+      "path": "src/opus_silk_resampler.cpp",
+      "upstream_sha256": "c2cc5e6f70a81b4b08ca3f4a0d92a82a7e2ddd86c3de4a37823da6c07e9ad071",
+      "vendored_sha256": "c2cc5e6f70a81b4b08ca3f4a0d92a82a7e2ddd86c3de4a37823da6c07e9ad071"
+    },
+    {
+      "path": "src/opus_silk_resampler.hpp",
+      "upstream_sha256": "a17bf3c80a0a159d4658127d17688c66d98cce1ed393ed76d8eb0e8e461b207d",
+      "vendored_sha256": "a17bf3c80a0a159d4658127d17688c66d98cce1ed393ed76d8eb0e8e461b207d"
+    },
+    {
+      "path": "src/opus_silk_stereo.cpp",
+      "upstream_sha256": "cf8571397a7dd0b451bb6258b186aaa7e53a820d7396f326cf36b0c4feea4689",
+      "vendored_sha256": "cf8571397a7dd0b451bb6258b186aaa7e53a820d7396f326cf36b0c4feea4689"
+    },
+    {
+      "path": "src/opus_silk_stereo.hpp",
+      "upstream_sha256": "c0f3e04da88b6c1b627997f6d1fd3d054f5fdc08abe616deecdec2052e4fd551",
+      "vendored_sha256": "c0f3e04da88b6c1b627997f6d1fd3d054f5fdc08abe616deecdec2052e4fd551"
+    },
+    {
+      "path": "src/opus_silk_tables.hpp",
+      "upstream_sha256": "44abdbb46f8352af637d69e4761d9bccab568ebc5658b3ae9ee1d7ef79b7cc89",
+      "vendored_sha256": "44abdbb46f8352af637d69e4761d9bccab568ebc5658b3ae9ee1d7ef79b7cc89"
+    },
+    {
+      "path": "src/vorbis_bits.hpp",
+      "upstream_sha256": "42eae021de2c5c32b936b5eaefcab6a8bb3bf43c1a9c1e679315d75192f7ca39",
+      "vendored_sha256": "42eae021de2c5c32b936b5eaefcab6a8bb3bf43c1a9c1e679315d75192f7ca39"
+    },
+    {
+      "path": "src/vorbis_decoder.cpp",
+      "upstream_sha256": "75851649b1dea5685ec2f21fc67069bc988d21b1a848f7fe10df5315d1936126",
+      "vendored_sha256": "75851649b1dea5685ec2f21fc67069bc988d21b1a848f7fe10df5315d1936126"
+    },
+    {
+      "path": "src/vorbis_decoder.hpp",
+      "upstream_sha256": "c1d173454c359099a10bb15bdb7e7305ec748ba63071e8e04149de45ad67fffc",
+      "vendored_sha256": "c1d173454c359099a10bb15bdb7e7305ec748ba63071e8e04149de45ad67fffc"
+    },
+    {
+      "path": "src/vorbis_imdct.hpp",
+      "upstream_sha256": "58ad59c7a3e3b66b9a8d4cf7605cea1756bf4d7627c98349849aa471920b2437",
+      "vendored_sha256": "58ad59c7a3e3b66b9a8d4cf7605cea1756bf4d7627c98349849aa471920b2437"
+    },
+    {
+      "path": "src/vorbis_ogg.hpp",
+      "upstream_sha256": "0118927eabe1100370efa8934e2425d85cc614447db10b7220e0c94e2d8814af",
+      "vendored_sha256": "0118927eabe1100370efa8934e2425d85cc614447db10b7220e0c94e2d8814af"
     }
   ],
   "patch_file": "UPSTREAM.patch",
   "patch_sha256": "9cf1abc4f79e4cf4a6dd5478b1b398b250d5d52ba2418ac056371704de6b3667",
-  "source_scope": "MPEG-1/2/2.5 Layer III and bounded native FLAC frame decoders plus required tables; no AAC, encoders, CLI, WASM, resampler, Opus, or Vorbis. The upstream FLAC whole-file helper is excluded with CRISPER_FLAC_FRAME_ONLY.",
+  "source_scope": "MPEG-1/2/2.5 Layer III and bounded native FLAC frame decoders, the Ogg Vorbis I packet decoder and the mono/stereo Opus decoder (SILK, CELT, hybrid), with their required tables; no AAC, encoders, CLI, WASM or resampler. The upstream FLAC whole-file helper is excluded with CRISPER_FLAC_FRAME_ONLY. The Vorbis and Opus files are unmodified; ../../glint_ogg.cpp includes vorbis_decoder.cpp to reach its per-packet decoder.",
   "selected_license_expression": "MIT"
 }

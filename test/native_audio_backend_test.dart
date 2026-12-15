@@ -310,6 +310,42 @@ void main() {
     expect(states, contains(ProcessingState.completed));
   }, skip: skip);
 
+  test(
+    'an Ogg Vorbis station plays through the relay, without rewinding',
+    () async {
+      final audio = File(
+        'packages/crisper_audio/test/fixtures/stereo_vorbis.ogg',
+      ).readAsBytesSync();
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((r) async {
+        r.response.headers.set('content-type', 'application/ogg');
+        // The file once, then silence on air: an endless station.
+        r.response.add(audio);
+        await r.response.flush();
+        await Future<void>.delayed(const Duration(seconds: 30));
+        await r.response.close();
+      });
+      final player = NativeAudioPlayer(libraryPath: library, testOutput: true);
+      final backend = NativeAudioBackend(player: player);
+      addTearDown(backend.dispose);
+      final titles = <String?>[];
+      final a = backend.liveTitles.listen(titles.add);
+      addTearDown(a.cancel);
+      await backend.loadLive(
+        Uri.parse('http://127.0.0.1:${server.port}/live.ogg'),
+      );
+      expect(backend.recording, isNull);
+      await backend.play();
+      var presented = 0;
+      for (var i = 0; i < 400 && presented < 88200; i++) {
+        presented += await player.pump(800);
+      }
+      expect(presented, greaterThanOrEqualTo(88200));
+    },
+    skip: skip,
+  );
+
   test('stopping a station ends the download behind the relay', () async {
     final audio = File(
       'packages/crisper_audio/test/fixtures/stereo_lc.aac',

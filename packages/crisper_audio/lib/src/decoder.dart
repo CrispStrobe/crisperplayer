@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT
+import 'dart:collection';
+import 'dart:convert';
 import 'dart:ffi';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -16,6 +18,7 @@ part 'decoder_raw.dart';
 part 'decoder_wav.dart';
 part 'decoder_flac.dart';
 part 'decoder_live.dart';
+part 'decoder_ogg.dart';
 
 /// A seekable, bounded-memory decoder for local audio files.
 ///
@@ -75,6 +78,9 @@ abstract class PcmDecoder {
       }
       if (_matches(header, 0, 'fLaC')) {
         return _FlacDecoder.open(reader, library);
+      }
+      if (_matches(header, 0, 'OggS')) {
+        return _OggDecoder.open(reader, library ?? openNativeLibrary());
       }
       _EncodedSource source;
       // ISO-BMFF files may begin with a small free/wide box before ftyp/moov.

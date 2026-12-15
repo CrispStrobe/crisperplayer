@@ -6,12 +6,26 @@ The upstream project declares the MIT license retained in `LICENSE`.
 `UPSTREAM.json` records SHA-256 for every original and retained file; the
 reproducible local changes are in `UPSTREAM.patch`.
 
-This subset compiles the MPEG-1/2/2.5 Layer III and native FLAC frame decoders
-and their required tables. It contains no AAC code or tables, encoder objects,
+This subset compiles the MPEG-1/2/2.5 Layer III and native FLAC frame decoders,
+the Ogg Vorbis I decoder and the Opus decoder (SILK, CELT and hybrid modes;
+mono and stereo), and their required tables. It contains no AAC code or tables, encoder objects,
 command line tools, WASM, FFmpeg library or resampler. AAC is decoded by the
 operating system (`../../system_aac.h`). The upstream FLAC whole-file
 convenience function is excluded by `CRISPER_FLAC_FRAME_ONLY`.
 The host uses the separate `../../glint_bridge.cpp` bounded-frame ABI.
+
+## Vorbis and Opus
+
+The Vorbis and Opus files are unmodified. Glint's per-packet Vorbis decoder
+and setup parser sit in an unnamed namespace of `src/vorbis_decoder.cpp`,
+behind its whole-file `decode_ogg()`; `../../glint_ogg.cpp` includes that
+source file to reach them, so `glint.cmake` does not compile it on its own.
+Opus uses the public `glint::opus::OpusDecoder`. Dart reads the Ogg pages
+(`lib/src/decoder_ogg.dart`) and passes one packet per call. Upstream reports
+that the Opus decoder passes all 12 RFC 6716/8251 test vectors and that the
+Vorbis decoder matches libvorbis; here, stereo Opus at 64 kbit/s matched
+libopus to 90 dB SNR. Mono SILK at 16 kbit/s matched to 38 dB, two samples
+later than libopus, which points at the 48 kHz resampler (checked 2026-12-15).
 
 ## Local decoder changes
 

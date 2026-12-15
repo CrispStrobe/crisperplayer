@@ -100,10 +100,15 @@ def check_download_import(command, output):
             uri = 'content://media/external/downloads/' + row[1]
             try:
                 run('shell', 'content', 'write', '--uri', uri, input=source.read_bytes())
+                # Newer Android derives the type again once the file is written;
+                # set it back to what the original bug report had.
+                run('shell', 'content', 'update', '--uri', uri, '--bind',
+                    'mime_type:s:application/octet-stream')
                 metadata = run('shell', 'content', 'query', '--uri', uri,
                                '--projection', '_display_name:mime_type').stdout.decode()
                 if 'application/octet-stream' not in metadata:
-                    raise RuntimeError('Fixture did not retain the regression MIME type')
+                    raise RuntimeError('Fixture did not retain the regression MIME type: ' +
+                                       metadata.strip())
                 (output / ('picker-fixture' + source.suffix + '.txt')).write_text(metadata)
                 tap(wait_node(lambda a: label('Import audiobooks')(a) or label('Import')(a)))
                 tap(wait_node(label('Import audio files')))

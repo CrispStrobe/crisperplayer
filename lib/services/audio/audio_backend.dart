@@ -196,8 +196,33 @@ class JustAudioBackend
   );
   static bool get _phone => defaultTargetPlatform != TargetPlatform.macOS;
 
-  /// Stations that only the platform player itself can play.
-  final _unkept = <Uri>{};
+  /// Stations left to the platform player itself until the given time: it
+  /// alone can play them, or it copes better with a weak connection.
+  final _unkept = <Uri, DateTime>{};
+  static const _unkeptFor = Duration(hours: 1);
+
+  /// How long an HLS station can stand still before the platform player takes
+  /// over, which adapts the quality to the connection.
+  @visibleForTesting
+  Duration stallLimit = const Duration(seconds: 8);
+  Timer? _stallWatch;
+
+  void _watchForStalls(Uri url) {
+    const step = Duration(milliseconds: 500);
+    var heard = position, still = Duration.zero;
+    _stallWatch = Timer.periodic(step, (_) {
+      final now = position;
+      if (!playing || now != heard) {
+        heard = now;
+        still = Duration.zero;
+      } else if ((still += step) >= stallLimit) {
+        _unkept[url] = DateTime.now().add(_unkeptFor);
+        endRecording();
+        // The coordinator connects again.
+        _states.addError(StateError('The station stalled'));
+      }
+    });
+  }
 
   @override
   LiveRecording? get recording => keepLive ? _rewinder.recording : null;
@@ -206,6 +231,8 @@ class JustAudioBackend
       recording == null ? null : _rewinder.heard(position);
   @override
   void endRecording() {
+    _stallWatch?.cancel();
+    _stallWatch = null;
     if (keepLive) _rewinder.close();
   }
 
@@ -213,26 +240,28 @@ class JustAudioBackend
   Future<void> loadLive(Uri url, {bool hls = false}) =>
       loadLiveAt(url, null, hls: hls);
 
-  /// HLS stays with the platform player, which adapts the quality to the
-  /// connection; so does everything that cannot be kept.
+  /// What cannot be kept plays directly.
   @override
   Future<void> loadLiveAt(Uri url, Duration? at, {bool hls = false}) async {
-    if (keepLive &&
-        !hls &&
-        !url.path.toLowerCase().contains('.m3u8') &&
-        !_unkept.contains(url)) {
+    _stallWatch?.cancel();
+    if (keepLive && !(_unkept[url]?.isAfter(DateTime.now()) ?? false)) {
       try {
         final local = await _rewinder
-            .open(url, at)
+            .open(url, at, hls: hls)
             .timeout(const Duration(seconds: 12));
-        await _playLive(AudioSource.uri(local));
+        await _playLive(
+          AudioSource.uri(local),
+        ).timeout(const Duration(seconds: 10));
+        if (hls || url.path.toLowerCase().contains('.m3u8')) {
+          _watchForStalls(url);
+        }
         return;
       } on LiveOpeningCancelled {
         rethrow;
       } on PlayerInterruptedException {
         rethrow;
       } on FormatException {
-        _unkept.add(url);
+        _unkept[url] = DateTime.now().add(_unkeptFor);
       } on Object {
         // Perhaps only this time; the platform player may manage.
       }
@@ -342,6 +371,7 @@ class JustAudioBackend
 
   @override
   Future<void> dispose() async {
+    _stallWatch?.cancel();
     if (keepLive) _rewinder.dispose();
     await _sessionSubscription?.cancel();
     for (final subscription in _forwarding) {

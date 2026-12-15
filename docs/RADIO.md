@@ -166,15 +166,21 @@ of MP3, AAC, AAC+ and HLS): 37 were kept at the broadcast's pace and could be
 read from 30 seconds back; the other three refused the connection.
 
 On Android, iOS and macOS the platform player hears the kept station through
-the app's loopback relay. This works for MP3, AAC and AAC+ stations. HLS stations
-stay with the platform player, which adapts their quality to the connection.
-So do Ogg, Opus and FLAC stations, and any the app cannot open itself. These
-play as before and cannot be rewound there.
+the app's loopback relay. This works for MP3, AAC and AAC+ stations, including
+[HLS](#hls). Ogg, Opus and FLAC stations, and any the app cannot open itself, play
+directly and cannot be rewound there.
 
-Tried on 2026-12-14 with AVPlayer on macOS and six catalogue stations (two MP3,
-four AAC or AAC+): each played from 20 seconds back, with titles. `integration_test/live_rewind_test.dart`
-pauses and rewinds an MP3 and an AAC test station: on an Android emulator for pull
-requests, and on an iOS simulator when CI is started by hand. A physical phone, AirPlay and a car remain to be tried.
+A kept HLS station plays in one quality, the best it offers. If it stands still
+for 8 seconds, the platform player takes over, which adapts the quality to a weak
+connection but cannot rewind; after an hour the station is kept again the next
+time it is opened.
+
+Tried on 2026-12-14 with AVPlayer on macOS: six catalogue stations sending MP3,
+AAC or AAC+, and eight sending HLS, played from up to 20 seconds back. Ten rewinds in a row
+took just over a second each. `integration_test/live_rewind_test.dart` pauses
+and rewinds an MP3, an AAC and an HLS test station: on an Android emulator for pull
+requests, and on an iOS simulator when CI is started by hand. A physical phone,
+AirPlay and a car remain to be tried.
 
 ## Windows and Linux
 
@@ -194,16 +200,16 @@ Ogg streams are not supported, and the app says so.
 
 ### HLS
 
-About 7% of the catalogue's stations use HLS. Android, iOS and macOS play them
-with the platform player. On Windows and Linux the relay turns them into one
-continuous stream (`lib/services/radio/hls_*.dart`, plain Dart):
+About 7% of the catalogue's stations use HLS. The relay turns them into one
+continuous stream (`lib/services/radio/hls_*.dart`, plain Dart). On Android, iOS
+and macOS the platform player plays whatever this cannot:
 
 - It picks the best audio the decoder can play. When every choice carries
   video, it takes the smallest and uses only its sound.
 - It reads MPEG-TS, fragmented MP4 and plain MP3 or AAC segments, and
   decrypts standard AES-128. Other protection (SAMPLE-AES, DRM) is refused.
 - Titles come from the playlist or from ID3 tags and appear when their audio
-  is reached. On the other platforms, HLS stations show no titles yet.
+  is reached.
 - Playback starts three segments before the live end. A lost segment is
   skipped; a listener who falls behind rejoins near the live end.
 
@@ -313,6 +319,5 @@ non-HTTP(S) locators and locators with embedded credentials.
 - A generated live fixture that disconnects and resumes, exercised on each
   device target. The reconnect policy is covered by unit tests in
   `test/radio_playback_test.dart`.
-- Rewinding HLS stations on Android, iOS and macOS.
 - Device evidence for AirPlay 2 routing, the radio card picker and the
   separate live player under each portable processor.

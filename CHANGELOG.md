@@ -7,8 +7,8 @@ All notable changes to this project will be documented in this file.
 - **Radio on Windows and Linux**: MP3, AAC, AAC+ and HLS stations
   play, with titles.
 - **Pause and rewind live radio**: up to 30 minutes are kept in memory. Go back
-  30 seconds, continue after a pause, or return to live. On Android, iOS and
-  macOS this covers MP3 and AAC stations, not HLS. CLI: `radio-rewind`,
+  30 seconds, continue after a pause, or return to live. Covers MP3 and
+  AAC stations, including HLS. CLI: `radio-rewind`,
   `radio-live`.
 - **AAC on Windows and Linux** now uses the system's decoder. Windows has one;
   on Linux, M4B/M4A books and AAC stations need GStreamer's AAC plugin

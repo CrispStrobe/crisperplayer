@@ -28,9 +28,17 @@ def check_download_import(command, output):
     def wait_node(predicate, timeout=40):
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            for node in hierarchy().iter('node'):
+            nodes = list(hierarchy().iter('node'))
+            for node in nodes:
                 if predicate(node.attrib):
                     return node
+            # A slow emulator's own launcher can stop responding; its system
+            # dialog then covers the app. Waiting is what a person would do.
+            if any("isn't responding" in n.get('text', '') for n in nodes):
+                for node in nodes:
+                    if node.get('text') == 'Wait':
+                        tap(node)
+                        break
             time.sleep(1)
         raise RuntimeError('Expected picker/import UI missing; inspect picker-latest.xml')
 
@@ -69,21 +77,38 @@ def check_download_import(command, output):
         for source in (m4b, wav):
             title = 'CrisperPicker' + uuid.uuid4().hex[:10]
             name = title + source.suffix
-            inserted = run('shell', 'content', 'insert', '--uri',
-                           'content://media/external/downloads', '--bind',
-                           '_display_name:s:' + name, '--bind',
-                           'mime_type:s:application/octet-stream', '--bind',
-                           'relative_path:s:Download/').stdout.decode()
-            match = re.search(r'content://media/[^\s]+/\d+', inserted)
-            if not match:
-                raise RuntimeError('Cannot create isolated Downloads fixture: ' + inserted)
-            uri = match[0]
+            run('shell', 'content', 'insert', '--uri',
+                'content://media/external/downloads', '--bind',
+                '_display_name:s:' + name, '--bind',
+                'mime_type:s:application/octet-stream', '--bind',
+                'relative_path:s:Download/')
+            # Newer Android prints nothing for an insert, so look the new row up
+            # by its unique name. Shared storage can also lag behind the boot.
+            deadline = time.monotonic() + 60
+            while True:
+                answer = run('shell', 'content', 'query', '--uri',
+                             'content://media/external/downloads', '--projection',
+                             # adb hands this to the device's shell: quote it.
+                             '_id', '--where', f'"_display_name=\'{name}\'"')
+                row = re.search(r'_id=(\d+)', answer.stdout.decode())
+                if row:
+                    break
+                if time.monotonic() > deadline:
+                    raise RuntimeError('Cannot create isolated Downloads fixture: ' +
+                                       (answer.stdout + answer.stderr).decode()[-2000:])
+                time.sleep(3)
+            uri = 'content://media/external/downloads/' + row[1]
             try:
                 run('shell', 'content', 'write', '--uri', uri, input=source.read_bytes())
+                # Newer Android derives the type again once the file is written;
+                # set it back to what the original bug report had.
+                run('shell', 'content', 'update', '--uri', uri, '--bind',
+                    'mime_type:s:application/octet-stream')
                 metadata = run('shell', 'content', 'query', '--uri', uri,
                                '--projection', '_display_name:mime_type').stdout.decode()
                 if 'application/octet-stream' not in metadata:
-                    raise RuntimeError('Fixture did not retain the regression MIME type')
+                    raise RuntimeError('Fixture did not retain the regression MIME type: ' +
+                                       metadata.strip())
                 (output / ('picker-fixture' + source.suffix + '.txt')).write_text(metadata)
                 tap(wait_node(lambda a: label('Import audiobooks')(a) or label('Import')(a)))
                 tap(wait_node(label('Import audio files')))

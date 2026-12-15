@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:crisperplayer/services/audio/audio_backend.dart';
@@ -43,18 +44,7 @@ class _Transport {
         if (call.method == 'load') {
           (loads[id] ??= []).add((call.arguments as Map)['audioSource']);
           // just_audio completes a load once the native player reports it.
-          await _messenger.handlePlatformMessage(
-            'com.ryanheise.just_audio.events.$id',
-            const StandardMethodCodec().encodeSuccessEnvelope({
-              'processingState': 3,
-              'updateTime': DateTime.now().millisecondsSinceEpoch,
-              'updatePosition': 0,
-              'bufferedPosition': 0,
-              'duration': null,
-              'currentIndex': 0,
-            }),
-            null,
-          );
+          await report(id, ProcessingState.ready);
           return {'duration': null};
         }
         return <String, Object?>{};
@@ -62,6 +52,21 @@ class _Transport {
       return <String, Object?>{};
     });
   }
+
+  /// What the native player says about itself.
+  Future<void> report(String id, ProcessingState state) =>
+      _messenger.handlePlatformMessage(
+        'com.ryanheise.just_audio.events.$id',
+        const StandardMethodCodec().encodeSuccessEnvelope({
+          'processingState': state.index,
+          'updateTime': DateTime.now().millisecondsSinceEpoch,
+          'updatePosition': 0,
+          'bufferedPosition': 0,
+          'duration': null,
+          'currentIndex': 0,
+        }),
+        null,
+      );
 
   void _handle(
     MethodChannel channel,
@@ -225,13 +230,42 @@ void main() {
       }
     });
 
-    test('HLS and a refused connection go to the platform player', () async {
+    test('an HLS station that stalls goes to the platform player', () async {
+      final station = await FakeStation.hls();
+      addTearDown(station.close);
+      final errors = <Object>[];
+      final states = backend.states.listen((_) {}, onError: errors.add);
+      addTearDown(states.cancel);
+      backend.stallLimit = const Duration(seconds: 1);
+      await backend.loadLive(station.url, hls: true);
+      expect(await backend.recording!.format, 'audio/aac');
+      expect(loaded(), contains('/live'));
+      expect(loaded(), isNot(contains('.m3u8')));
+      // Paused: nothing moves, and nothing is wrong.
+      await Future<void>.delayed(const Duration(milliseconds: 1700));
+      expect(errors, isEmpty);
+      expect(backend.recording, isNotNull);
+      unawaited(backend.play());
+      await Future<void>.delayed(const Duration(milliseconds: 1700));
+      expect(errors, isEmpty);
+      await transport.report(
+        transport.loads.keys.last,
+        ProcessingState.buffering,
+      );
+      while (errors.isEmpty) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      expect(errors.single.toString(), contains('stalled'));
+      expect(backend.recording, isNull);
+      await backend.loadLive(station.url, hls: true);
+      expect(loaded(), contains(station.url.toString()));
+      expect(loaded(), contains('hls'));
+      expect(backend.recording, isNull);
+    });
+
+    test('a refused connection goes to the platform player', () async {
       final station = await FakeStation.mp3();
       final url = station.url;
-      await backend.loadLive(url, hls: true);
-      expect(backend.recording, isNull);
-      expect(loaded(), contains(url.toString()));
-      expect(station.listeners, 0);
       await station.close();
       await backend.loadLive(url);
       expect(backend.recording, isNull);

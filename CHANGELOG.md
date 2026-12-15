@@ -9,6 +9,8 @@ All notable changes to this project will be documented in this file.
   (MIT), like MP3 and FLAC.
 - **Pause and rewind Ogg Vorbis and Opus stations** on Android, Windows and
   Linux, like MP3 and AAC.
+- **FLAC radio on Windows and Linux**, plain or in Ogg, and Ogg FLAC files
+  (`.oga`).
 - **Radio on Windows and Linux**: MP3, AAC, AAC+ and HLS stations
   play, with titles.
 - **Pause and rewind live radio**: up to 30 minutes are kept in memory. Go back

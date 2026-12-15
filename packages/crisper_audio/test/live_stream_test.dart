@@ -402,8 +402,10 @@ void main() {
   for (final (name, format, raw) in [
     ('stereo_vorbis.ogg', 'vorbis-live', false),
     ('stereo.opus', 'opus-live', true),
+    ('stereo_pcm16.flac', 'flac-live', true),
+    ('stereo_pcm16.oga', 'ogg-flac-live', false),
   ]) {
-    test('Ogg $format plays the same audio as the file, '
+    test('$format from the start plays the same audio as the file, '
         '${raw ? 'raw HTTP/1.0' : 'chunked'}', () async {
       final path = fixture(name);
       station = FakeStation(File(path).readAsBytesSync())
@@ -488,7 +490,7 @@ void main() {
         isA<FormatException>().having(
           (e) => e.message,
           'message',
-          contains('neither MP3, AAC nor Ogg'),
+          contains('neither MP3, AAC, FLAC nor Ogg'),
         ),
       ),
     );

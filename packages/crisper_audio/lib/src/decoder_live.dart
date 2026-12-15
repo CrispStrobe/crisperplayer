@@ -78,6 +78,9 @@ final class _LiveDecoder implements LivePcmDecoder {
   int _oggSkip = 0;
   bool _isOgg = false;
 
+  /// FLAC stations (not in Ogg): frames after the stream's metadata.
+  _FlacFrames? _flac;
+
   /// The decoded audio's rate and channels; AAC+ doubles the core rate and
   /// can turn one coded channel into stereo.
   int _rate = 0, _channels = 0;
@@ -97,6 +100,11 @@ final class _LiveDecoder implements LivePcmDecoder {
       // Ogg stations send whole pages, beginning with the stream's headers.
       if (_stream.available >= 4 && _matches(_stream.peek(4), 0, 'OggS')) {
         _openOgg();
+        return;
+      }
+      // So do FLAC stations, with the stream's metadata first.
+      if (_stream.available >= 4 && _matches(_stream.peek(4), 0, 'fLaC')) {
+        _openFlac();
         return;
       }
       var at = 0;
@@ -132,8 +140,8 @@ final class _LiveDecoder implements LivePcmDecoder {
       }
       if (_stream.closed || skipped > 256 * 1024) {
         throw const FormatException(
-          'The station sends neither MP3, AAC nor Ogg Vorbis or Opus audio, '
-          'which direct playback supports',
+          'The station sends neither MP3, AAC, FLAC nor Ogg Vorbis, Opus or '
+          'FLAC audio, which direct playback supports',
         );
       }
       _stream.wait();
@@ -149,6 +157,82 @@ final class _LiveDecoder implements LivePcmDecoder {
     _block = _pcm;
     _rate = _format.sampleRate;
     _channels = _format.channels;
+  }
+
+  void _openFlac() {
+    void need(int bytes) {
+      while (true) {
+        _stream.poll();
+        if (_stream.available >= bytes) return;
+        if (_stream.closed) {
+          throw const FormatException('The station ended inside its header');
+        }
+        _stream.wait();
+      }
+    }
+
+    _stream.skip(4);
+    Uint8List? streamInfo;
+    for (var last = false; !last;) {
+      need(4);
+      final header = Uint8List.fromList(_stream.peek(4));
+      last = header[0] & 0x80 != 0;
+      final type = header[0] & 0x7f;
+      var size = header[1] << 16 | header[2] << 8 | header[3];
+      if (type == 127) throw const FormatException('Invalid FLAC metadata');
+      _stream.skip(4);
+      if (type == 0) {
+        if (size != 34) throw const FormatException('Invalid FLAC STREAMINFO');
+        need(34);
+        streamInfo = Uint8List.fromList(_stream.peek(34));
+        _stream.skip(34);
+        continue;
+      }
+      // Pictures and comments: passed over as they arrive.
+      while (size > 0) {
+        need(1);
+        final take = math.min(size, _stream.available);
+        _stream.skip(take);
+        size -= take;
+      }
+    }
+    if (streamInfo == null) {
+      throw const FormatException('The FLAC station sent no STREAMINFO');
+    }
+    final frames = _flac = _FlacFrames(streamInfo, _library);
+    _rate = frames.sampleRate;
+    _channels = frames.channels;
+    while (!_next()) {
+      if (_stream.closed) {
+        throw const FormatException('The station ended before any audio');
+      }
+      _stream.wait();
+    }
+  }
+
+  bool _nextFlac(_FlacFrames frames) {
+    while (true) {
+      _stream.poll();
+      final available = _stream.available;
+      if (available == 0) return false;
+      final decoded = frames.decode(
+        _stream.peek(math.min(available, frames.window)),
+      );
+      if (decoded != null) {
+        _stream.skip(decoded.$2);
+        _lostBytes = _badFrames = 0;
+        _block = frames.pcm;
+        _bufferAt = 0;
+        _bufferFrames = decoded.$1;
+        return true;
+      }
+      // Perhaps the frame has not arrived whole yet.
+      if (!_stream.closed && available < frames.window) return false;
+      _stream.skip(1);
+      if (++_lostBytes > frames.window + 64 * 1024) {
+        throw const FormatException('The station stream lost its framing');
+      }
+    }
   }
 
   void _openOgg() {
@@ -189,8 +273,14 @@ final class _LiveDecoder implements LivePcmDecoder {
   @override
   int get positionFrames => _position;
   @override
-  String get format => _ogg != null
-      ? (_ogg!.opus ? 'opus-live' : 'vorbis-live')
+  String get format => _flac != null
+      ? 'flac-live'
+      : _ogg != null
+      ? (_ogg!.opus
+            ? 'opus-live'
+            : _ogg!.flac
+            ? 'ogg-flac-live'
+            : 'vorbis-live')
       : _aac == null
       ? 'mp3-live'
       : _rate > _format.sampleRate
@@ -227,7 +317,9 @@ final class _LiveDecoder implements LivePcmDecoder {
   }
 
   /// Decodes the next block; false when the station has not sent enough.
-  bool _next() => _frameReady = _isOgg
+  bool _next() => _frameReady = _flac != null
+      ? _nextFlac(_flac!)
+      : _isOgg
       ? _nextOgg()
       : _aac == null
       ? _nextMp3()
@@ -445,6 +537,8 @@ final class _LiveDecoder implements LivePcmDecoder {
     _aac?.dispose();
     _ogg?.dispose();
     _ogg = null;
+    _flac?.dispose();
+    _flac = null;
     _stream.close();
   }
 }

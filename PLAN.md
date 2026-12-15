@@ -65,8 +65,13 @@ Select one track per PR after the dependencies are available. These use the user
 > with Radio Browser directory search, AirPlay (long-form session and an iOS
 > route picker), car/watch station access and a separate live player for
 > Apple portable processors. MP3 and AAC stations, including HLS, can
-> be paused and rewound on every platform. Remaining: AirPlay and a car exercised
-> on device. The
+> be paused and rewound on every platform; the iOS simulator passes the radio
+> test since just_audio reports a live stream's length as unknown. Ogg Vorbis,
+> Opus and FLAC stations can be rewound on Android, Windows and Linux (Apple
+> platforms play them directly). Windows and Linux decode Ogg Vorbis, Opus and
+> FLAC stations and files with Glint; real stations of each kind were played
+> through the decoder. Remaining: AirPlay and a car exercised on device, and
+> Ogg rewinding on Apple platforms. The
 > bundled offline catalogue (30,000 most played stations from the
 > public-domain directory data, searched locally by default, rebuilt with
 > `tool/build_radio_catalogue.dart`) is done. [Radio](docs/RADIO.md)

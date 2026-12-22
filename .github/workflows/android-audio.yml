@@ -24,6 +24,7 @@ on:
       - 'pubspec.lock'
       - 'android/**'
       - '.github/workflows/android-audio.yml'
+      - '.github/actions/gradle-network/**'
   workflow_dispatch:
 
 permissions:
@@ -68,9 +69,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          # Gradle dependencies from the last run: fewer fetches from Maven
-          # Central, which rate-limits shared runners.
-          cache: gradle
+      - name: Gradle network (Maven Central mirror, retries, cache)
+        uses: ./.github/actions/gradle-network
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.44.4'

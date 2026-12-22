@@ -24,6 +24,12 @@ class FakeStation {
   static const _opusType = 'audio/ogg; codecs=opus';
   bool get isOgg => _type == _opusType;
 
+  /// FLAC (not in Ogg), mono silence: 4096-sample frames of one constant
+  /// subframe each.
+  static Future<FakeStation> flac({Duration burst = _burst}) =>
+      _open(Uint8List(0), 'audio/flac', burst);
+  bool get isFlac => _type == 'audio/flac';
+
   /// AAC in HLS segments of two seconds.
   static Future<FakeStation> hls() =>
       _open(aacFrame, 'application/vnd.apple.mpegurl', _burst);
@@ -88,7 +94,9 @@ class FakeStation {
       ..headers.set('content-type', _type);
     final age = Stopwatch()..start();
     final rate = isOgg ? 48000 : 44100;
-    final samples = isOgg
+    final samples = isFlac
+        ? 4096
+        : isOgg
         ? 960
         : _frame.length == 417
         ? 1152
@@ -109,6 +117,7 @@ class FakeStation {
         ], granule: 0),
       );
     }
+    if (isFlac) response.add(_flacHead());
     try {
       while (true) {
         final due =
@@ -125,7 +134,7 @@ class FakeStation {
           }
         }
         for (; sent < due; sent++) {
-          part.add(_frame);
+          part.add(isFlac ? _flacFrame(sent) : _frame);
         }
         response.add(part.takeBytes());
         await response.flush();
@@ -137,6 +146,57 @@ class FakeStation {
   }
 
   Future<void> close() => _server.close(force: true);
+
+  /// `fLaC` and STREAMINFO: 44.1 kHz mono 16-bit, 4096-sample blocks.
+  static Uint8List _flacHead() {
+    const rate = 44100;
+    final info = Uint8List(34);
+    info[0] = info[2] = 0x10; // min and max block size 4096
+    info[10] = rate >> 12;
+    info[11] = rate >> 4 & 0xff;
+    info[12] = (rate & 15) << 4 | 0 << 1 | 15 >> 4; // mono, 16 bits
+    info[13] = (15 & 15) << 4;
+    return Uint8List.fromList([...'fLaC'.codeUnits, 0x80, 0, 0, 34, ...info]);
+  }
+
+  /// Frame [number]: header, one constant subframe of 0, CRC-16.
+  static Uint8List _flacFrame(int number) {
+    final coded = <int>[];
+    if (number < 0x80) {
+      coded.add(number);
+    } else if (number < 0x800) {
+      coded.addAll([0xc0 | number >> 6, 0x80 | number & 0x3f]);
+    } else {
+      coded.addAll([
+        0xe0 | number >> 12,
+        0x80 | number >> 6 & 0x3f,
+        0x80 | number & 0x3f,
+      ]);
+    }
+    // Fixed blocking; 4096 samples (code 12), 44.1 kHz (code 9); mono;
+    // 16 bits (code 4).
+    final header = [0xff, 0xf8, 12 << 4 | 9, 0 << 4 | 4 << 1, ...coded];
+    var crc8 = 0;
+    for (final byte in header) {
+      crc8 ^= byte;
+      for (var b = 0; b < 8; b++) {
+        crc8 = (crc8 & 0x80) != 0
+            ? ((crc8 << 1) ^ 7) & 0xff
+            : (crc8 << 1) & 0xff;
+      }
+    }
+    final frame = [...header, crc8, 0x00, 0, 0];
+    var crc16 = 0;
+    for (final byte in frame) {
+      crc16 ^= byte << 8;
+      for (var b = 0; b < 8; b++) {
+        crc16 = (crc16 & 0x8000) != 0
+            ? ((crc16 << 1) ^ 0x8005) & 0xffff
+            : (crc16 << 1) & 0xffff;
+      }
+    }
+    return Uint8List.fromList([...frame, crc16 >> 8, crc16 & 0xff]);
+  }
 }
 
 /// Ogg pages (RFC 3533) for one logical stream.

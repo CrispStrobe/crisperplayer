@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Pause and rewind FLAC stations on Android** too, plain or in Ogg.
 - **Surround Ogg on Windows and Linux**: Opus and Vorbis up to 7.1 play,
   mixed into stereo; so do chained Ogg files (several streams one after the
   other), and Ogg books stream from a server without downloading first.

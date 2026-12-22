@@ -16,6 +16,7 @@ void main() {
     ('AAC', FakeStation.aac),
     ('HLS', FakeStation.hls),
     ('Opus', FakeStation.opus),
+    ('FLAC', FakeStation.flac),
   ]) {
     testWidgets(
       'the platform player pauses and rewinds $name radio',
@@ -72,9 +73,11 @@ void main() {
       // Before iOS 26, iOS keeps MP3 and AAC stations only; see
       // JustAudioBackend.
       skip:
-          name == 'Opus' &&
-          Platform.isIOS &&
-          iosMajorVersion(Platform.operatingSystemVersion) < 26,
+          (name == 'Opus' &&
+              Platform.isIOS &&
+              iosMajorVersion(Platform.operatingSystemVersion) < 26) ||
+          // Plain FLAC is kept on Android only: AVPlayer cannot play it.
+          (name == 'FLAC' && !Platform.isAndroid),
     );
   }
 }

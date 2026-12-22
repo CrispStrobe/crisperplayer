@@ -210,9 +210,11 @@ Ogg Vorbis and Opus stations play too, decoded by Glint like MP3. Stations
 start a new Ogg stream at each change of title, and its comment header names
 the title. Surround Opus and Vorbis (up to 7.1) are mixed into stereo. FLAC
 stations play as well, plain or in Ogg (mono or stereo, up to 24 bits). Ogg
-FLAC stations can be rewound like Vorbis and Opus, and on Windows and Linux
-plain FLAC stations too: they are cut at their frames, which end where the next
-CRC-checked frame header begins. FLAC takes about 1 Mbit/s, so the 48 MB kept hold some six minutes.
+FLAC stations can be rewound like Vorbis and Opus, and on Windows, Linux and
+Android plain FLAC stations too: they are cut at their frames, which end where
+the next CRC-checked frame header begins. Android's player times FLAC by the
+frames' numbers, so the relay renumbers the frames it sends a listener who
+starts within the stream, renewing both CRCs, as it moves Ogg granules. FLAC takes about 1 Mbit/s, so the 48 MB kept hold some six minutes.
 
 ### HLS
 

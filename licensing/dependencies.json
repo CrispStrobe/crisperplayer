@@ -362,7 +362,7 @@
         "MIT applies to the independent Dart/native host. Glint decoder originals and patches retain MIT; AAC is decoded by the operating system and none is bundled. Miniaudio and the four-engine DSP closure retain their separate native identities and notices. Target artifact reviews remain unresolved; the package-level grant does not approve them.",
         "Windows/Linux replace the media_kit/libmpv runtime with a bounded Dart worker, Glint frame decoding and native PCM output. Apple/Android continue using existing platform adapters."
       ],
-      "source_tree_sha256": "e15435f68b076f26b37656ce9adf4bcdb598b5fc4e91a380ba59f5641d30b4eb"
+      "source_tree_sha256": "f2c84e085faa6467e06941b8bf67e65a7ffa55197928eca9cc6017aa42c9a59f"
     },
     {
       "name": "crisperplayer",
@@ -3512,7 +3512,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder.dart",
-      "sha256": "26b3d29f64a36965fad06e2747e05cb38fdfa1247588e7b0b9fc770211176855",
+      "sha256": "a4b6b047250cf9a00285f651fc01cd290a85d2114a8c842da1e0e7925f92c894",
       "platforms": [
         "linux",
         "windows"
@@ -3557,7 +3557,7 @@
     {
       "package": "crisper_audio",
       "path": "lib/src/decoder_ogg.dart",
-      "sha256": "6f7e11bb8d5714fa92dae08f853fd5f9e79767ae5cafa667da85dc6919a8ae6e",
+      "sha256": "4b4005d63b047e08a8a95b8d89c1fff0fbc4a9240ed81b43fc528bb34c97913b",
       "platforms": [
         "linux",
         "windows"
@@ -3746,7 +3746,7 @@
     {
       "package": "crisper_audio",
       "path": "native/glint_bridge.h",
-      "sha256": "afbacde197c3a0840fa442e4e28119e55464ae65bfb840288b6bc070964dd09d",
+      "sha256": "a2e08020cae3bc96cd2b2ec9df29f9daef1387af4d709946930ee9a7cb554d42",
       "platforms": [
         "linux",
         "windows"
@@ -3755,7 +3755,7 @@
     {
       "package": "crisper_audio",
       "path": "native/glint_ogg.cpp",
-      "sha256": "7cff89a760c7d8173face5af525d3a49259cf77c223781704b63574fc6d557f5",
+      "sha256": "d2961de97ac80c534238e4681cad9c5e6c504acda748340409a09d46f918c387",
       "platforms": [
         "linux",
         "windows"
@@ -3861,7 +3861,7 @@
     {
       "package": "crisper_audio",
       "path": "native/vendor/glint/UPSTREAM.md",
-      "sha256": "2f6ceac36cad419be5e342c29d0c684883521799b90a491c9a15770d091030ac",
+      "sha256": "4441e50e79b66529484f0319feca0588ac8d7885b76c10be4f00b7ef35cb22f1",
       "platforms": [
         "linux",
         "windows"

@@ -154,6 +154,33 @@ void writeLargeFlac(File file) {
   }
 }
 
+/// [ogg] with every page moved to logical stream [serial], CRCs renewed.
+Uint8List reSerial(Uint8List ogg, int serial) {
+  final out = Uint8List.fromList(ogg);
+  final b = ByteData.sublistView(out);
+  var at = 0;
+  while (at + 27 <= out.length) {
+    final count = out[at + 26];
+    var end = at + 27 + count;
+    for (var i = 0; i < count; i++) {
+      end += out[at + 27 + i];
+    }
+    b.setUint32(at + 14, serial, Endian.little);
+    b.setUint32(at + 22, 0, Endian.little);
+    var crc = 0;
+    for (var i = at; i < end; i++) {
+      crc ^= out[i] << 24;
+      for (var k = 0; k < 8; k++) {
+        crc = (crc & 0x80000000) != 0 ? (crc << 1) ^ 0x04c11db7 : crc << 1;
+        crc &= 0xffffffff;
+      }
+    }
+    b.setUint32(at + 22, crc, Endian.little);
+    at = end;
+  }
+  return out;
+}
+
 void main() {
   final libraryPath = Platform.environment['CRISPER_AUDIO_LIBRARY_PATH'];
   if (Platform.environment['CRISPER_REQUIRE_NATIVE_AUDIO'] == '1' &&
@@ -331,6 +358,115 @@ void main() {
                   0.14 * math.sin(2 * math.pi * 1260 * t));
   }
 
+  test(
+    'a chained Ogg file plays its links in turn and seeks across them',
+    () {
+      final opus = File(fixture('stereo.opus')).readAsBytesSync();
+      final file = File('${tmp.path}/chained.opus')
+        ..writeAsBytesSync([...opus, ...reSerial(opus, 0x7a11)]);
+      final decoder = PcmDecoder.open(
+        file.path,
+        library: DynamicLibrary.open(libraryPath!),
+      );
+      try {
+        expect(decoder.totalFrames, 2 * 192000);
+        final pcm = <double>[];
+        while (true) {
+          final n = decoder.readFrames(output, 4096);
+          if (n == 0) break;
+          pcm.addAll(output.asTypedList(n * 2));
+          expect(decoder.positionFrames, pcm.length ~/ 2);
+        }
+        expect(pcm.length ~/ 2, 2 * 192000);
+        // The second link is the first again: one second into each matches.
+        double energy(int from) {
+          var e = 0.0;
+          for (var i = from * 2; i < (from + 4800) * 2; i++) {
+            e += pcm[i] * pcm[i];
+          }
+          return e;
+        }
+
+        expect(
+          energy(192000 + 48000),
+          closeTo(energy(48000), energy(48000) * .05),
+        );
+        // A seek into the second link lands there.
+        decoder.seek(192000 + 96000);
+        expect(decoder.positionFrames, 192000 + 96000);
+        expect(decoder.readFrames(output, 997), 997);
+        decoder.seek(1000);
+        expect(decoder.positionFrames, 1000);
+      } finally {
+        decoder.dispose();
+      }
+    },
+    skip: skipNative,
+  );
+
+  test('a chained link with other channels ends the recording', () {
+    final stereo = File(fixture('stereo.opus')).readAsBytesSync();
+    final mono = File(fixture('mono.opus')).readAsBytesSync();
+    final file = File('${tmp.path}/mixed.opus')
+      ..writeAsBytesSync([...stereo, ...reSerial(mono, 0x7a12)]);
+    final decoder = PcmDecoder.open(
+      file.path,
+      library: DynamicLibrary.open(libraryPath!),
+    );
+    try {
+      expect(decoder.totalFrames, 192000);
+      expect(decoder.channels, 2);
+    } finally {
+      decoder.dispose();
+    }
+  }, skip: skipNative);
+
+  for (final name in ['surround51.opus', 'surround51.ogg']) {
+    test(
+      '$name: 5.1 is mixed into stereo, each channel on its side',
+      () {
+        final decoder = PcmDecoder.open(
+          fixture(name),
+          library: DynamicLibrary.open(libraryPath!),
+        );
+        try {
+          expect(decoder.channels, 2);
+          final pcm = <double>[];
+          while (true) {
+            final n = decoder.readFrames(output, 4096);
+            if (n == 0) break;
+            pcm.addAll(output.asTypedList(n * 2));
+          }
+          double tone(int side, double hz) {
+            var re = 0.0, im = 0.0;
+            for (var i = 0; i < pcm.length ~/ 2; i++) {
+              final phase = 2 * math.pi * hz * i / decoder.sampleRate;
+              re += pcm[i * 2 + side] * math.cos(phase);
+              im += pcm[i * 2 + side] * math.sin(phase);
+            }
+            return math.sqrt(re * re + im * im) / (pcm.length / 2);
+          }
+
+          // fixtures/README.md: one tone per channel of the Vorbis order.
+          for (final (hz, left, right) in [
+            (300.0, true, false), // front left
+            (500.0, true, true), // centre
+            (700.0, false, true), // front right
+            (900.0, true, false), // rear left
+            (1100.0, false, true), // rear right
+            (60.0, false, false), // LFE, left out
+          ]) {
+            expect(tone(0, hz) > 0.01, left, reason: '$hz Hz on the left');
+            expect(tone(1, hz) > 0.01, right, reason: '$hz Hz on the right');
+          }
+        } finally {
+          decoder.dispose();
+        }
+      },
+      skip: skipNative,
+    );
+  }
+
   test('a damaged Ogg page is passed over, not taken for the end', () {
     final bytes = File(fixture('stereo.opus')).readAsBytesSync();
     // Inside the fourth page (pages of one second here): its CRC fails.
@@ -355,30 +491,34 @@ void main() {
     }
   }, skip: skipNative);
 
-  test('Ogg FLAC decodes to exactly the samples of the same FLAC frames', () {
-    List<double> decode(String name) {
-      final decoder = PcmDecoder.open(
-        fixture(name),
-        library: DynamicLibrary.open(libraryPath!),
-      );
-      try {
-        final pcm = <double>[];
-        while (true) {
-          final n = decoder.readFrames(output, 4096);
-          if (n == 0) return pcm;
-          pcm.addAll(output.asTypedList(n * decoder.channels));
+  test(
+    'Ogg FLAC decodes to exactly the samples of the same FLAC frames',
+    () {
+      List<double> decode(String name) {
+        final decoder = PcmDecoder.open(
+          fixture(name),
+          library: DynamicLibrary.open(libraryPath!),
+        );
+        try {
+          final pcm = <double>[];
+          while (true) {
+            final n = decoder.readFrames(output, 4096);
+            if (n == 0) return pcm;
+            pcm.addAll(output.asTypedList(n * decoder.channels));
+          }
+        } finally {
+          decoder.dispose();
         }
-      } finally {
-        decoder.dispose();
       }
-    }
 
-    final ogg = decode('stereo_pcm16.oga');
-    expect(ogg, decode('stereo_pcm16.flac'));
-    // The fixture's ramps (fixtures/README.md) at frame 1000.
-    expect(ogg[2000], (1000 * 17 % 20000 - 10000) / 32768);
-    expect(ogg[2001], ((1000 * 31 + 741) % 24000 - 12000) / 32768);
-  }, skip: skipNative);
+      final ogg = decode('stereo_pcm16.oga');
+      expect(ogg, decode('stereo_pcm16.flac'));
+      // The fixture's ramps (fixtures/README.md) at frame 1000.
+      expect(ogg[2000], (1000 * 17 % 20000 - 10000) / 32768);
+      expect(ogg[2001], ((1000 * 31 + 741) % 24000 - 12000) / 32768);
+    },
+    skip: skipNative,
+  );
 
   // Lossy codecs differ from the source, but a decoding error (a wrong
   // window, a shift, a swapped channel) costs far more than the encoder.
@@ -580,24 +720,28 @@ void main() {
     );
   }, skip: skipNative);
 
-  test('FLAC seek cooperatively cancels between bounded scan blocks', () {
-    var calls = 0;
-    var cancel = false;
-    final cancelled = StateError('cancel FLAC seek');
-    final decoder = PcmDecoder.open(
-      fixture('stereo_pcm16.flac'),
-      library: DynamicLibrary.open(libraryPath!),
-      checkCancelled: () {
-        if (cancel && ++calls >= 5) throw cancelled;
-      },
-    );
-    try {
-      cancel = true;
-      expect(() => decoder.seek(140000), throwsA(same(cancelled)));
-    } finally {
-      decoder.dispose();
-    }
-  }, skip: skipNative);
+  test(
+    'FLAC seek cooperatively cancels between bounded scan blocks',
+    () {
+      var calls = 0;
+      var cancel = false;
+      final cancelled = StateError('cancel FLAC seek');
+      final decoder = PcmDecoder.open(
+        fixture('stereo_pcm16.flac'),
+        library: DynamicLibrary.open(libraryPath!),
+        checkCancelled: () {
+          if (cancel && ++calls >= 5) throw cancelled;
+        },
+      );
+      try {
+        cancel = true;
+        expect(() => decoder.seek(140000), throwsA(same(cancelled)));
+      } finally {
+        decoder.dispose();
+      }
+    },
+    skip: skipNative,
+  );
 
   test(
     'Variable-block FLAC crosses the 2 MiB window and seeks without PCM indexing',

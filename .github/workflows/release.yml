@@ -92,6 +92,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Gradle network (Maven Central mirror, retries, cache)
+        uses: ./.github/actions/gradle-network
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools'

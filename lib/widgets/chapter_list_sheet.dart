@@ -70,20 +70,32 @@ class _ChapterSheet extends StatelessWidget {
             children: [
               Icon(Icons.list, color: cs.primary),
               const SizedBox(width: 10),
-              Text('Chapters', style: Theme.of(context).textTheme.titleLarge),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(20),
-                ),
+              // Both shrink at large text sizes on a narrow phone.
+              Expanded(
                 child: Text(
-                  '${chapters.length} chapters',
-                  style: const TextStyle(fontSize: 12),
+                  'Chapters',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${chapters.length} chapters',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
               ),
             ],

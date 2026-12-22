@@ -497,7 +497,7 @@
         },
         {
           "path": "packages/crisper_audio/native/vendor/glint/UPSTREAM.md",
-          "sha256": "2f6ceac36cad419be5e342c29d0c684883521799b90a491c9a15770d091030ac",
+          "sha256": "4441e50e79b66529484f0319feca0588ac8d7885b76c10be4f00b7ef35cb22f1",
           "note": "Selected codec scope and local modifications."
         },
         {

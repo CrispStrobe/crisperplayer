@@ -65,11 +65,15 @@ CA_GLINT_EXPORT int32_t ca_glint_vorbis_restart(void* context);
 CA_GLINT_EXPORT int32_t ca_glint_vorbis_decode(void* context,
     const uint8_t* packet, int32_t length, float* pcm, int32_t max_frames);
 
-// Mono or stereo Opus (channel mapping family 0), decoded at 48 kHz.
-CA_GLINT_EXPORT void* ca_glint_opus_create(int32_t channels);
+// Opus at 48 kHz in the Ogg channel layout: `streams` elementary streams,
+// `coupled` of them stereo, and `mapping[channels]` placing their channels
+// (RFC 7845; mono or stereo is one stream with mapping {0} or {0, 1}).
+CA_GLINT_EXPORT void* ca_glint_opus_create(int32_t channels, int32_t streams,
+    int32_t coupled, const uint8_t* mapping);
 CA_GLINT_EXPORT void ca_glint_opus_destroy(void* context);
-CA_GLINT_EXPORT int32_t ca_glint_opus_restart(void* context, int32_t channels);
-CA_GLINT_EXPORT int32_t ca_glint_opus_decode(void* context, int32_t channels,
+CA_GLINT_EXPORT int32_t ca_glint_opus_restart(void* context);
+// Interleaved frames of all channels, or <0 for a corrupt packet.
+CA_GLINT_EXPORT int32_t ca_glint_opus_decode(void* context,
     const uint8_t* packet, int32_t length, float* pcm, int32_t max_frames);
 #ifdef __cplusplus
 }

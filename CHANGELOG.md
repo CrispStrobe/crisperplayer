@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Surround Ogg on Windows and Linux**: Opus and Vorbis up to 7.1 play,
+  mixed into stereo; so do chained Ogg files (several streams one after the
+  other), and Ogg books stream from a server without downloading first.
 - **Live radio on iPhone, iPad and Mac shows how long it has played**: the
   position stayed at 0, so pausing and rewinding a station could not tell
   where the listener was. Fixed in the bundled just_audio.

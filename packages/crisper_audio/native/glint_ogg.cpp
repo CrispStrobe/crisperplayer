@@ -2,7 +2,7 @@
 // Packet-at-a-time Vorbis and Opus decoding for Ogg streams and files. Dart
 // reads the Ogg pages and hands over one packet per call.
 #include "glint_bridge.h"
-#include "vendor/glint/src/opus_decoder.hpp"
+#include "vendor/glint/src/opus_ms_decoder.hpp"
 // Glint's per-packet Vorbis decoder and setup parser live in an unnamed
 // namespace of this file, behind its whole-file decode_ogg(). Including the
 // unmodified source makes them reachable from this translation unit only;
@@ -113,43 +113,63 @@ extern "C" int32_t ca_glint_vorbis_decode(void* context, const uint8_t* packet,
     }
 }
 
-extern "C" void* ca_glint_opus_create(int32_t channels) {
-    if (channels < 1 || channels > 2) return nullptr;
+namespace {
+// Opus of any layout the Ogg mapping allows: one stream for mono and stereo
+// (family 0), up to eight channels of several streams (family 1).
+struct OpusStream {
+    glint::opus::OpusMsDecoder decoder;
+    int channels = 0, streams = 0, coupled = 0;
+    uint8_t mapping[8] = {};
+
+    bool start() {
+        return decoder.init(channels, streams, coupled, mapping, 48000) == 0;
+    }
+};
+}  // namespace
+
+extern "C" void* ca_glint_opus_create(int32_t channels, int32_t streams,
+    int32_t coupled, const uint8_t* mapping) {
+    if (channels < 1 || channels > CA_GLINT_OGG_CHANNELS || streams < 1 ||
+        coupled < 0 || coupled > streams || streams + coupled > 255 || !mapping)
+        return nullptr;
     try {
-        auto d = std::make_unique<glint::opus::OpusDecoder>();
-        d->init(channels, 48000);
-        return d.release();
+        auto s = std::make_unique<OpusStream>();
+        s->channels = channels;
+        s->streams = streams;
+        s->coupled = coupled;
+        std::memcpy(s->mapping, mapping, static_cast<size_t>(channels));
+        if (!s->start()) return nullptr;
+        return s.release();
     } catch (...) {
         return nullptr;
     }
 }
 
 extern "C" void ca_glint_opus_destroy(void* context) {
-    delete static_cast<glint::opus::OpusDecoder*>(context);
+    delete static_cast<OpusStream*>(context);
 }
 
-extern "C" int32_t ca_glint_opus_decode(void* context, int32_t channels,
-    const uint8_t* packet, int32_t length, float* pcm, int32_t max_frames) {
-    auto* d = static_cast<glint::opus::OpusDecoder*>(context);
-    if (!d || channels < 1 || channels > 2 || !packet || length <= 0 ||
-        length > 1275 * 48 || !pcm || max_frames <= 0)
+extern "C" int32_t ca_glint_opus_decode(void* context, const uint8_t* packet,
+    int32_t length, float* pcm, int32_t max_frames) {
+    auto* s = static_cast<OpusStream*>(context);
+    if (!s || !packet || length <= 0 || length > 1275 * 48 * 255 || !pcm ||
+        max_frames <= 0)
         return -1;
     try {
-        const int frames = d->decode(packet, length, pcm, max_frames);
+        const int frames = s->decoder.decode(packet, length, pcm, max_frames);
         if (frames < 0) return frames;
-        if (!finite(pcm, static_cast<int64_t>(frames) * channels)) return -5;
+        if (!finite(pcm, static_cast<int64_t>(frames) * s->channels)) return -5;
         return frames;
     } catch (...) {
         return -6;
     }
 }
 
-extern "C" int32_t ca_glint_opus_restart(void* context, int32_t channels) {
-    auto* d = static_cast<glint::opus::OpusDecoder*>(context);
-    if (!d || channels < 1 || channels > 2) return -1;
+extern "C" int32_t ca_glint_opus_restart(void* context) {
+    auto* s = static_cast<OpusStream*>(context);
+    if (!s) return -1;
     try {
-        d->init(channels, 48000);
-        return 0;
+        return s->start() ? 0 : -1;
     } catch (...) {
         return -1;
     }

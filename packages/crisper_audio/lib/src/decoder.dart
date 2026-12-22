@@ -80,7 +80,7 @@ abstract class PcmDecoder {
         return _FlacDecoder.open(reader, library);
       }
       if (_matches(header, 0, 'OggS')) {
-        return _OggDecoder.open(reader, library ?? openNativeLibrary());
+        return _OggDecoder.openFile(reader, library ?? openNativeLibrary());
       }
       _EncodedSource source;
       // ISO-BMFF files may begin with a small free/wide box before ftyp/moov.

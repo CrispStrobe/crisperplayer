@@ -38,21 +38,24 @@ typedef _VorbisDecodeNative =
     Int32 Function(Pointer<Void>, Pointer<Uint8>, Int32, Pointer<Float>, Int32);
 typedef _VorbisDecodeDart =
     int Function(Pointer<Void>, Pointer<Uint8>, int, Pointer<Float>, int);
-typedef _OpusCreateNative = Pointer<Void> Function(Int32);
-typedef _OpusCreateDart = Pointer<Void> Function(int);
-typedef _OpusRestartNative = Int32 Function(Pointer<Void>, Int32);
-typedef _OpusRestartDart = int Function(Pointer<Void>, int);
-typedef _OpusDecodeNative =
-    Int32 Function(
-      Pointer<Void>,
-      Int32,
-      Pointer<Uint8>,
-      Int32,
-      Pointer<Float>,
-      Int32,
-    );
-typedef _OpusDecodeDart =
-    int Function(Pointer<Void>, int, Pointer<Uint8>, int, Pointer<Float>, int);
+typedef _OpusCreateNative =
+    Pointer<Void> Function(Int32, Int32, Int32, Pointer<Uint8>);
+typedef _OpusCreateDart = Pointer<Void> Function(int, int, int, Pointer<Uint8>);
+
+/// How each channel of the Vorbis order (also Opus mapping family 1) goes
+/// into stereo: (left, right). Fronts to their side, the centre to both at
+/// -3 dB, surround and rear channels to their side at -3 dB, LFE left out.
+const _downmix = <int, List<(double, double)>>{
+  3: [(1, 0), (.7071, .7071), (0, 1)],
+  4: [(1, 0), (0, 1), (.7071, 0), (0, .7071)],
+  5: [(1, 0), (.7071, .7071), (0, 1), (.7071, 0), (0, .7071)],
+  6: [(1, 0), (.7071, .7071), (0, 1), (.7071, 0), (0, .7071), (0, 0)],
+  7: [(1, 0), (.7071, .7071), (0, 1), (.7071, 0), (0, .7071), (.5, .5), (0, 0)],
+  8: [
+    (1, 0), (.7071, .7071), (0, 1), (.7071, 0), //
+    (0, .7071), (.7071, 0), (0, .7071), (0, 0),
+  ],
+};
 
 /// The largest page: header, 255 lacing values, 255 full segments.
 const _oggMaxPage = 27 + 255 + 255 * 255;
@@ -189,15 +192,26 @@ final class _OggCodec {
   Pointer<Uint8> _packet = nullptr;
   int _packetSize = 0;
 
-  /// Decoded interleaved frames of the last [decode].
-  Pointer<Float> get pcm => _flac?.pcm ?? _pcm;
+  /// Decoded interleaved frames of the last [decode], in [channels].
+  Pointer<Float> get pcm => _flac?.pcm ?? (_stereo != nullptr ? _stereo : _pcm);
   Pointer<Float> _pcm = nullptr;
+
+  /// Channels the codec decodes; more than two are mixed into [_stereo].
+  int _decoded = 0;
+  Pointer<Float> _stereo = nullptr;
+
+  void _allocate() {
+    channels = math.min(_decoded, 2);
+    _pcm = calloc<Float>(maxFrames * _decoded);
+    if (_decoded > 2) _stereo = calloc<Float>(maxFrames * 2);
+  }
+
   int maxFrames = 0;
 
   bool get ready => _headersLeft == 0;
 
-  /// Takes the next header packet. Throws for anything but Vorbis or mono or
-  /// stereo Opus.
+  /// Takes the next header packet. Throws for anything but Vorbis, Opus
+  /// (mono, stereo or surround, which is mixed into stereo) or FLAC.
   void header(Uint8List packet) {
     if (_headersLeft < 0) {
       if (_matches(packet, 0, 'OpusHead') && packet.length >= 19) {
@@ -205,24 +219,45 @@ final class _OggCodec {
         if (packet[8] >> 4 != 0) {
           throw const FormatException('Unsupported Opus version');
         }
-        channels = packet[9];
+        final count = packet[9], family = packet[18];
         preSkip = b.getUint16(10, Endian.little);
         _gain = math.pow(10, b.getInt16(16, Endian.little) / 5120).toDouble();
-        if (packet[18] != 0 || channels < 1 || channels > 2) {
-          throw const FormatException(
-            'Opus with more than two channels is not supported',
-          );
+        // Family 0: mono or stereo, one stream. Family 1: the Vorbis
+        // layouts up to 7.1, as several streams.
+        final layout = switch (family) {
+          0 when count >= 1 && count <= 2 => (
+            streams: 1,
+            coupled: count - 1,
+            mapping: [0, 1].sublist(0, count),
+          ),
+          1 when count >= 1 && count <= 8 && packet.length >= 21 + count => (
+            streams: packet[19],
+            coupled: packet[20],
+            mapping: packet.sublist(21, 21 + count),
+          ),
+          _ => null,
+        };
+        if (layout == null) {
+          throw const FormatException('Unsupported Opus channel layout');
         }
         opus = true;
         sampleRate = 48000;
         maxFrames = _opusMaxFrames;
-        _context = _library.lookupFunction<_OpusCreateNative, _OpusCreateDart>(
-          'ca_glint_opus_create',
-        )(channels);
-        if (_context == nullptr) {
-          throw StateError('Cannot allocate Glint Opus decoder');
+        _decoded = count;
+        final mapping = calloc<Uint8>(count);
+        try {
+          mapping.asTypedList(count).setAll(0, layout.mapping);
+          _context = _library
+              .lookupFunction<_OpusCreateNative, _OpusCreateDart>(
+                'ca_glint_opus_create',
+              )(count, layout.streams, layout.coupled, mapping);
+        } finally {
+          calloc.free(mapping);
         }
-        _pcm = calloc<Float>(maxFrames * channels);
+        if (_context == nullptr) {
+          throw const FormatException('Unsupported Opus channel layout');
+        }
+        _allocate();
         _headersLeft = 1;
         return;
       }
@@ -295,14 +330,14 @@ final class _OggCodec {
         throw const FormatException('Unsupported or corrupt Vorbis stream');
       }
       sampleRate = info.ref.sampleRate;
-      channels = info.ref.channels;
+      _decoded = info.ref.channels;
       maxFrames = info.ref.maxFrames;
     } finally {
       calloc.free(idBytes);
       calloc.free(setupBytes);
       calloc.free(info);
     }
-    _pcm = calloc<Float>(maxFrames * channels);
+    _allocate();
     _headersLeft = 0;
   }
 
@@ -360,14 +395,12 @@ final class _OggCodec {
       _packet = calloc<Uint8>(_packetSize);
     }
     _packet.asTypedList(packet.length).setAll(0, packet);
-    final frames = opus
-        ? _library.lookupFunction<_OpusDecodeNative, _OpusDecodeDart>(
-            'ca_glint_opus_decode',
-          )(_context, channels, _packet, packet.length, pcm, maxFrames)
-        : _library.lookupFunction<_VorbisDecodeNative, _VorbisDecodeDart>(
-            'ca_glint_vorbis_decode',
-          )(_context, _packet, packet.length, pcm, maxFrames);
+    final frames = _library
+        .lookupFunction<_VorbisDecodeNative, _VorbisDecodeDart>(
+          opus ? 'ca_glint_opus_decode' : 'ca_glint_vorbis_decode',
+        )(_context, _packet, packet.length, _pcm, maxFrames);
     if (frames < 0) return -1;
+    if (_stereo != nullptr) _mixDown(frames);
     if (_gain != 1) {
       final samples = pcm.asTypedList(frames * channels);
       for (var i = 0; i < samples.length; i++) {
@@ -377,16 +410,36 @@ final class _OggCodec {
     return frames;
   }
 
+  /// Mixes the [_decoded] channels of [frames] into [_stereo], keeping the
+  /// sum of each side's weights at 1 so that nothing clips.
+  void _mixDown(int frames) {
+    final weights = _downmix[_decoded]!;
+    var left = 0.0, right = 0.0;
+    for (final (l, r) in weights) {
+      left += l;
+      right += r;
+    }
+    final input = _pcm.asTypedList(frames * _decoded);
+    final output = _stereo.asTypedList(frames * 2);
+    for (var i = 0; i < frames; i++) {
+      var l = 0.0, r = 0.0;
+      for (var c = 0; c < _decoded; c++) {
+        final v = input[i * _decoded + c];
+        l += v * weights[c].$1;
+        r += v * weights[c].$2;
+      }
+      output[i * 2] = l / left;
+      output[i * 2 + 1] = r / right;
+    }
+  }
+
   /// Forgets decoder history before decoding from somewhere else.
   void restart() {
     if (flac) return; // FLAC frames are independent.
-    final failed = opus
-        ? _library.lookupFunction<_OpusRestartNative, _OpusRestartDart>(
-            'ca_glint_opus_restart',
-          )(_context, channels)
-        : _library.lookupFunction<_VorbisRestartNative, _VorbisRestartDart>(
-            'ca_glint_vorbis_restart',
-          )(_context);
+    final failed = _library
+        .lookupFunction<_VorbisRestartNative, _VorbisRestartDart>(
+          opus ? 'ca_glint_opus_restart' : 'ca_glint_vorbis_restart',
+        )(_context);
     if (failed != 0) throw StateError('Cannot restart the Glint decoder');
   }
 
@@ -400,9 +453,11 @@ final class _OggCodec {
     }
     if (_packet != nullptr) calloc.free(_packet);
     if (_pcm != nullptr) calloc.free(_pcm);
+    if (_stereo != nullptr) calloc.free(_stereo);
     _context = nullptr;
     _packet = nullptr;
     _pcm = nullptr;
+    _stereo = nullptr;
   }
 }
 
@@ -414,17 +469,55 @@ typedef _OggBlock = ({int start, Float32List samples});
 /// last page's granule gives the exact length, and seeks bisect the file by
 /// granule, so neither needs an index or a full scan.
 final class _OggDecoder implements PcmDecoder {
-  _OggDecoder._(this._reader, this._codec, this._serial, this._audioStart)
-    : _packets = _OggPackets(_serial),
+  _OggDecoder._(
+    this._reader,
+    this._codec,
+    this._serial,
+    this._audioStart,
+    this._end,
+    this._ownsReader,
+  ) : _packets = _OggPackets(_serial),
       _offset = _audioStart;
 
-  static _OggDecoder open(_FileReader reader, DynamicLibrary library) {
+  /// An Ogg file: one logical stream, or several one after the other (a
+  /// chained file, such as `cat a.ogg b.ogg`).
+  static PcmDecoder openFile(_FileReader reader, DynamicLibrary library) {
+    final first = open(reader, library, owner: false);
+    try {
+      // Chained only if the file ends in another stream; checked by the last
+      // page alone, so that a plain remote file is not scanned.
+      final last = first._lastSerial();
+      if (last == null || last == first._serial) {
+        first._end = reader.length;
+        first.totalFrames = first._findLength();
+        first._ownsReader = true;
+        return first;
+      }
+      first.dispose();
+      return _ChainedOggDecoder.open(reader, library);
+    } catch (_) {
+      // PcmDecoder.openSource closes the file.
+      first.dispose();
+      rethrow;
+    }
+  }
+
+  /// The stream whose headers begin at [start], ending at [end] (by default
+  /// the end of the file). Its length is left to the caller.
+  static _OggDecoder open(
+    _FileReader reader,
+    DynamicLibrary library, {
+    int start = 0,
+    int? end,
+    bool owner = true,
+  }) {
+    final limit = end ?? reader.length;
     final codec = _OggCodec(library);
     try {
-      var offset = 0;
+      var offset = start;
       _OggPackets? packets;
       while (!codec.ready) {
-        final page = _readPage(reader, offset);
+        final page = _readPage(reader, offset, end: limit);
         if (page == null) {
           throw const FormatException('Ogg file ends inside its headers');
         }
@@ -438,9 +531,14 @@ final class _OggDecoder implements PcmDecoder {
           codec.header(packet);
         }
       }
-      final decoder = _OggDecoder._(reader, codec, packets!.serial, offset);
-      decoder.totalFrames = decoder._findLength();
-      return decoder;
+      return _OggDecoder._(
+        reader,
+        codec,
+        packets!.serial,
+        offset,
+        limit,
+        owner,
+      );
     } catch (_) {
       codec.dispose();
       rethrow;
@@ -451,6 +549,10 @@ final class _OggDecoder implements PcmDecoder {
   final _OggCodec _codec;
   final int _serial;
   final int _audioStart;
+
+  /// Where this stream's part of the file ends.
+  int _end;
+  bool _ownsReader;
   final _OggPackets _packets;
 
   /// The next page to read.
@@ -483,8 +585,8 @@ final class _OggDecoder implements PcmDecoder {
       : 'vorbis';
 
   /// The whole page at [offset], or null at the end or on damage.
-  static _OggPage? _readPage(_FileReader reader, int offset) {
-    final left = reader.length - offset;
+  static _OggPage? _readPage(_FileReader reader, int offset, {int? end}) {
+    final left = (end ?? reader.length) - offset;
     if (left < 27) return null;
     var view = reader.bytes(offset, math.min(left, 27 + 255));
     if (!_matches(view, 0, 'OggS')) return null;
@@ -499,7 +601,7 @@ final class _OggDecoder implements PcmDecoder {
   /// The first page of this stream at or after [from], with its offset.
   (int, _OggPage)? _pageAfter(int from, {int limit = 4 * _oggMaxPage}) {
     var at = from;
-    final end = math.min(_reader.length, from + limit);
+    final end = math.min(_end, from + limit);
     while (at + 27 <= end) {
       // A copy: reading a page replaces the reader's cache.
       final chunk = Uint8List.fromList(
@@ -507,7 +609,7 @@ final class _OggDecoder implements PcmDecoder {
       );
       for (var i = 0; i + 4 <= chunk.length; i++) {
         if (chunk[i] != 0x4f || !_matches(chunk, i, 'OggS')) continue;
-        final page = _readPage(_reader, at + i);
+        final page = _readPage(_reader, at + i, end: _end);
         if (page != null && page.serial == _serial) return (at + i, page);
       }
       at += math.max(1, chunk.length - 3);
@@ -517,11 +619,11 @@ final class _OggDecoder implements PcmDecoder {
 
   int _findLength() {
     var granule = -1;
-    var from = math.max(_audioStart, _reader.length - 2 * _oggMaxPage);
+    var from = math.max(_audioStart, _end - 2 * _oggMaxPage);
     while (granule < 0 && from >= _audioStart) {
       var at = from;
       while (true) {
-        final found = _pageAfter(at, limit: _reader.length - at);
+        final found = _pageAfter(at, limit: _end - at);
         if (found == null) break;
         if (found.$2.granule >= 0) granule = found.$2.granule;
         at = found.$1 + found.$2.length;
@@ -538,8 +640,8 @@ final class _OggDecoder implements PcmDecoder {
     while (_ready.isEmpty) {
       if (_queue.isEmpty) {
         if (_ended) return false;
-        var page = _readPage(_reader, _offset);
-        if (page == null && _offset < _reader.length) {
+        var page = _readPage(_reader, _offset, end: _end);
+        if (page == null && _offset < _end) {
           // Damage: go on at the next intact page of this stream.
           final next = _pageAfter(_offset + 1);
           if (next != null) {
@@ -675,7 +777,7 @@ final class _OggDecoder implements PcmDecoder {
   /// before [granule]: decoding from there reaches [granule] early enough.
   int _pageBefore(int granule) {
     if (granule <= 0) return _audioStart;
-    var low = _audioStart, high = _reader.length;
+    var low = _audioStart, high = _end;
     while (high - low > 2 * _oggMaxPage) {
       final middle = low + (high - low) ~/ 2;
       final found = _pageAfter(middle);
@@ -693,7 +795,7 @@ final class _OggDecoder implements PcmDecoder {
     var start = _audioStart;
     var at = low;
     while (true) {
-      final page = _readPage(_reader, at);
+      final page = _readPage(_reader, at, end: _end);
       if (page == null) break;
       if (page.serial == _serial && page.granule >= 0) {
         if (page.granule > granule) break;
@@ -709,6 +811,136 @@ final class _OggDecoder implements PcmDecoder {
     if (_disposed) return;
     _disposed = true;
     _codec.dispose();
+    if (_ownsReader) _reader.file.close();
+  }
+
+  /// The serial number of the file's last page, found near its end.
+  int? _lastSerial() {
+    int? serial;
+    var at = math.max(_audioStart, _reader.length - 2 * _oggMaxPage);
+    while (at + 27 <= _reader.length) {
+      final chunk = Uint8List.fromList(
+        _reader.bytes(at, math.min(_reader.length - at, 64 * 1024)),
+      );
+      var next = -1;
+      for (var i = 0; i + 4 <= chunk.length; i++) {
+        if (chunk[i] != 0x4f || !_matches(chunk, i, 'OggS')) continue;
+        final page = _readPage(_reader, at + i);
+        if (page != null) {
+          serial = page.serial;
+          next = at + i + page.length;
+          break;
+        }
+      }
+      if (next < 0) {
+        if (chunk.length < 64 * 1024) break;
+        at += chunk.length - 3;
+      } else {
+        at = next;
+      }
+    }
+    return serial;
+  }
+}
+
+/// A chained Ogg file: logical streams one after the other, each a
+/// [_OggDecoder] over its part of the file. They play as one recording;
+/// a link whose rate or channels differ from the first ends it.
+final class _ChainedOggDecoder implements PcmDecoder {
+  _ChainedOggDecoder._(this._reader, this._links, this._starts);
+
+  static _ChainedOggDecoder open(_FileReader reader, DynamicLibrary library) {
+    // Where each stream's first page (beginning of stream) is.
+    final starts = <int>[];
+    var at = 0;
+    while (true) {
+      final page = _OggDecoder._readPage(reader, at);
+      if (page == null) break;
+      if (page.firstOfStream) starts.add(at);
+      at += page.length;
+    }
+    if (starts.isEmpty) throw const FormatException('Ogg file holds no stream');
+    final links = <_OggDecoder>[];
+    final frames = <int>[0];
+    try {
+      for (var i = 0; i < starts.length; i++) {
+        final end = i + 1 < starts.length ? starts[i + 1] : reader.length;
+        final link = _OggDecoder.open(
+          reader,
+          library,
+          start: starts[i],
+          end: end,
+          owner: false,
+        );
+        if (links.isNotEmpty &&
+            (link.sampleRate != links.first.sampleRate ||
+                link.channels != links.first.channels)) {
+          link.dispose();
+          break;
+        }
+        link.totalFrames = link._findLength();
+        links.add(link);
+        frames.add(frames.last + link.totalFrames);
+      }
+    } catch (_) {
+      for (final link in links) {
+        link.dispose();
+      }
+      rethrow;
+    }
+    return _ChainedOggDecoder._(reader, links, frames);
+  }
+
+  final _FileReader _reader;
+  final List<_OggDecoder> _links;
+
+  /// The first frame of each link, and the total at the end.
+  final List<int> _starts;
+  int _link = 0;
+  bool _disposed = false;
+
+  @override
+  int get sampleRate => _links.first.sampleRate;
+  @override
+  int get channels => _links.first.channels;
+  @override
+  int get totalFrames => _starts.last;
+  @override
+  int get positionFrames => _starts[_link] + _links[_link].positionFrames;
+  @override
+  String get format => _links.first.format;
+
+  @override
+  int readFrames(Pointer<Float> destination, int maxFrames) {
+    if (_disposed) throw StateError('Decoder has been disposed');
+    while (true) {
+      final n = _links[_link].readFrames(destination, maxFrames);
+      if (n > 0 || _link + 1 >= _links.length) return n;
+      _link++;
+      _links[_link].seek(0);
+    }
+  }
+
+  @override
+  void seek(int sourceFrame) {
+    if (_disposed) throw StateError('Decoder has been disposed');
+    if (sourceFrame < 0) throw RangeError.value(sourceFrame, 'sourceFrame');
+    final target = math.min(sourceFrame, totalFrames);
+    var link = 0;
+    while (link + 1 < _links.length && target >= _starts[link + 1]) {
+      link++;
+    }
+    _link = link;
+    _links[link].seek(target - _starts[link]);
+  }
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    for (final link in _links) {
+      link.dispose();
+    }
     _reader.file.close();
   }
 }

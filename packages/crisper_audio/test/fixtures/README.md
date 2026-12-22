@@ -99,3 +99,16 @@ Opus station built from `stereo.opus` with new comment headers.
 holds the same FLAC frames as `stereo_pcm16.flac`, moved into Ogg with
 `ffmpeg -c:a copy -f ogg -map_metadata -1`. Tests check that it decodes to
 exactly the same samples, and broadcast both files as FLAC stations.
+
+## Surround fixtures
+
+Two seconds of 48 kHz 5.1, CC0-1.0: one sine per channel at amplitude 0.25,
+in the Vorbis channel order front left 300 Hz, centre 500 Hz, front right
+700 Hz, rear left 900 Hz, rear right 1100 Hz, LFE 60 Hz. Tests check that the
+stereo mix puts each tone on its side and leaves out the LFE.
+
+| File | Made with | SHA-256 |
+| --- | --- | --- |
+| surround51.opus | FFmpeg libopus `-b:a 192k -mapping_family 1`, from a WAV in FFmpeg's 5.1 order (FL FR FC LFE BL BR), which it maps to the Vorbis order | `e7539214c5e56fc71d915f6ffb462db3e341d92ab7e4011eaf5dfdc80925fe88` |
+| surround51.ogg | SoX libvorbis `-C 3`, from a WAV already in the Vorbis order (SoX passes channels through) | `274742cdd3c79ff3b366250b0025293230d22659095a4f605b29c0c4b95a3a40` |
+

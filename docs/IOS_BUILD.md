@@ -58,6 +58,15 @@ and the Apple targets once:
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin
 ```
 
+If a plain `rust` comes first on your `PATH` (Homebrew's `rust` formula, for
+example), its compiler lacks the iOS libraries and the build stops with
+"can't find crate for `std`". Run local iOS builds and tests through
+`scripts/with_rustup.sh`, which puts rustup's toolchain first:
+
+```sh
+scripts/with_rustup.sh flutter test integration_test/live_rewind_test.dart -d <simulator>
+```
+
 CI workflows add these targets on macOS runners. Android builds skip the
 bridge and keep libsmb2. Regenerate the in-app notice with
 `scripts/rust_smb_notice.py` whenever the crisp_storage revision changes

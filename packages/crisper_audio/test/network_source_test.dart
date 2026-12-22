@@ -141,6 +141,50 @@ Uint8List silentMp3({required int seconds, int kbps = 64, bool padded = true}) {
   return out.takeBytes();
 }
 
+/// [opus] made [repeats] times as long: its audio pages again and again,
+/// granules and page numbers continued, CRCs renewed.
+Uint8List longOpus(Uint8List opus, int repeats) {
+  final pages = <Uint8List>[];
+  var at = 0;
+  while (at + 27 <= opus.length) {
+    final count = opus[at + 26];
+    var end = at + 27 + count;
+    for (var i = 0; i < count; i++) {
+      end += opus[at + 27 + i];
+    }
+    pages.add(Uint8List.fromList(opus.sublist(at, end)));
+    at = end;
+  }
+  final headers = pages.sublist(0, 2), audio = pages.sublist(2);
+  final length = ByteData.sublistView(audio.last).getInt64(6, Endian.little);
+  final out = BytesBuilder()
+    ..add(headers[0])
+    ..add(headers[1]);
+  var sequence = 2;
+  for (var r = 0; r < repeats; r++) {
+    for (var i = 0; i < audio.length; i++) {
+      final page = Uint8List.fromList(audio[i]);
+      final b = ByteData.sublistView(page);
+      b.setInt64(6, b.getInt64(6, Endian.little) + r * length, Endian.little);
+      b.setUint32(18, sequence++, Endian.little);
+      final last = r == repeats - 1 && i == audio.length - 1;
+      page[5] = last ? page[5] | 4 : page[5] & ~4;
+      b.setUint32(22, 0, Endian.little);
+      var crc = 0;
+      for (final byte in page) {
+        crc ^= byte << 24;
+        for (var k = 0; k < 8; k++) {
+          crc = (crc & 0x80000000) != 0 ? (crc << 1) ^ 0x04c11db7 : crc << 1;
+          crc &= 0xffffffff;
+        }
+      }
+      b.setUint32(22, crc, Endian.little);
+      out.add(page);
+    }
+  }
+  return out.takeBytes();
+}
+
 void main() {
   late FakeServer server;
   tearDown(() => server.stop());
@@ -156,6 +200,9 @@ void main() {
     'stereo_cbr.mp3',
     'mono_mpeg2.mp3',
     'mono_mpeg25.mp3',
+    'stereo_vorbis.ogg',
+    'stereo.opus',
+    'stereo_pcm16.oga',
   ]) {
     test(
       '$name over HTTP equals the local file, from the start and after seeks',
@@ -221,6 +268,34 @@ void main() {
     final expected = await decode(file.path, seekTo: 8000 * 540, frames: 8000);
     expect(late.pcm.take(8000), expected.pcm.take(8000));
   });
+
+  test('a long Ogg Opus file starts and seeks from a few requests', () async {
+    // Ten minutes: the length comes from the last page, a seek from
+    // bisecting the file by granule.
+    final opus = longOpus(File(fixture('stereo.opus')).readAsBytesSync(), 150);
+    server = FakeServer(opus);
+    final url = await server.start();
+    final start = await decode(
+      url,
+      frames: 48000,
+      blockSize: 32 * 1024,
+      readAhead: 4,
+    );
+    // Each repeat brings its 312-frame pre-skip; only the first is skipped.
+    expect(start.total, 150 * 192312 - 312);
+    // Measured: 249 KB in 5 requests of 8.4 MB.
+    expect(start.stats['received']!, lessThan(opus.length ~/ 10));
+    final late = await decode(
+      url,
+      seekTo: 48000 * 540,
+      frames: 48000,
+      blockSize: 32 * 1024,
+      readAhead: 4,
+    );
+    expect(late.pcm.length, greaterThanOrEqualTo(48000 * 2));
+    // Measured: 872 KB in 18 requests; each bisection step reads ahead.
+    expect(late.stats['received']!, lessThan(opus.length ~/ 5));
+  }, skip: skipNative);
 
   test('a dropped connection is resumed; the audio is unchanged', () async {
     final path = fixture('stereo_pcm16.flac');

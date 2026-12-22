@@ -23,9 +23,12 @@ source file to reach them, so `glint.cmake` does not compile it on its own.
 Opus uses the public `glint::opus::OpusDecoder`. Dart reads the Ogg pages
 (`lib/src/decoder_ogg.dart`) and passes one packet per call. Upstream reports
 that the Opus decoder passes all 12 RFC 6716/8251 test vectors and that the
-Vorbis decoder matches libvorbis; here, stereo Opus at 64 kbit/s matched
-libopus to 90 dB SNR. Mono SILK at 16 kbit/s matched to 38 dB, two samples
-later than libopus, which points at the 48 kHz resampler (checked 2026-12-15).
+Vorbis decoder matches libvorbis. Against libopus's own decoder
+(through FFmpeg's `-c:a libopus`), mono SILK at 16 kbit/s decodes to
+identical samples and stereo CELT at 64 kbit/s to 81 dB SNR (largest
+difference 2.7e-5). An earlier note here reported a two-sample offset for
+SILK; that reference had been FFmpeg's own Opus decoder, which resamples
+SILK differently (checked 2026-12-22).
 
 ## Local decoder changes
 
@@ -45,9 +48,10 @@ integers. Only the bounded frame functions are built for this application.
 The Dart FLAC path reads STREAMINFO, skips pictures/comments without copying,
 and seeks by bounded header search plus CRC-validated frame numbers. It keeps
 at most 2 MiB of compressed read-ahead and one PCM block (at most 65,535 frames).
-It supports native FLAC with a declared sample count, mono/stereo 4–24-bit PCM,
-8–384 kHz and the pinned decoder's supported prediction tools. Unknown-length
-FLAC, 32-bit FLAC, negative LPC quantization shifts and Ogg-FLAC are not
-supported. Neither opening nor seeking requires whole-file decoding.
+It supports native FLAC, mono/stereo 4–24-bit PCM, 8–384 kHz and the pinned
+decoder's supported prediction tools; FLAC in Ogg and streams that state no
+length (radio) go through the same frame decoder. 32-bit FLAC and negative LPC
+quantization shifts are not supported. Neither opening nor seeking requires whole-file decoding.
 
-No Opus implementation or libopus-derived table is included in this subset.
+The Opus decoder is Glint's clean-room implementation from RFC 6716 and
+RFC 7845 (multistream, for surround); no libopus source is included.

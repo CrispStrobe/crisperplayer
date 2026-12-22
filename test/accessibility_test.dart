@@ -37,6 +37,9 @@ void main() {
           await tester.pumpWidget(
             ProviderScope(
               overrides: [
+                // The transcript and podcast services read the database;
+                // the app's own would need path_provider.
+                appDatabaseProvider.overrideWithValue(harness.db),
                 playbackProvider.overrideWithValue(harness.playback),
                 bookProvider(
                   'a11y',
@@ -262,6 +265,7 @@ void main() {
         large(
           const BookmarksScreen(bookId: 'marked'),
           overrides: [
+            appDatabaseProvider.overrideWithValue(harness.db),
             playbackProvider.overrideWithValue(harness.playback),
             bookmarksProvider(
               'marked',

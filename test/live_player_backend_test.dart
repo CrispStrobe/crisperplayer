@@ -250,6 +250,29 @@ void main() {
       expect(iosMajorVersion(''), 0);
     });
 
+    test('a FLAC station is kept on Android only', () async {
+      final station = await FakeStation.flac();
+      addTearDown(station.close);
+      await backend.loadLive(station.url);
+      expect(await backend.recording!.format, 'audio/flac');
+      expect(loaded(), isNot(contains(station.url.toString())));
+
+      for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+        debugDefaultTargetPlatformOverride = platform;
+        final version = JustAudioBackend.iosVersion;
+        JustAudioBackend.iosVersion = () => 'Version 26.3 (Build 23D5103d)';
+        final apple = JustAudioBackend(_player(null));
+        try {
+          await apple.loadLive(station.url);
+          expect(apple.recording, isNull, reason: '$platform');
+        } finally {
+          await apple.dispose();
+          debugDefaultTargetPlatformOverride = null;
+          JustAudioBackend.iosVersion = version;
+        }
+      }
+    });
+
     test('another format plays directly, and is not tried again', () async {
       final station = await FakeStation.other();
       addTearDown(station.close);

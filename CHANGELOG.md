@@ -4,6 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- **Pause and rewind FLAC stations on Android** too, plain or in Ogg.
 - **Live radio on iPhone, iPad and Mac shows how long it has played**: the
   position stayed at 0, so pausing and rewinding a station could not tell
   where the listener was. Fixed in the bundled just_audio.

@@ -113,6 +113,43 @@ void main() {
     expect(time.inMicroseconds / 1e6, closeTo(4.0, 0.01));
   });
 
+  test('a FLAC listener who starts mid-stream gets frames numbered from 0, '
+      'with valid CRCs', () async {
+    final flac = File('$_root/stereo_pcm16.flac').readAsBytesSync();
+    final recording = LiveRecording.of(
+      Stream.fromIterable([
+        for (var at = 0; at < flac.length; at += 4000)
+          (
+            audio: flac.sublist(at, (at + 4000).clamp(0, flac.length)),
+            title: null,
+          ),
+      ]),
+    );
+    addTearDown(recording.close);
+    while (!recording.done) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    final heard = BytesBuilder();
+    await recording
+        .listen(const Duration(seconds: 2))
+        .forEach((part) => heard.add(part.audio));
+    final bytes = heard.takeBytes();
+    expect(String.fromCharCodes(bytes.sublist(0, 4)), 'fLaC');
+    final frames = _flacFrames(bytes);
+    expect(frames.length, greaterThan(10));
+    for (var i = 0; i < frames.length; i++) {
+      expect(frames[i].number, i, reason: 'frame $i');
+      expect(frames[i].crcOk, isTrue, reason: 'frame $i');
+    }
+    // The audio itself is untouched: the last frame's body matches the file
+    // (all but its CRC-16, which covers the new number too).
+    final body = frames.last.body;
+    expect(
+      flac.sublist(flac.length - body.length, flac.length - 2),
+      body.sublist(0, body.length - 2),
+    );
+  });
+
   test('a chained Ogg station is timed throughout, and listening from the '
       'middle of a link starts with that link\'s headers', () async {
     final opus = File('$_root/stereo.opus').readAsBytesSync();
@@ -424,4 +461,82 @@ List<({int granule, bool crcOk})> _oggPages(Uint8List data) {
     at = end;
   }
   return pages;
+}
+
+/// The frames after a FLAC stream's metadata: coded number, both CRCs
+/// checked, and the bytes after the header.
+List<({int number, bool crcOk, Uint8List body})> _flacFrames(Uint8List d) {
+  var at = 4;
+  while (true) {
+    final last = d[at] & 0x80 != 0;
+    at += 4 + (d[at + 1] << 16 | d[at + 2] << 8 | d[at + 3]);
+    if (last) break;
+  }
+  int crc8(int from, int to) {
+    var c = 0;
+    for (var k = from; k < to; k++) {
+      c ^= d[k];
+      for (var b = 0; b < 8; b++) {
+        c = (c & 0x80) != 0 ? ((c << 1) ^ 7) & 0xff : (c << 1) & 0xff;
+      }
+    }
+    return c;
+  }
+
+  int crc16(int from, int to) {
+    var c = 0;
+    for (var k = from; k < to; k++) {
+      c ^= d[k] << 8;
+      for (var b = 0; b < 8; b++) {
+        c = (c & 0x8000) != 0
+            ? ((c << 1) ^ 0x8005) & 0xffff
+            : (c << 1) & 0xffff;
+      }
+    }
+    return c;
+  }
+
+  ({int headerEnd, int number})? header(int i) {
+    if (i + 16 > d.length || d[i] != 0xff || d[i + 1] & 0xfe != 0xf8) {
+      return null;
+    }
+    var k = i + 4;
+    final lead = d[k];
+    var extra = 0;
+    while (extra < 7 && lead & (0x80 >> extra) != 0) {
+      extra++;
+    }
+    extra = extra == 0 ? 0 : extra - 1;
+    var number = extra == 0 ? lead : lead & (0x3f >> extra);
+    for (var j = 1; j <= extra; j++) {
+      number = number << 6 | d[k + j] & 0x3f;
+    }
+    k += 1 + extra;
+    final blockCode = d[i + 2] >> 4, rateCode = d[i + 2] & 15;
+    if (blockCode == 6) k += 1;
+    if (blockCode == 7) k += 2;
+    if (rateCode == 12) k += 1;
+    if (rateCode == 13 || rateCode == 14) k += 2;
+    return crc8(i, k) == d[k] ? (headerEnd: k + 1, number: number) : null;
+  }
+
+  final out = <({int number, bool crcOk, Uint8List body})>[];
+  while (at < d.length) {
+    final h = header(at)!;
+    var end = d.length;
+    for (var i = at + 6; i + 16 <= d.length; i++) {
+      if (header(i) != null) {
+        end = i;
+        break;
+      }
+    }
+    final stored = d[end - 2] << 8 | d[end - 1];
+    out.add((
+      number: h.number,
+      crcOk: crc16(at, end - 2) == stored,
+      body: Uint8List.sublistView(d, h.headerEnd, end),
+    ));
+    at = end;
+  }
+  return out;
 }

@@ -194,9 +194,11 @@ class JustAudioBackend
     byteLimit: _phone ? 32 << 20 : null,
     formatLimit: const Duration(seconds: 5),
     connectionTimeout: const Duration(seconds: 8),
-    // Never plain FLAC: ExoPlayer times it by the frames' sample numbers,
-    // which count from the station's start, and AVPlayer cannot play it.
-    keeps: defaultTargetPlatform == TargetPlatform.iOS && !_iosPlaysOgg
+    // Plain FLAC on Android only: the relay renumbers its frames for a
+    // listener who starts mid-stream; AVPlayer cannot play FLAC streams.
+    keeps: defaultTargetPlatform == TargetPlatform.android
+        ? const {'audio/mpeg', 'audio/aac', 'audio/ogg', 'audio/flac'}
+        : defaultTargetPlatform == TargetPlatform.iOS && !_iosPlaysOgg
         ? const {'audio/mpeg', 'audio/aac'}
         : const {'audio/mpeg', 'audio/aac', 'audio/ogg'},
   );

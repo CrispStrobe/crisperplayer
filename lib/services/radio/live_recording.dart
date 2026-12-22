@@ -267,15 +267,15 @@ final class LiveRecording {
           final headers = piece.headers;
           if (first && headers != null) {
             yield (audio: headers, title: piece.title);
-            // Players time Ogg by its granules: start this stream at 0, as
-            // if it began here.
+            // Players time Ogg by its granules and FLAC by its frame
+            // numbers: start this stream at 0, as if it began here.
             if (piece.granule > 0) shift = piece.granule;
           }
           // A new stream (its headers) counts from 0 by itself.
           if (headers == null) shift = 0;
           first = false;
           yield (
-            audio: shift > 0 ? _shiftGranules(piece.data, shift) : piece.data,
+            audio: shift > 0 ? _shift(piece.data, shift) : piece.data,
             title: piece.title,
           );
         } else if (_done) {
@@ -836,6 +836,9 @@ final class _FlacTimer {
   final _audio = BytesBuilder();
   int _micros = 0;
 
+  /// The coded number of the current piece's first frame.
+  int _pieceNumber = -1;
+
   /// STREAMINFO's 34 bytes, if [data] begins with `fLaC` and holds them.
   static Uint8List? streamInfo(Uint8List data) =>
       data.length >= 42 && _text(data, 0, 'fLaC') && data[4] & 0x7f == 0
@@ -913,6 +916,7 @@ final class _FlacTimer {
   }
 
   void _take(Uint8List frame, int samples, List<LivePiece> out) {
+    if (_audio.isEmpty) _pieceNumber = _header(frame, 0)?.number ?? -1;
     _audio.add(frame);
     if (_rate > 0) _micros += samples * 1000000 ~/ _rate;
     if (_micros >= 500000) _cut(out);
@@ -927,7 +931,12 @@ final class _FlacTimer {
 
   /// The block size of a valid frame header at [at] (its CRC-8 checked), or
   /// null.
-  static int? _frameHeader(Uint8List d, int at) {
+  static int? _frameHeader(Uint8List d, int at) => _header(d, at)?.samples;
+
+  /// A valid frame header at [at]: its block size, its coded number (frame
+  /// number, or sample number with variable block sizes) and where that
+  /// number and the CRC-8 are.
+  static _FlacHeader? _header(Uint8List d, int at) {
     if (at + 16 > d.length || d[at] != 0xff || d[at + 1] & 0xfe != 0xf8) {
       return null;
     }
@@ -955,8 +964,10 @@ final class _FlacTimer {
         ? 6
         : -1;
     if (extra < 0) return null;
+    var number = extra == 0 ? lead : lead & (0x3f >> extra);
     for (var k = 1; k <= extra; k++) {
       if (d[i + k] & 0xc0 != 0x80) return null;
+      number = number << 6 | d[i + k] & 0x3f;
     }
     i += 1 + extra;
     var samples = switch (blockCode) {
@@ -972,16 +983,14 @@ final class _FlacTimer {
     }
     if (rateCode == 12) i += 1;
     if (rateCode == 13 || rateCode == 14) i += 2;
-    var crc = 0;
-    for (var k = at; k < i; k++) {
-      crc ^= d[k];
-      for (var b = 0; b < 8; b++) {
-        crc = (crc & 0x80) != 0
-            ? ((crc << 1) ^ 0x07) & 0xff
-            : (crc << 1) & 0xff;
-      }
-    }
-    return crc == d[i] ? samples : null;
+    if (_crc8(d, at, i) != d[i]) return null;
+    return (
+      samples: samples,
+      number: number,
+      numberAt: at + 4,
+      numberEnd: at + 5 + extra,
+      crcAt: i,
+    );
   }
 
   void _cut(List<LivePiece> out) {
@@ -990,8 +999,113 @@ final class _FlacTimer {
       data: _audio.takeBytes(),
       duration: Duration(microseconds: _micros),
       headers: _headers,
-      granule: -1,
+      granule: _pieceNumber,
     ));
     _micros = 0;
   }
+}
+
+typedef _FlacHeader = ({
+  int samples,
+  int number,
+  int numberAt,
+  int numberEnd,
+  int crcAt,
+});
+
+/// Ogg pages or FLAC frames with their numbering moved back by [shift].
+Uint8List _shift(Uint8List data, int shift) =>
+    _isOgg(data, 0) ? _shiftGranules(data, shift) : _shiftFlac(data, shift);
+
+/// [frames], whole FLAC frames, each renumbered by [shift] with both CRCs
+/// renewed. The number is UTF-8-like coded, so a frame may get shorter.
+Uint8List _shiftFlac(Uint8List frames, int shift) {
+  final out = BytesBuilder();
+  var at = 0;
+  while (at < frames.length) {
+    final header = _FlacTimer._header(frames, at);
+    if (header == null) {
+      out.add(Uint8List.sublistView(frames, at));
+      break;
+    }
+    var end = frames.length;
+    for (var i = at + 6; i + 16 <= frames.length; i++) {
+      if (frames[i] == 0xff && _FlacTimer._header(frames, i) != null) {
+        end = i;
+        break;
+      }
+    }
+    final number = header.number - shift;
+    if (number < 0 || end - at < 2) {
+      out.add(Uint8List.sublistView(frames, at, end));
+      at = end;
+      continue;
+    }
+    final head = BytesBuilder()
+      ..add(Uint8List.sublistView(frames, at, header.numberAt))
+      ..add(_codedNumber(number))
+      ..add(Uint8List.sublistView(frames, header.numberEnd, header.crcAt));
+    final h = head.takeBytes();
+    final frame = Uint8List(h.length + 1 + (end - header.crcAt - 1));
+    frame.setAll(0, h);
+    frame[h.length] = _crc8(h, 0, h.length);
+    frame.setRange(
+      h.length + 1,
+      frame.length,
+      Uint8List.sublistView(frames, header.crcAt + 1, end),
+    );
+    final crc = _crc16(frame, frame.length - 2);
+    frame[frame.length - 2] = crc >> 8;
+    frame[frame.length - 1] = crc & 0xff;
+    out.add(frame);
+    at = end;
+  }
+  return out.takeBytes();
+}
+
+/// FLAC's UTF-8-like number coding, up to 36 bits.
+List<int> _codedNumber(int v) {
+  if (v < 0x80) return [v];
+  var extra = v < 0x800
+      ? 1
+      : v < 0x10000
+      ? 2
+      : v < 0x200000
+      ? 3
+      : v < 0x4000000
+      ? 4
+      : v < 0x80000000
+      ? 5
+      : 6;
+  final out = List<int>.filled(extra + 1, 0);
+  for (var k = extra; k >= 1; k--) {
+    out[k] = 0x80 | v & 0x3f;
+    v >>= 6;
+  }
+  out[0] = extra == 6 ? 0xfe : (0xff00 >> (extra + 1)) & 0xff | v;
+  return out;
+}
+
+int _crc8(Uint8List d, int from, int to) {
+  var crc = 0;
+  for (var k = from; k < to; k++) {
+    crc ^= d[k];
+    for (var b = 0; b < 8; b++) {
+      crc = (crc & 0x80) != 0 ? ((crc << 1) ^ 0x07) & 0xff : (crc << 1) & 0xff;
+    }
+  }
+  return crc;
+}
+
+int _crc16(Uint8List d, int length) {
+  var crc = 0;
+  for (var k = 0; k < length; k++) {
+    crc ^= d[k] << 8;
+    for (var b = 0; b < 8; b++) {
+      crc = (crc & 0x8000) != 0
+          ? ((crc << 1) ^ 0x8005) & 0xffff
+          : (crc << 1) & 0xffff;
+    }
+  }
+  return crc;
 }

@@ -82,6 +82,37 @@ void main() {
     });
   }
 
+  test('a FLAC stream is cut into whole frames, its metadata kept apart', () {
+    final data = File('$_root/stereo_pcm16.flac').readAsBytesSync();
+    expect(LiveFrames.typeOf(data), 'audio/flac');
+    final frames = LiveFrames();
+    final out = BytesBuilder();
+    var time = Duration.zero, headers = 0;
+    void take(List<LivePiece> pieces) {
+      for (final piece in pieces) {
+        out.add(piece.data);
+        time += piece.duration;
+        if (piece.headers == null) {
+          headers++;
+          expect(piece.duration, Duration.zero);
+        }
+      }
+    }
+
+    for (var at = 0; at < data.length; at += 701) {
+      take(
+        frames.pieces(
+          Uint8List.sublistView(data, at, (at + 701).clamp(0, data.length)),
+        ),
+      );
+    }
+    // The last frame ends with the stream.
+    take(frames.finish());
+    expect(out.takeBytes(), data);
+    expect(headers, 1);
+    expect(time.inMicroseconds / 1e6, closeTo(4.0, 0.01));
+  });
+
   test('a chained Ogg station is timed throughout, and listening from the '
       'middle of a link starts with that link\'s headers', () async {
     final opus = File('$_root/stereo.opus').readAsBytesSync();

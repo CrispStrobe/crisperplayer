@@ -1,5 +1,7 @@
 import 'package:crisperplayer/providers/providers.dart';
+import 'package:crisperplayer/screens/bookmarks_screen.dart';
 import 'package:crisperplayer/screens/player_screen.dart';
+import 'package:crisperplayer/widgets/chapter_list_sheet.dart';
 import 'package:crisperplayer/widgets/mini_player.dart';
 import 'package:crisperplayer/widgets/sleep_timer_sheet.dart';
 import 'package:crisperplayer/widgets/speed_sheet.dart';
@@ -8,6 +10,7 @@ import 'package:crisperplayer/widgets/playback_seek_slider.dart';
 import 'package:crisperplayer/widgets/waveform_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'support/playback_harness.dart';
 
@@ -34,6 +37,9 @@ void main() {
           await tester.pumpWidget(
             ProviderScope(
               overrides: [
+                // The transcript and podcast services read the database;
+                // the app's own would need path_provider.
+                appDatabaseProvider.overrideWithValue(harness.db),
                 playbackProvider.overrideWithValue(harness.playback),
                 bookProvider(
                   'a11y',
@@ -133,6 +139,149 @@ void main() {
       },
     );
   }
+
+  /// At 200% text on a small phone: no overflow, and every tap target
+  /// labelled and at least 48 by 48 (what VoiceOver and TalkBack users need).
+  Future<void> checkTapTargets(WidgetTester tester) async {
+    expect(tester.takeException(), isNull);
+    final semantics = tester.ensureSemantics();
+    try {
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    } finally {
+      semantics.dispose();
+    }
+  }
+
+  Widget large(Widget home, {List<Override> overrides = const []}) =>
+      ProviderScope(
+        overrides: overrides,
+        child: MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(2)),
+            child: child!,
+          ),
+          home: home,
+        ),
+      );
+
+  void smallPhone(WidgetTester tester) {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+
+  for (final sleep in [false, true]) {
+    testWidgets('${sleep ? 'sleep' : 'speed'} sheet: labelled, large enough '
+        'tap targets at 200% text', (tester) async {
+      smallPhone(tester);
+      final harness = PlaybackHarness();
+      await tester.runAsync(harness.init);
+      try {
+        await tester.pumpWidget(
+          large(
+            Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => sleep
+                      ? showSleepTimerSheet(context, harness.playback)
+                      : showSpeedSheet(context, harness.playback),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        await checkTapTargets(tester);
+      } finally {
+        await tester.pumpWidget(const SizedBox());
+        await tester.runAsync(harness.dispose);
+      }
+    });
+  }
+
+  testWidgets('chapter list: labelled, large enough tap targets at 200% text', (
+    tester,
+  ) async {
+    smallPhone(tester);
+    final harness = PlaybackHarness();
+    final chapters = (await tester.runAsync(() async {
+      await harness.init();
+      await harness.book('chapters', [1200, 1500, 900]);
+      await harness.playback.loadBook('chapters');
+      return harness.db.chaptersFor('chapters');
+    }))!;
+    try {
+      await tester.pumpWidget(
+        large(
+          Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showChapterListSheet(
+                  context,
+                  chapters: chapters,
+                  position: const Duration(minutes: 25),
+                  svc: harness.playback,
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(chapters, isNotEmpty);
+      await checkTapTargets(tester);
+    } finally {
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(harness.dispose);
+    }
+  });
+
+  testWidgets('bookmarks: labelled, large enough tap targets at 200% text', (
+    tester,
+  ) async {
+    smallPhone(tester);
+    final harness = PlaybackHarness();
+    final bookmarks = (await tester.runAsync(() async {
+      await harness.init();
+      await harness.book('marked', [3600]);
+      await harness.playback.loadBook('marked');
+      await harness.playback.addManualBookmark(title: 'The storm begins');
+      await harness.playback.addManualBookmark(
+        title: 'A long title that has to wrap on a small phone at large text',
+        note: 'Quote this in the essay',
+      );
+      return harness.db.bookmarksFor('marked');
+    }))!;
+    try {
+      await tester.pumpWidget(
+        large(
+          const BookmarksScreen(bookId: 'marked'),
+          overrides: [
+            appDatabaseProvider.overrideWithValue(harness.db),
+            playbackProvider.overrideWithValue(harness.playback),
+            bookmarksProvider(
+              'marked',
+            ).overrideWith((ref) => Stream.value(bookmarks)),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('The storm begins'), findsOneWidget);
+      await checkTapTargets(tester);
+    } finally {
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(harness.dispose);
+    }
+  });
+
   testWidgets(
     'seek announces elapsed and total time and moves by the configured interval',
     (tester) async {

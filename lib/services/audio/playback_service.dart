@@ -412,44 +412,10 @@ class PlaybackService with WidgetsBindingObserver {
         ),
       );
       _subscriptions.add(
-        session.interruptionEventStream.listen((event) {
-          if (event.begin) {
-            _wasPlayingBeforeInterruption = _backend!.playing;
-            _trailResumeRequested = false;
-            _returnTrailTimer?.cancel();
-            if (_wasPlayingBeforeInterruption) {
-              _background(
-                _command(
-                  () => _pause(
-                    journalKind: 'interruption',
-                    reason: 'audio_interruption',
-                  ),
-                ),
-              );
-            }
-          } else {
-            if (_wasPlayingBeforeInterruption &&
-                event.type != AudioInterruptionType.unknown) {
-              _background(play());
-            }
-            _wasPlayingBeforeInterruption = false;
-          }
-        }),
+        session.interruptionEventStream.listen(onAudioInterruption),
       );
       _subscriptions.add(
-        session.becomingNoisyEventStream.listen((_) {
-          _wasPlayingBeforeInterruption = false;
-          _trailResumeRequested = false;
-          _returnTrailTimer?.cancel();
-          _background(
-            _command(
-              () => _pause(
-                journalKind: 'interruption',
-                reason: 'audio_output_changed',
-              ),
-            ),
-          );
-        }),
+        session.becomingNoisyEventStream.listen((_) => onAudioOutputLost()),
       );
     }
     final backend = _backend;
@@ -1815,6 +1781,47 @@ class PlaybackService with WidgetsBindingObserver {
     _waitingForChapterEnd = false;
     _sleepChapterEndMs = null;
     _emit(state);
+  }
+
+  /// Another app or a call took the audio: pause, and when it ends resume if
+  /// it was playing and the system allows it. From the audio session.
+  @visibleForTesting
+  void onAudioInterruption(AudioInterruptionEvent event) {
+    if (event.begin) {
+      _wasPlayingBeforeInterruption = _backend!.playing;
+      _trailResumeRequested = false;
+      _returnTrailTimer?.cancel();
+      if (_wasPlayingBeforeInterruption) {
+        _background(
+          _command(
+            () => _pause(
+              journalKind: 'interruption',
+              reason: 'audio_interruption',
+            ),
+          ),
+        );
+      }
+    } else {
+      if (_wasPlayingBeforeInterruption &&
+          event.type != AudioInterruptionType.unknown) {
+        _background(play());
+      }
+      _wasPlayingBeforeInterruption = false;
+    }
+  }
+
+  /// Headphones were unplugged or the output went away: pause and stay paused.
+  @visibleForTesting
+  void onAudioOutputLost() {
+    _wasPlayingBeforeInterruption = false;
+    _trailResumeRequested = false;
+    _returnTrailTimer?.cancel();
+    _background(
+      _command(
+        () =>
+            _pause(journalKind: 'interruption', reason: 'audio_output_changed'),
+      ),
+    );
   }
 
   Future<String> addManualBookmark({String? title, String? note}) async {

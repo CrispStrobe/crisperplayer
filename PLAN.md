@@ -89,7 +89,7 @@ Select one track per PR after the dependencies are available. These use the user
 > it jumps back only when playback itself crosses B, and clears when the
 > book changes. Personal notes export as Markdown by chapter with
 > timestamps, in the app and the CLI. Passage search and transcript recaps
-> remain, after CP-11. [Notes and replay](docs/NOTES_AND_REPLAY.md)
+> followed, after CP-11 (below). [Notes and replay](docs/NOTES_AND_REPLAY.md)
 
 > **CP-12 passage search checkpoint.** Any transcript (generated or a
 > publisher's) is split into passages of about 30 seconds and embedded on
@@ -128,14 +128,14 @@ Select one track per PR after the dependencies are available. These use the user
 > system voice (AVSpeechSynthesizer, Android TextToSpeech) through the
 > app's own channels. The place is kept by chapter/paragraph/sentence
 > regardless of voice and speed; restart, a missing voice and screen-reader
-> labels are tested. On-device voice checks, Windows/Linux voices and PDF
-> remain. [Read aloud](docs/READ_ALOUD.md)
+> labels are tested. Windows/Linux voices and PDF followed (below);
+> on-device voice checks remain. [Read aloud](docs/READ_ALOUD.md)
 
 > **CP-10 desktop voices.** Windows reads with its built-in synthesizer
 > through one long-lived PowerShell (text on stdin, data as JSON lines);
 > Linux with espeak-ng. Stand-in scripts test both engines, and a live
-> espeak-ng run speaks German into a WAV file. An on-device Windows check
-> and PDF remain.
+> espeak-ng run speaks German into a WAV file. PDF followed; an on-device
+> Windows check remains.
 
 > **CP-06 Windows/Linux checkpoint.** Live radio plays on the native desktop
 > backend: MP3, AAC and AAC+ stations through the relay, ICY titles in time with
@@ -182,15 +182,15 @@ Select one track per PR after the dependencies are available. These use the user
 > **CP-13 checkpoint.** Manual bookmarks sync through encrypted folder sync
 > with stable ids, vector clocks and deletion records. Offline edit/delete and
 > edit/edit conflicts converge on both devices without losing a note, and
-> older progress files and clients stay compatible. Queue sync and journal or
-> coverage roaming remain separate items. [Cloud sync](docs/CLOUD_SYNC.md)
+> older progress files and clients stay compatible. Queue sync and journal and
+> coverage roaming followed as separate items (below). [Cloud sync](docs/CLOUD_SYNC.md)
 
 > **CP-13 queue checkpoint.** The Up next queue syncs as one ordered list of
 > content identities with a vector clock. Books a device lacks, or has not
 > measured yet, keep their place; deleting a book locally removes it nowhere
 > else; concurrent offline edits merge three-way against the last agreed list
 > and converge on both devices. Tests cover order, retention, convergence and
-> that no title reaches the folder. Journal and coverage roaming remain.
+> that no title reaches the folder. Journal and coverage roaming followed.
 
 > **CP-13 coverage checkpoint.** Opt-in **Share the listening map** syncs
 > each book's per-track heard ranges by content identity. Ranges join by
@@ -228,12 +228,12 @@ Select one track per PR after the dependencies are available. These use the user
 > with stable secret-free track locators, play-time authorized URLs, one
 > automatic reconnect and redacted errors; downloading keeps the same book,
 > place, bookmarks and coverage; file-only backends refuse clearly. On-device
-> qualification and Plex/WebDAV streaming remain. [Streaming](docs/STREAMING.md)
+> qualification remains; Plex and WebDAV streaming followed. [Streaming](docs/STREAMING.md)
 
 > **CP-08 (offline part).** Subsonic/OpenSubsonic servers browse and
 > download albums as offline music with token or API-key sign-in and the
 > download role respected; live-tested against Navidrome 0.65.0. Streaming
-> and play reporting wait for CP-02c.
+> and play reporting followed with CP-02c.
 > [Subsonic](docs/SUBSONIC.md)
 
 > **CP-03a checkpoint.** Audiobookshelf connects as a normal user

@@ -293,7 +293,7 @@
         },
         {
           "path": "lib/services/native_licenses.dart",
-          "sha256": "3f02242ccb883cd241eb94aafce066f96250b9d69cf48b7235579d6d0b2b8efa",
+          "sha256": "02b076d79dbe203fedbee0a63a8ef8dcf505162e93b411176207b0c734b0dd52",
           "note": "Registers portable DSP notices and the platform/native component notices in the in-app license registry."
         },
         {
@@ -447,7 +447,7 @@
         },
         {
           "path": "lib/services/native_licenses.dart",
-          "sha256": "3f02242ccb883cd241eb94aafce066f96250b9d69cf48b7235579d6d0b2b8efa",
+          "sha256": "02b076d79dbe203fedbee0a63a8ef8dcf505162e93b411176207b0c734b0dd52",
           "note": "Registers Android DSP notices and the prepared exact NDK notice asset in the app license registry."
         },
         {
@@ -595,7 +595,6 @@
       "id": "libsmb2-r10",
       "platforms": [
         "android",
-        "ios",
         "macos",
         "linux",
         "windows"
@@ -654,6 +653,9 @@
         "Finish target-specific LGPL distribution materials and demonstrate the applicable modification/replacement route for the signed Apple artifacts. A dynamic framework and source URL alone do not establish this.",
         "No final app artifact has been inspected to verify its embedded libsmb2 binary hashes, linkage, and included notices.",
         "Record hashes of the rebuilt Apple frameworks after final install-name edits and signing; upstream r10 Apple hashes do not describe these binaries."
+      ],
+      "notes": [
+        "Not bundled in iOS apps since CrisperPlayer 0.1.0 build 22: the vendored dart_smb2 hook skips iOS (skip_ios) and the app forces the Rust SMB engine there."
       ]
     },
     {
@@ -686,7 +688,7 @@
       "blockers": [
         "Bundled since build 21 through crisp_storage's opt-in build hook (crisp_smb_bridge.framework on iOS/macOS; Linux/Windows libraries). Record final per-target binary hashes, linked dependencies and signing for each shipped artifact.",
         "Live SMB3 qualification (signing+encryption required, Samba 4.19) passed on the macOS host, the macOS app and the iOS simulator app with the bundled bridge; physical-device and production NAS (Windows Server, Synology/QNAP) qualification remain open.",
-        "libsmb2 remains bundled as the fallback and for Android, so its LGPL obligations are unchanged."
+        "libsmb2 remains bundled as the fallback on Android, macOS, Linux and Windows, so its LGPL obligations are unchanged there; iOS apps bundle no libsmb2 since build 22."
       ]
     },
     {

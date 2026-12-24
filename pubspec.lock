@@ -281,13 +281,11 @@ packages:
     source: hosted
     version: "2.1.0"
   dart_smb2:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
       path: "packages/dart_smb2"
-      ref: e0d29a7c376818c58fc82a2f9dd3129d2e53e035
-      resolved-ref: e0d29a7c376818c58fc82a2f9dd3129d2e53e035
-      url: "https://github.com/CrispStrobe/CrispCloud"
-    source: git
+      relative: true
+    source: path
     version: "0.2.5+crisp.1"
   dart_style:
     dependency: transitive

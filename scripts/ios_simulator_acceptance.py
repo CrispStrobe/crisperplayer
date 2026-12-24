@@ -2,6 +2,22 @@
 """Run mobile UI acceptance on an isolated iPhone simulator, then delete it."""
 import json
 import subprocess
+import time
+
+START = time.monotonic()
+
+
+def log(message):
+    print(f'[acceptance +{int(time.monotonic() - START)}s] {message}', flush=True)
+
+
+def boot(simulator):
+    # simctl can wait forever on a wedged CoreSimulator; never let a boot eat
+    # the job's time limit, which would cancel the job and lose its log.
+    log('booting the simulator')
+    subprocess.run(['xcrun', 'simctl', 'boot', simulator], check=True, timeout=5 * 60)
+    subprocess.run(['xcrun', 'simctl', 'bootstatus', simulator, '-b'], check=True, timeout=10 * 60)
+    log('simulator booted')
 
 
 def main():
@@ -14,9 +30,9 @@ def main():
     runtime, device = candidates[0]
     simulator = subprocess.check_output(['xcrun', 'simctl', 'create', 'CrisperPlayer acceptance',
         device['deviceTypeIdentifier'], runtime], text=True).strip()
+    log(f'created {simulator} ({device["name"]}, {runtime})')
     try:
-        subprocess.run(['xcrun', 'simctl', 'boot', simulator], check=True)
-        subprocess.run(['xcrun', 'simctl', 'bootstatus', simulator, '-b'], check=True)
+        boot(simulator)
         # One run for all three: each separate run would build the app again.
         command = ['flutter', 'test', 'integration_test/app_test.dart',
                    'integration_test/browser_upload_test.dart',
@@ -25,16 +41,17 @@ def main():
         # then never starts the tests. Give it 25 minutes, then restart the
         # simulator and try once more.
         try:
+            log('running the integration tests')
             subprocess.run(command, check=True, timeout=25 * 60)
         except subprocess.TimeoutExpired:
-            print('The tests did not finish in 25 minutes; restarting the simulator', flush=True)
-            subprocess.run(['xcrun', 'simctl', 'shutdown', simulator], capture_output=True)
-            subprocess.run(['xcrun', 'simctl', 'boot', simulator], check=True)
-            subprocess.run(['xcrun', 'simctl', 'bootstatus', simulator, '-b'], check=True)
+            log('the tests did not finish in 25 minutes; restarting the simulator')
+            subprocess.run(['xcrun', 'simctl', 'shutdown', simulator], capture_output=True, timeout=5 * 60)
+            boot(simulator)
             subprocess.run(command, check=True, timeout=25 * 60)
+        log('integration tests passed')
     finally:
-        subprocess.run(['xcrun', 'simctl', 'shutdown', simulator], capture_output=True)
-        subprocess.run(['xcrun', 'simctl', 'delete', simulator], check=True)
+        subprocess.run(['xcrun', 'simctl', 'shutdown', simulator], capture_output=True, timeout=5 * 60)
+        subprocess.run(['xcrun', 'simctl', 'delete', simulator], check=True, timeout=5 * 60)
 
 
 if __name__ == '__main__':

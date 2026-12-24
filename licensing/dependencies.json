@@ -2,7 +2,7 @@
   "schema_version": 1,
   "reviewed_at": "2026-11-11",
   "root_package": "crisperplayer",
-  "root_pubspec_sha256": "fcdb415584475b3dcffea6949521702891dec06833dd4ffbeb369fff9ce55062",
+  "root_pubspec_sha256": "85e5e0982b5f215acf2e07b8eac80821cdbc3afafa60f2b8477eb959c110b6ea",
   "scope": "Package-level declared grants and exact resolved source/license evidence. Reviewed means the recorded package grant was identified; it is not approval of copied third-party code, native transitive payloads, final artifacts, patent rights, or store distribution. Known unresolved native closure is recorded separately. Dev-only graph branches are excluded; packages reachable through production dependencies remain included even if named test. The exact user-owned CrisperPlayer and crisp_storage identities have an explicit external-license policy exemption; their original license files and every external dependency remain checked.",
   "sdk": {
     "flutter_version": "3.44.4",
@@ -366,11 +366,11 @@
     },
     {
       "name": "crisperplayer",
-      "version": "0.1.0+21",
+      "version": "0.1.0+22",
       "source": {
         "type": "root"
       },
-      "pubspec_sha256": "fcdb415584475b3dcffea6949521702891dec06833dd4ffbeb369fff9ce55062",
+      "pubspec_sha256": "85e5e0982b5f215acf2e07b8eac80821cdbc3afafa60f2b8477eb959c110b6ea",
       "license_expression": "AGPL-3.0-only",
       "review_status": "reviewed",
       "license_files": [

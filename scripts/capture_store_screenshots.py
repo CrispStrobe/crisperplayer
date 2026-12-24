@@ -7,7 +7,8 @@ import re
 import subprocess
 import threading
 
-NAMES = {'01-library', '02-player', '03-chapters', '04-bookmarks', '05-sleep-timer'}
+NAMES = {'01-library', '02-player', '03-radio', '04-podcasts', '05-podcast-episodes',
+         '06-chapters', '07-bookmarks', '08-sleep-timer'}
 
 
 def main():

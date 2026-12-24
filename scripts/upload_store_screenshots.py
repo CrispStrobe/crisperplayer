@@ -25,8 +25,8 @@ def upload(write=False):
     sets = api('appStoreVersionLocalizations/' + locale['id'] + '/appScreenshotSets')['data']
     for device, display_type in SETS.items():
         images = sorted((Path('docs/store/screenshots') / device).glob('*.jpg'))
-        if len(images) != 5:
-            raise RuntimeError('Capture five native JPEG screens for ' + device)
+        if not 5 <= len(images) <= 10:
+            raise RuntimeError('Capture 5-10 native JPEG screens for ' + device)
         if not write:
             print(f'Prepared {len(images)} real {device} screenshots; --write uploads to the draft.')
             continue

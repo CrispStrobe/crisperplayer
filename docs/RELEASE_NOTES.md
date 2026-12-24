@@ -6,6 +6,7 @@ CrisperPlayer 0.1.0 build 22
 - On-device transcription of books on iOS and Android, and transcript search by meaning; no audio leaves the device.
 - Read text-based PDFs aloud; A–B replay with notes exported as Markdown; passage search, trail recap and listening-map/journal roaming; queue sync.
 - Accessibility: system controls and large-text tap targets tested; the chapter list no longer overflows at large text sizes.
+- TestFlight build released by owner override of the release license gate, like builds 20 and 21; artifact-level license reviews for the native components (Flutter engine, SQLite, speed processors, libsmb2) remain open.
 
 Test radio pause/rewind, a podcast feed, an Audiobookshelf or Subsonic server if you have one, and transcription of a short book on a real device.
 

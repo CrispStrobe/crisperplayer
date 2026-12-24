@@ -1,3 +1,14 @@
+CrisperPlayer 0.1.0 build 22
+
+- Listening sources: podcasts, LibriVox, a radio station directory with search, and streaming from Audiobookshelf, Subsonic/Navidrome and Plex. Direct HTTPS audio links play, and authorized files can be kept offline.
+- Live radio on every platform: pause and rewind live, HLS stations, FLAC and Ogg (Vorbis, Opus, FLAC) stations; a live stream's length is shown as unknown rather than guessed. AirPlay on Apple devices.
+- More formats: AAC through the system decoder, HE-AAC books, Ogg Vorbis and Opus files, gapless M4B trimming by the iTunSMPB tag.
+- On-device transcription of books on iOS and Android, and transcript search by meaning; no audio leaves the device.
+- Read text-based PDFs aloud; A–B replay with notes exported as Markdown; passage search, trail recap and listening-map/journal roaming; queue sync.
+- Accessibility: system controls and large-text tap targets tested; the chapter list no longer overflows at large text sizes.
+
+Test radio pause/rewind, a podcast feed, an Audiobookshelf or Subsonic server if you have one, and transcription of a short book on a real device.
+
 CrisperPlayer 0.1.0 build 21
 
 - SMB now uses the Rust engine (crisp_smb / smb2) by default on iOS and macOS, bundled in the app. Saved SMB connections without an explicit choice switch to "Auto": Rust first, libsmb2 only if Rust cannot load (for example on Android). Connections explicitly set to libsmb2 keep it.

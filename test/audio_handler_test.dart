@@ -120,6 +120,40 @@ void main() {
     },
   );
 
+  test(
+    'a paused station keeps the media session until the queue is emptied',
+    () async {
+      // Pausing a live station stops its player. iOS must still see a paused
+      // session: idle would end it, and the next Play from an AirPlay speaker
+      // or the lock screen would go to another app.
+      const station = MediaItem(id: 'radio/1', title: 'Station', isLive: true);
+      await handler.setQueueItems([station]);
+      await handler.player.setUrl('http://127.0.0.1:9/radio/1');
+      await pumpEventQueue();
+      await handler.player.stop();
+      await pumpEventQueue();
+      expect(handler.player.processingState, ProcessingState.idle);
+      var state = handler.playbackState.value;
+      expect(state.processingState, AudioProcessingState.ready);
+      expect(state.playing, isFalse);
+      expect(state.controls, contains(MediaControl.play));
+
+      await handler.setQueueItems([]);
+      state = handler.playbackState.value;
+      expect(state.processingState, AudioProcessingState.idle);
+      expect(state.playing, isFalse);
+    },
+  );
+
+  test('nothing loaded is reported as idle', () async {
+    await handler.player.stop();
+    await pumpEventQueue();
+    expect(
+      handler.playbackState.value.processingState,
+      AudioProcessingState.idle,
+    );
+  });
+
   test('car browsing and voice search go to the library', () async {
     final library = _Library();
     handler.library = library;

@@ -53,13 +53,7 @@ class CrisperAudioHandler extends BaseAudioHandler
                     MediaAction.seekBackward,
                   },
             androidCompactActionIndices: live ? const [0, 1] : const [0, 1, 2],
-            processingState: const {
-              ProcessingState.idle: AudioProcessingState.idle,
-              ProcessingState.loading: AudioProcessingState.loading,
-              ProcessingState.buffering: AudioProcessingState.buffering,
-              ProcessingState.ready: AudioProcessingState.ready,
-              ProcessingState.completed: AudioProcessingState.completed,
-            }[player.processingState]!,
+            processingState: _reported(player.processingState),
             playing: player.playing,
             updatePosition: player.position,
             bufferedPosition: player.bufferedPosition,
@@ -104,9 +98,36 @@ class CrisperAudioHandler extends BaseAudioHandler
     _backward = onBackward;
   }
 
+  /// An idle player with something still loaded is reported as paused.
+  ///
+  /// audio_service ends the media session as soon as it sees idle: on iOS it
+  /// clears Now Playing and drops the remote-command handlers. A paused live
+  /// station stops its player (the recording continues without it), so
+  /// reporting idle would make iOS send the next Play, from an AirPlay
+  /// speaker, headphones or the lock screen, to whichever app played before.
+  /// Only an emptied queue or [stop] ends the session.
+  AudioProcessingState _reported(ProcessingState state) => switch (state) {
+    ProcessingState.idle when mediaItem.value != null =>
+      AudioProcessingState.ready,
+    ProcessingState.idle => AudioProcessingState.idle,
+    ProcessingState.loading => AudioProcessingState.loading,
+    ProcessingState.buffering => AudioProcessingState.buffering,
+    ProcessingState.ready => AudioProcessingState.ready,
+    ProcessingState.completed => AudioProcessingState.completed,
+  };
+
   Future<void> setQueueItems(List<MediaItem> items) async {
     queue.add(List.unmodifiable(items));
     mediaItem.add(items.isEmpty ? null : items.first);
+    if (items.isEmpty &&
+        playbackState.value.processingState != AudioProcessingState.idle) {
+      playbackState.add(
+        playbackState.value.copyWith(
+          processingState: AudioProcessingState.idle,
+          playing: false,
+        ),
+      );
+    }
   }
 
   Future<void> setCurrentIndex(int index) async {

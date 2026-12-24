@@ -457,7 +457,7 @@
         },
         {
           "path": ".github/workflows/ci.yml",
-          "sha256": "bc4474cbc561c23304aabce0898bbb6a4efebb5277f36e8b66bd23bacbea91d4",
+          "sha256": "c481b516de028ea21687f5db1d13819b545c2cb1d344da6d90a181f5c50c46b5",
           "note": "Manual Android build prepares exact notices and audits the three-ABI release APK before artifact publication."
         },
         {

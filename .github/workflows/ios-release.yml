@@ -37,7 +37,9 @@ jobs:
     # with the iOS 27 SDK (Xcode 27). macos-latest still ships Xcode 26.x, so
     # build on the xcode-27 image and fail before signing if the SDK is older.
     runs-on: xcode-27
-    timeout-minutes: 90
+    # The simulator step has its own limit below, so a hang there fails the
+    # step and keeps its log instead of cancelling the whole job.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - name: Select the newest Xcode 27 and require the iOS 27 SDK
@@ -103,6 +105,7 @@ jobs:
           flutter test --no-pub
       - name: Verify startup and upload UI on iOS Simulator
         if: ${{ !inputs.distribute_only }}
+        timeout-minutes: 65
         run: python3 scripts/ios_simulator_acceptance.py
       - name: Import the existing distribution identity
         if: ${{ !inputs.distribute_only }}

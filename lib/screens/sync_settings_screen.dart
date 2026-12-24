@@ -240,7 +240,7 @@ class _RemoteLibraryState extends ConsumerState<SyncSettingsScreen> {
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (c.kind == 'smb')
+                          if (c.kind == 'smb' && libsmb2Bundled)
                             PopupMenuButton<SmbBackend>(
                               tooltip: 'SMB transport',
                               enabled: !_loading && !remote.busy,

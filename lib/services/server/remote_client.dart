@@ -30,6 +30,16 @@ final shared.SmbBackend appDefaultSmbBackend = shared.parseSmbBackend(
   const String.fromEnvironment('CRISPER_SMB_DEFAULT', defaultValue: 'auto'),
 )!;
 
+/// Whether this build bundles libsmb2. The iOS app does not (LGPL-2.1; see
+/// packages/dart_smb2/CRISP_PATCHES.md), so SMB there always uses the Rust
+/// engine, whatever a saved or restored profile chose. Tests may change it.
+bool libsmb2Bundled =
+    const bool.fromEnvironment('dart.library.js_interop') || !Platform.isIOS;
+
+/// The engine an SMB connection actually uses in this build.
+shared.SmbBackend smbBackendForBuild(shared.SmbBackend? chosen) =>
+    libsmb2Bundled ? chosen ?? appDefaultSmbBackend : shared.SmbBackend.rust;
+
 /// Reuses CrispCloud's transports and encrypted provider clients. Session keys
 /// are serialized only by the caller's platform credential store.
 class RemoteConnection implements shared.RemoteConnection {
@@ -82,8 +92,9 @@ class RemoteConnection implements shared.RemoteConnection {
          secret: secret,
          allowLocalHttp: allowLocalHttp,
          requireEncryption: requireEncryption,
-         smbBackend:
-             smbBackend ?? (kind == 'smb' ? appDefaultSmbBackend : null),
+         smbBackend: kind == 'smb'
+             ? smbBackendForBuild(smbBackend)
+             : smbBackend,
          hostKey: hostKey,
          kind:
              cloudKinds.contains(kind) ||

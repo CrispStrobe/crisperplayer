@@ -149,6 +149,9 @@ jobs:
             -sdk iphoneos -destination 'generic/platform=iOS' -archivePath build/ios/archive/Runner.xcarchive \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO SDK_STAT_CACHE_ENABLE=NO clean archive
           test -d build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app
+          # The App Store build carries the Rust SMB bridge and no LGPL libsmb2.
+          test -d build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app/Frameworks/crisp_smb_bridge.framework
+          if ls -d build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app/Frameworks/*smb2* 2>/dev/null; then echo 'libsmb2 must not ship on iOS'; exit 1; fi
           PATH="/usr/bin:$PATH" xcodebuild -exportArchive -archivePath build/ios/archive/Runner.xcarchive \
             -exportPath build/ios/ipa -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
           python3 scripts/ios_signing.py restore-groups

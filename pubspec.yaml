@@ -76,6 +76,10 @@ dependencies:
   qr_flutter: ^4.1.0
 
 dependency_overrides:
+  # Vendored with a switch that bundles no LGPL libsmb2 into iOS apps
+  # (packages/dart_smb2/CRISP_PATCHES.md). iOS uses the Rust SMB engine only.
+  dart_smb2:
+    path: packages/dart_smb2
   # Same compatible crypto override used by CrispCloud for SSH 4.x.
   pointycastle: ^4.0.0
   # SMB native build hooks need these backwards-compatible annotations.
@@ -96,6 +100,8 @@ hooks:
   user_defines:
     crisp_storage:
       rust_smb: true
+    dart_smb2:
+      skip_ios: true
 
 flutter:
   config:

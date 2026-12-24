@@ -1,7 +1,8 @@
 import 'package:crisp_storage/crisp_storage.dart' show SmbBackend;
 import 'package:flutter/material.dart';
 
-import '../services/server/remote_client.dart' show appDefaultSmbBackend;
+import '../services/server/remote_client.dart'
+    show appDefaultSmbBackend, libsmb2Bundled;
 import '../services/server/remote_library_service.dart';
 import '../services/server/sftp_reader.dart';
 
@@ -182,7 +183,7 @@ class _ServerConnectionDialogState extends State<ServerConnectionDialog> {
                 const Text(
                   'Use your Nextcloud account URL and an app password. The WebDAV file endpoint is added automatically.',
                 ),
-              if (_kind == 'smb')
+              if (_kind == 'smb' && libsmb2Bundled)
                 DropdownButtonFormField<SmbBackend>(
                   key: const Key('smb-backend'),
                   initialValue: _smbBackend,

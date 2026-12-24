@@ -189,6 +189,11 @@ jobs:
       - run: flutter pub get
       - run: flutter config --no-enable-swift-package-manager
       - run: flutter build ios --simulator --debug --no-codesign --no-pub
+      - name: iOS app bundles the Rust SMB bridge and no libsmb2 (LGPL)
+        run: |
+          ls build/ios/iphonesimulator/Runner.app/Frameworks
+          test -d build/ios/iphonesimulator/Runner.app/Frameworks/crisp_smb_bridge.framework
+          if ls -d build/ios/iphonesimulator/Runner.app/Frameworks/*smb2* 2>/dev/null; then echo 'libsmb2 must not ship on iOS'; exit 1; fi
       - name: Exercise startup and browser uploads on iOS Simulator
         run: python3 scripts/ios_simulator_acceptance.py
       - name: Restore regular simulator app after integration tests

@@ -128,6 +128,7 @@ void main() {
         title: 'The first signal',
         note: 'Return to this passage.',
       );
+      await _seedStationsAndPodcasts(db);
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -140,6 +141,23 @@ void main() {
         ),
       );
       await capture('01-library');
+      await tester.tap(find.byTooltip('Radio'));
+      await tester.pumpAndSettle();
+      await capture('03-radio');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Podcasts'));
+      await tester.pumpAndSettle();
+      await capture('04-podcasts');
+      await tester.tap(find.text('Night Science Hour').first);
+      await tester.pumpAndSettle();
+      await capture('05-podcast-episodes');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('The Quiet Observatory').first);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('The Quiet Observatory').first);
       await tester.pumpAndSettle();
       await WaveformService.shared.generate(
@@ -150,19 +168,19 @@ void main() {
       await tester.ensureVisible(find.text('Show all chapters'));
       await tester.tap(find.text('Show all chapters'));
       await tester.pumpAndSettle();
-      await capture('03-chapters');
+      await capture('06-chapters');
       Navigator.of(tester.element(find.text('Show all chapters'))).pop();
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Bookmarks'));
       await tester.pumpAndSettle();
-      await capture('04-bookmarks');
+      await capture('07-bookmarks');
       await tester.pageBack();
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Sleep timer'));
       await tester.pumpAndSettle();
-      await capture('05-sleep-timer');
+      await capture('08-sleep-timer');
       await tester.pumpWidget(const SizedBox.shrink());
-      expect(captured, 5);
+      expect(captured, 8);
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
       await playback.dispose();
@@ -170,4 +188,116 @@ void main() {
       await root.delete(recursive: true);
     }
   });
+}
+
+/// Fictional stations and podcasts: no real station names, logos, feeds or
+/// network requests appear in store pictures.
+Future<void> _seedStationsAndPodcasts(AppDatabase db) async {
+  final now = DateTime(2026, 12, 20, 19).millisecondsSinceEpoch;
+  var order = 0;
+  for (final (name, codec, bitrate, tags, hls) in [
+    ('Night Owl Jazz', 'AAC', 128, 'jazz,late night', false),
+    ('Coastal Classical', 'FLAC', 1000, 'classical', false),
+    ('Riverside Talk', 'MP3', 128, 'talk,news', false),
+    ('Lowland Folk Radio', 'OPUS', 96, 'folk,acoustic', false),
+    ('Morning Bulletin', 'AAC', 64, 'news', true),
+  ]) {
+    order++;
+    await db
+        .into(db.radioStations)
+        .insert(
+          RadioStation(
+            id: 'station-$order',
+            name: name,
+            streamUrl: 'https://stream.example/station-$order',
+            homepage: '',
+            favorite: true,
+            addedAtMs: now - order * 60000,
+            lastPlayedAtMs: order == 1 ? now : null,
+            codec: codec,
+            bitrate: bitrate,
+            hls: hls,
+            countryCode: '',
+            language: '',
+            tags: tags,
+            logoUrl: '',
+            directoryUuid: '',
+          ),
+        );
+  }
+  order = 0;
+  for (final (id, title, author, about) in [
+    (
+      'night-science',
+      'Night Science Hour',
+      'Observatory Hill Media',
+      'Astronomy for the late hours: one question about the night sky, '
+          'answered slowly.',
+    ),
+    (
+      'kitchen-history',
+      'Kitchen Table History',
+      'Two Curious Cooks',
+      'The stories behind everyday food, told over dinner.',
+    ),
+    (
+      'slow-german',
+      'Slow Stories in German',
+      'Lernen Leicht',
+      'Short stories read slowly for German learners.',
+    ),
+  ]) {
+    order++;
+    await db
+        .into(db.podcasts)
+        .insert(
+          Podcast(
+            id: id,
+            title: title,
+            author: author,
+            description: about,
+            feedUrl: 'https://feeds.example/$id',
+            isPrivate: false,
+            homepage: '',
+            imageUrl: '',
+            license: '',
+            licenseUrl: '',
+            autoDownload: false,
+            etag: '',
+            lastModified: '',
+            addedAtMs: now - order * 3600000,
+          ),
+        );
+  }
+  final episodes = [
+    ('Why the night sky is dark', 52),
+    ('Listening to pulsars', 47),
+    ('A year of comet hunting', 61),
+    ('The quiet between galaxies', 39),
+    ('Telescopes you can build at home', 44),
+  ];
+  for (var i = 0; i < episodes.length; i++) {
+    final (title, minutes) = episodes[i];
+    await db
+        .into(db.podcastEpisodes)
+        .insert(
+          PodcastEpisode(
+            id: 'ns-$i',
+            podcastId: 'night-science',
+            episodeKey: 'guid:ns-$i',
+            title: title,
+            enclosureUrl: 'https://cdn.example/ns-$i.mp3',
+            mimeType: 'audio/mpeg',
+            publishedAtMs: now - i * 7 * 86400000,
+            durationMs: Duration(minutes: minutes).inMilliseconds,
+            description: '',
+            feedOrder: i,
+            firstSeenAtMs: now,
+            chaptersUrl: '',
+            transcriptUrl: '',
+            transcriptType: '',
+            transcriptLanguage: '',
+          ),
+        );
+  }
 }

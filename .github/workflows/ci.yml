@@ -3,9 +3,11 @@ on:
   push:
     branches: [master, main, develop]
     # Documentation edits must not cancel code checks or queue native binaries.
-    paths-ignore: ['**/*.md', 'docs/**/*.txt']
+    paths-ignore: ['**/*.md', 'docs/**/*.txt', 'docs/store/screenshots/**']
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+    # Changes to documentation or store images alone build nothing.
+    paths-ignore: ['**/*.md', 'docs/**/*.txt', 'docs/store/screenshots/**']
   workflow_dispatch:
 
 concurrency:

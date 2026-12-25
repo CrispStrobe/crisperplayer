@@ -17,6 +17,10 @@ on:
         description: Owner override for internal TestFlight only; report license blockers instead of failing (tag pushes always enforce)
         type: boolean
         default: false
+      xcode26_fallback:
+        description: Build on macos-latest with Xcode 26 when no xcode-27 runner is available (accepted until April 2027; tag pushes always use Xcode 27)
+        type: boolean
+        default: false
 
 concurrency:
   group: ios-release
@@ -36,22 +40,38 @@ jobs:
     # ITMS-90725: from April 2027 App Store Connect only accepts builds made
     # with the iOS 27 SDK (Xcode 27). macos-latest still ships Xcode 26.x, so
     # build on the xcode-27 image and fail before signing if the SDK is older.
-    runs-on: xcode-27
+    # The dispatch-only Xcode 26 fallback is for times when the shared
+    # xcode-27 label gets no runner; the SDK step refuses it from April 2027.
+    runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.xcode26_fallback) && 'macos-latest' || 'xcode-27' }}
     # The simulator step has its own limit below, so a hang there fails the
     # step and keeps its log instead of cancelling the whole job.
     timeout-minutes: 140
     steps:
       - uses: actions/checkout@v4
       - name: Select the newest Xcode 27 and require the iOS 27 SDK
+        env:
+          XCODE26_FALLBACK: ${{ github.event_name == 'workflow_dispatch' && inputs.xcode26_fallback }}
         run: |
           set -euo pipefail
-          XC=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
+          if [ "$XCODE26_FALLBACK" = "true" ]; then
+            if [ "$(date -u +%Y%m%d)" -ge 20270401 ]; then
+              echo "::error::Apple no longer accepts iOS 26 SDK builds (ITMS-90725)"; exit 1
+            fi
+            XC=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+            MIN_SDK=26
+          else
+            XC=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
+            MIN_SDK=27
+          fi
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
           SDK=$(xcrun --sdk iphoneos --show-sdk-version)
           echo "iphoneos SDK: $SDK"
-          if [ "${SDK%%.*}" -lt 27 ]; then
-            echo "::error::iOS SDK $SDK < 27 (ITMS-90725)"; exit 1
+          if [ "${SDK%%.*}" -lt "$MIN_SDK" ]; then
+            echo "::error::iOS SDK $SDK < $MIN_SDK (ITMS-90725)"; exit 1
+          fi
+          if [ "$MIN_SDK" = 26 ]; then
+            echo "::warning::Xcode 26 fallback: iOS SDK $SDK, accepted until April 2027 (ITMS-90725)"
           fi
       # The xcode-27 image defaults to Python 3.15; pin the version the release
       # scripts and the App Store Connect venv (cryptography) were written for.

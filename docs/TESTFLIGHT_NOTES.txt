@@ -1,9 +1,10 @@
-Build 21: faster SMB/NAS access with the new Rust engine.
+Build 22: the App Store candidate.
 
-SMB connections now use the Rust engine by default ("Auto (Rust, recommended)" in the connection dialog). Please test with your own NAS:
-- Add or reopen an SMB library, browse folders (including names with spaces, umlauts or #), import a book and play it while it downloads.
-- Large downloads: check speed, progress and that pausing/resuming or losing Wi-Fi mid-download completes correctly afterwards.
-- Your NAS must allow SMB3; encryption is required by default. If your server has no encryption, the connection is refused unless you untick "Require SMB3 encryption".
-- If anything fails, switch the connection's SMB transport to "libsmb2 (legacy)" and tell us whether that works.
+Please test:
+- Radio: play a station (Radio > Browse stations), pause for a minute, resume, then rewind live. Also pause from an AirPlay speaker or the lock screen and press Play there again: CrisperPlayer should resume, not another app.
+- Podcasts: Podcasts > Find podcasts, subscribe, play an episode; try "Free audiobooks from LibriVox".
+- SMB to a NAS: iOS now always uses the built-in Rust engine (the libsmb2 option is gone on iPhone and iPad). Your NAS must allow SMB3 with signing; encryption is required unless you untick "Require SMB3 encryption". Browse, import a book and play it while it downloads.
+- If you have one: an Audiobookshelf, Subsonic/Navidrome or Plex server.
+- On a real device: transcribe a short book; nothing leaves the device.
 
-Also in this build: everything from build 20 (Return Trail, listening journal, optional speed processors). Requires iOS 15 or newer.
+Also new: HLS, FLAC and Ogg stations, HE-AAC and Opus files, PDF read-aloud, A-B replay with notes, larger tap targets at big text sizes, and a privacy manifest (no tracking, no data collected). Requires iOS 15 or newer.

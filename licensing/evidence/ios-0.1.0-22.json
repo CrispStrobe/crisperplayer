@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "subject": "CrisperPlayer iOS 0.1.0 (22), the build submitted to App Review on 2026-12-25",
+  "build": {
+    "workflow_run": "https://github.com/CrispStrobe/crisperplayer/actions/runs/51720707735",
+    "source_revision": "9a6731e2e852404993d03fa96bbd45e752f38820",
+    "artifact": "crisperplayer-ipa",
+    "sdk": "iphoneos26.5",
+    "xcode": "2660",
+    "app_store_connect_build": "09748c8f-770f-4d1b-a6e7-f49b1a9aaf2d"
+  },
+  "ipa_sha256": "9b15a69aa1d6e1e56200a1a1e9d8f30af308bbae0691fd0c6e8d52ce2c80187b",
+  "binaries": [
+    {
+      "path": "Runner",
+      "sha256": "a1f9c90a31eccd27e8000b853e81e6f0630c833b846f84342d8cabb13cead3b2",
+      "size": 3168176,
+      "linked_non_system": [
+        "@rpath/Flutter.framework/Flutter"
+      ]
+    },
+    {
+      "path": "PlugIns/ShareExtension.appex/ShareExtension",
+      "sha256": "d66350910548d96dadcc734e3de12d1270c49ef2c7825f96bb1c026261e318bb",
+      "size": 3122384,
+      "linked_non_system": [
+        "@rpath/Flutter.framework/Flutter"
+      ]
+    },
+    {
+      "path": "Frameworks/App.framework/App",
+      "sha256": "e25767d901a8301f39e80406c1a70c79d0fbf6e8fff591e57f1a8c56e12d252a",
+      "size": 14648192,
+      "linked_non_system": [
+        "@rpath/App.framework/App"
+      ]
+    },
+    {
+      "path": "Frameworks/Flutter.framework/Flutter",
+      "sha256": "b4fab268ce280927a8f202e87226b9919f4178c55bfc5267e5d656a6c7e0dab7",
+      "size": 9273584,
+      "linked_non_system": [
+        "@rpath/Flutter.framework/Flutter"
+      ]
+    },
+    {
+      "path": "Frameworks/crisp_smb_bridge.framework/crisp_smb_bridge",
+      "sha256": "7fba60d4d85855ae17717e48a79b27c75e3798edb185be12a4b40b774e12af21",
+      "size": 2578128,
+      "linked_non_system": [
+        "@rpath/crisp_smb_bridge.framework/crisp_smb_bridge"
+      ]
+    },
+    {
+      "path": "Frameworks/objective_c.framework/objective_c",
+      "sha256": "6c1fa79faf5d2112ebb18de66caeb0081dfe9c35b6b32e36b88703db7042a710",
+      "size": 220176,
+      "linked_non_system": [
+        "@rpath/objective_c.framework/objective_c"
+      ]
+    },
+    {
+      "path": "Watch/PlayerWatch.app/PlayerWatch",
+      "sha256": "fa744311d66440318cdfdbfa93cf467de7bb9efe72b2a95edd850baee01898bd",
+      "size": 266240,
+      "linked_non_system": [
+        "/private/tmp/claude-501/s/208668582835/scratchpad/ipa22/x/Payload/Runner.app/Watch/PlayerWatch.app/PlayerWatch"
+      ]
+    }
+  ],
+  "statically_linked_native_components": {
+    "note": "Release symbols are stripped; components are identified by marker strings. Runner and the ShareExtension both link every static plugin (the extension target inherits the pods through receive_sharing_intent), so each native component below ships twice.",
+    "Runner": {
+      "sqlite_version": 1,
+      "Signalsmith": 4,
+      "WSOLA": 9,
+      "pffft": 8,
+      "Bungee": 3,
+      "whisper": 40,
+      "ggml": 229,
+      "crisper_speech": 17
+    },
+    "ShareExtension": {
+      "sqlite_version": 1,
+      "Signalsmith": 4,
+      "WSOLA": 9,
+      "pffft": 8,
+      "Bungee": 3,
+      "whisper": 40,
+      "ggml": 229,
+      "crisper_speech": 17
+    },
+    "sqlite_version_string": "3.52.0"
+  },
+  "libsmb2": {
+    "native_binary_present": false,
+    "note": "No *smb2* framework or library in the bundle. The only \"libsmb2\"/\"smb2_connect_share\" strings are in App.framework (compiled Dart): UI text, Dart library names and the FFI symbol name of the dart_smb2 binding, which iOS never loads (libsmb2Bundled is false on iOS)."
+  },
+  "flutter_notices": {
+    "path": "Frameworks/App.framework/flutter_assets/NOTICES.Z",
+    "sha256": "54b0d1d3fabecc933ad26a7a4c6ca8596fffa20202aea7809726ca2bad38bb82",
+    "gpl_or_lgpl_mentions": [
+      {
+        "packages": [
+          "crisp_storage"
+        ],
+        "context": "AGPL-3.0 text of a user-owned package"
+      },
+      {
+        "packages": [
+          "crisperplayer"
+        ],
+        "context": "AGPL-3.0 text of a user-owned package"
+      },
+      {
+        "packages": [
+          "dbus"
+        ],
+        "context": "MPL-2.0 definition of \"Secondary License\""
+      },
+      {
+        "packages": [
+          "fallback_root_certificates"
+        ],
+        "context": "MPL-2.0 definition of \"Secondary License\""
+      },
+      {
+        "packages": [
+          "filen_client",
+          "internxt_client"
+        ],
+        "context": "MPL-2.0 definition of \"Secondary License\""
+      }
+    ],
+    "note": "No GPL or LGPL component is named in the shipped notices; each mention is the AGPL text of a user-owned package or the MPL-2.0 definition of a Secondary License. This scan is not an SPDX closure of the engine: the aggregate notice also covers parts the iOS engine may not contain, which a stripped binary cannot show."
+  },
+  "not_established_here": [
+    "SPDX license closure of the iOS Flutter engine (flutter-engine-runtime, sky_engine).",
+    "Speed processors: on-device playback, seek, end-of-stream, interruption and routing validation; MPL-2.0 source availability for the shipped build.",
+    "Rust SMB: physical-device and production NAS (Windows Server, Synology/QNAP) qualification.",
+    "Android, macOS, Linux and Windows artifacts."
+  ]
+}

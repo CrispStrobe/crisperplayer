@@ -28,6 +28,14 @@ def main():
     if not candidates:
         raise RuntimeError('Install an iOS Simulator runtime and iPhone device type first')
     runtime, device = candidates[0]
+    # Build before any simulator is booted. On the xcode-27 image the build
+    # twice hung with a booted iOS 27 simulator, which then would not even
+    # shut down; the test run below then only rebuilds incrementally, and a
+    # hang in the build itself shows up here, in its own step of the log.
+    log('building the simulator app')
+    subprocess.run(['flutter', 'build', 'ios', '--simulator', '--debug', '--no-codesign',
+                    '--target', 'integration_test/app_test.dart'], check=True, timeout=30 * 60)
+    log('simulator app built')
     simulator = subprocess.check_output(['xcrun', 'simctl', 'create', 'CrisperPlayer acceptance',
         device['deviceTypeIdentifier'], runtime], text=True).strip()
     log(f'created {simulator} ({device["name"]}, {runtime})')

@@ -15,6 +15,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--device', required=True, help='A dedicated booted iOS Simulator UUID')
     parser.add_argument('--device-class', choices=['iphone-6.9', 'ipad-13'], required=True)
+    parser.add_argument('--timeout', type=int, help='Give up after this many seconds (exit code 124)')
     args = parser.parse_args()
     if not re.fullmatch(r'[A-Fa-f0-9-]{36}', args.device):
         parser.error('Use an explicit simulator UUID.')
@@ -45,8 +46,13 @@ def main():
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        subprocess.run(['flutter', 'test', 'integration_test/store_screenshots_test.dart', '-d', args.device,
-            '--dart-define=STORE_SCREENSHOT_URL=http://127.0.0.1:' + str(server.server_port)], check=True)
+        try:
+            subprocess.run(['flutter', 'test', 'integration_test/store_screenshots_test.dart', '-d', args.device,
+                '--dart-define=STORE_SCREENSHOT_URL=http://127.0.0.1:' + str(server.server_port)],
+                check=True, timeout=args.timeout)
+        except subprocess.TimeoutExpired:
+            print(f'The capture did not finish in {args.timeout} s.', flush=True)
+            raise SystemExit(124)
         if captured != NAMES:
             raise RuntimeError('Not all store screens were captured.')
         print(f'Captured and verified {len(captured)} real {args.device_class} screens in {output}')

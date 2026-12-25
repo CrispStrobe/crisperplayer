@@ -1,0 +1,115 @@
+name: Store screenshots
+
+# Captures the App Store screens from integration_test/store_screenshots_test.dart
+# on a fresh simulator, checks their pixel size and keeps them as an artifact.
+# Uploading them to App Store Connect stays a separate, deliberate step
+# (scripts/upload_store_screenshots.py).
+on:
+  workflow_dispatch:
+    inputs:
+      device_class:
+        description: Which App Store screenshot set to capture
+        type: choice
+        options: [ipad-13, iphone-6.9]
+        default: ipad-13
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-screenshots-${{ inputs.device_class }}
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    runs-on: macos-latest
+    timeout-minutes: 120
+    env:
+      DEVICE_CLASS: ${{ inputs.device_class }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.4'
+          cache: true
+      - name: Rust targets for the bundled SMB bridge
+        run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter config --no-enable-swift-package-manager
+      # Build before any simulator boots, so the capture below only rebuilds
+      # incrementally (see scripts/ios_simulator_acceptance.py).
+      - name: Build the screenshot fixture for the simulator
+        timeout-minutes: 40
+        run: |
+          flutter build ios --simulator --debug --no-codesign --no-pub \
+            --target integration_test/store_screenshots_test.dart
+      - name: Create the simulator
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' > "$RUNNER_TEMP/device"
+          import json, os, re, subprocess
+          kind = os.environ['DEVICE_CLASS']
+          want = (r'^iPad Pro 13-inch' if kind == 'ipad-13' else r'^iPhone \d+ Pro Max$')
+          types = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devicetypes', '-j']))['devicetypes']
+          runtimes = [r for r in json.loads(subprocess.check_output(
+              ['xcrun', 'simctl', 'list', 'runtimes', '-j']))['runtimes']
+              if r['isAvailable'] and r['platform'] == 'iOS']
+          runtime = max(runtimes, key=lambda r: [int(p) for p in r['version'].split('.')])
+          supported = {t['identifier'] for t in runtime.get('supportedDeviceTypes', [])}
+          matches = [t for t in types if re.search(want, t['name']) and t['identifier'] in supported]
+          device = matches[-1]
+          udid = subprocess.check_output(['xcrun', 'simctl', 'create', 'CrisperPlayer store ' + kind,
+              device['identifier'], runtime['identifier']], text=True).strip()
+          print(udid)
+          print(f'{device["name"]} on iOS {runtime["version"]}: {udid}', file=open('/dev/stderr', 'w'))
+          PY
+          UDID=$(cat "$RUNNER_TEMP/device")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 \
+            --wifiBars 3 --cellularBars 4 || true
+      - name: Capture the store screens
+        timeout-minutes: 60
+        run: |
+          set -uo pipefail
+          # Only this run's screens: the committed set may hold older names.
+          rm -f docs/store/screenshots/$DEVICE_CLASS/*.jpg
+          # A first launch on a fresh simulator now and then never starts the
+          # tests on GitHub's runners: restart the simulator and try once more.
+          if ! python3 scripts/capture_store_screenshots.py --device "$UDID" \
+              --device-class "$DEVICE_CLASS" --timeout 1500; then
+            echo "::warning::First capture attempt failed; restarting the simulator"
+            xcrun simctl shutdown "$UDID" || true
+            xcrun simctl boot "$UDID"
+            xcrun simctl bootstatus "$UDID" -b
+            python3 scripts/capture_store_screenshots.py --device "$UDID" \
+              --device-class "$DEVICE_CLASS" --timeout 1500
+          fi
+      - name: Check the App Store pixel sizes
+        run: |
+          set -euo pipefail
+          case "$DEVICE_CLASS" in
+            ipad-13) want="2064 2752" ;;
+            iphone-6.9) want="1320 2868" ;;
+          esac
+          count=0
+          for f in docs/store/screenshots/$DEVICE_CLASS/*.jpg; do
+            size="$(sips -g pixelWidth "$f" | awk '/pixelWidth/ {print $2}') $(sips -g pixelHeight "$f" | awk '/pixelHeight/ {print $2}')"
+            echo "$f: $size"
+            [ "$size" = "$want" ] || { echo "::error::$f is $size, App Store wants $want"; exit 1; }
+            count=$((count + 1))
+          done
+          [ "$count" -ge 8 ] || { echo "::error::only $count screens"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-screenshots-${{ inputs.device_class }}
+          path: docs/store/screenshots/${{ inputs.device_class }}/*.jpg
+          if-no-files-found: error
+      - name: Remove the simulator
+        if: always()
+        run: |
+          [ -n "${UDID:-}" ] || exit 0
+          xcrun simctl shutdown "$UDID" || true
+          xcrun simctl delete "$UDID" || true

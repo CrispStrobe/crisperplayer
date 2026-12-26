@@ -14,6 +14,7 @@ releaseRuntimeClasspath - Resolved configuration for runtime for variant: releas
 |    \\--- androidx.core:core:1.13.1 -> 1.15.0 (*)
 +--- org.jetbrains.kotlin:kotlin-stdlib:{strictly 2.3.20} -> 2.3.20 (c)
 +--- com.example:unresolved:1.0 (n)
++--- io.flutter:flutter_embedding_release:1.0.0-abc
 \\--- org.jetbrains.kotlin:kotlin-stdlib -> 2.3.20
 """
 
@@ -35,7 +36,8 @@ class MavenLicenseTests(unittest.TestCase):
         completed = type("Completed", (), {"stdout": GRADLE})()
         with patch.object(maven.subprocess, "run", return_value=completed), \
                 patch.object(maven, "fetch_pom", side_effect=lambda g, a, v: POMS.get((g, a, v))):
-            return maven.audit(Path("android"), "releaseRuntimeClasspath")
+            with patch.object(maven, "artifact_files", return_value=[]):
+                return maven.audit(Path("android"), "releaseRuntimeClasspath")
 
     def test_resolved_versions_parents_and_unknowns(self):
         report = self.audit()
@@ -45,9 +47,20 @@ class MavenLicenseTests(unittest.TestCase):
             "androidx.media3:media3-common:1.4.1": ["Apache-2.0"],
             "androidx.media3:media3-exoplayer:1.4.1": ["Apache-2.0"],
             "org.jetbrains.kotlin:kotlin-stdlib:2.3.20": [],
+            "io.flutter:flutter_embedding_release:1.0.0-abc": [maven.ENGINE_REF],
         })
         self.assertEqual(report["unknown"], ["org.jetbrains.kotlin:kotlin-stdlib:2.3.20"])
         self.assertEqual(report["license_expression"], "Apache-2.0 AND MIT")
+
+    def test_notice_lists_libraries_and_embedded_texts(self):
+        with patch.object(maven, "artifact_files", return_value=[]):
+            report = self.audit()
+        report["artifacts"][0]["_texts"] = {"META-INF/NOTICE": "Core notice"}
+        text = maven.notice_text(report, "Apache License\nVersion 2.0, January 2004")
+        self.assertIn("Apache-2.0:\n  androidx.media3:media3-common:1.4.1", text)
+        self.assertIn("Core notice", text)
+        self.assertIn("UNKNOWN:\n  org.jetbrains.kotlin:kotlin-stdlib:2.3.20", text)
+        self.assertNotIn("io.flutter", text)
 
     def test_copyleft_and_unrecognized_names_are_not_mapped(self):
         for name in ("GNU Lesser General Public License", "Eclipse Public License 2.0", "BSD"):

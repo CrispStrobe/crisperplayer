@@ -120,6 +120,7 @@ jobs:
         run: >-
           python3 scripts/android_maven_licenses.py --report
           --output build/android-audio-evidence/maven-runtime-licenses.json
+          --notice build/android-audio-evidence/ANDROID-MAVEN.txt
       - name: Inspect the final debug and release APK payloads
         env:
           AUDIT_SOURCE_REVISION: ${{ github.sha }}

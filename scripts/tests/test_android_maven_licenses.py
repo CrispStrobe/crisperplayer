@@ -1,0 +1,59 @@
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import android_maven_licenses as maven
+
+GRADLE = """
+releaseRuntimeClasspath - Resolved configuration for runtime for variant: release
++--- project :just_audio
+|    +--- androidx.media3:media3-exoplayer:1.4.1
+|    |    \\--- androidx.media3:media3-common:1.4.1
+|    \\--- androidx.core:core:1.13.1 -> 1.15.0 (*)
++--- org.jetbrains.kotlin:kotlin-stdlib:{strictly 2.3.20} -> 2.3.20 (c)
++--- com.example:unresolved:1.0 (n)
+\\--- org.jetbrains.kotlin:kotlin-stdlib -> 2.3.20
+"""
+
+POMS = {
+    ("androidx.media3", "media3-exoplayer", "1.4.1"): b"""<project xmlns="http://maven.apache.org/POM/4.0.0">
+      <licenses><license><name>The Apache Software License, Version 2.0</name>
+      <url>http://www.apache.org/licenses/LICENSE-2.0.txt</url></license></licenses></project>""",
+    ("androidx.media3", "media3-common", "1.4.1"): b"""<project><parent><groupId>androidx.media3</groupId>
+      <artifactId>parent</artifactId><version>1.4.1</version></parent></project>""",
+    ("androidx.media3", "parent", "1.4.1"): b"""<project><licenses><license><name>Apache-2.0</name></license></licenses></project>""",
+    ("androidx.core", "core", "1.15.0"): b"""<project><licenses><license><name>MIT License</name></license></licenses></project>""",
+    ("org.jetbrains.kotlin", "kotlin-stdlib", "2.3.20"): b"""<project><licenses>
+      <license><name>GNU General Public License, version 2, with the Classpath Exception</name></license></licenses></project>""",
+}
+
+
+class MavenLicenseTests(unittest.TestCase):
+    def audit(self):
+        completed = type("Completed", (), {"stdout": GRADLE})()
+        with patch.object(maven.subprocess, "run", return_value=completed), \
+                patch.object(maven, "fetch_pom", side_effect=lambda g, a, v: POMS.get((g, a, v))):
+            return maven.audit(Path("android"), "releaseRuntimeClasspath")
+
+    def test_resolved_versions_parents_and_unknowns(self):
+        report = self.audit()
+        rows = {row["coordinate"]: row["spdx"] for row in report["artifacts"]}
+        self.assertEqual(rows, {
+            "androidx.core:core:1.15.0": ["MIT"],
+            "androidx.media3:media3-common:1.4.1": ["Apache-2.0"],
+            "androidx.media3:media3-exoplayer:1.4.1": ["Apache-2.0"],
+            "org.jetbrains.kotlin:kotlin-stdlib:2.3.20": [],
+        })
+        self.assertEqual(report["unknown"], ["org.jetbrains.kotlin:kotlin-stdlib:2.3.20"])
+        self.assertEqual(report["license_expression"], "Apache-2.0 AND MIT")
+
+    def test_copyleft_and_unrecognized_names_are_not_mapped(self):
+        for name in ("GNU Lesser General Public License", "Eclipse Public License 2.0", "BSD"):
+            with self.subTest(name=name):
+                self.assertIsNone(maven.spdx({"name": name, "url": ""}))
+
+
+if __name__ == "__main__":
+    unittest.main()

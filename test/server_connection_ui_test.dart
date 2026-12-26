@@ -122,6 +122,8 @@ class PlexProbe extends RemoteLibraryService {
 }
 
 void main() {
+  // These tests cover builds that bundle libsmb2, also on macOS hosts.
+  setUp(() => libsmb2Bundled = true);
   testWidgets('a Plex album offers Stream beside Download', (tester) async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     final remote = PlexProbe(LibraryService(db));

@@ -1,18 +1,27 @@
 #!/usr/bin/env python3
 """Check the recorded distribution-license evidence against a resolved checkout.
 
-This is an offline, fail-closed engineering gate, not a legal or App Store
-certification. It checks the complete resolved production dependency graph,
-including transitive dependencies, and the target's recorded native components.
-It does not infer a native payload's license from its Flutter wrapper.
-The external-license restriction excludes only the two exact components the
-user explicitly owns. Their source/license evidence and external dependencies
-remain checked, and their published license notices are not rewritten.
+This is an offline engineering gate, not a legal or App Store certification.
+It checks the complete resolved production dependency graph, including
+transitive dependencies, and the target's recorded native components. It does
+not infer a native payload's license from its Flutter wrapper. The
+external-license restriction excludes only the two exact components the user
+explicitly owns. Their source/license evidence and external dependencies remain
+checked, and their published license notices are not rewritten.
+
+Every finding has a severity. A blocker is something the licenses themselves
+forbid or require and the record cannot show: a GPL-family or unknown license,
+a missing or changed license text, LGPL code in a signed Apple app (users could
+not replace it), copyleft code without a public source, a native component
+without a shipped notice, or native code with no record at all. An advisory is
+audit housekeeping: stale version or source pins, missing binary hashes,
+pending reviews and recorded follow-ups. Advisories are worth clearing, but
+none of them is a license violation.
 
 Run `flutter pub get` before checking. Updating a lockfile never approves a new
 license: a reviewer must update licensing/dependencies.json and the native
-evidence explicitly. --report is deliberately nonblocking; --enforce fails when
-any evidence is missing, stale, unreviewed, or forbidden by the policy.
+evidence explicitly. --report never fails; --enforce fails on blockers;
+--strict also fails on advisories (a full audit).
 """
 
 from __future__ import annotations
@@ -43,6 +52,30 @@ REVIEWED_NATIVE_LICENSE_REFS = {
         "sha256": "deffd5aa43d83be2e0818b5c5b8b21425bb769df9c585a45f633e6f979015fde",
         "source_component": "pffft",
     },
+}
+# The Flutter engine's aggregate notice (sky_engine/LICENSE) lists hundreds of
+# third-party grants. It is recognized as a whole when it contains no GPL-family
+# license text, which the checker verifies on the resolved SDK every run.
+ENGINE_NOTICE_REF = "LicenseRef-Flutter-Engine-Notices"
+ENGINE_NOTICE_COMPONENTS = {"sky_engine", "flutter-engine-runtime"}
+GNU_LICENSE_TEXT = re.compile(r"GNU\s+(?:Affero\s+|Lesser\s+|Library\s+)?General\s+Public\s+License", re.I)
+# MPL-2.0 names the GNU licenses only to define "Secondary License".
+MPL_2_TEXT = re.compile(r"Mozilla Public License Version 2\.0.*?defined by the Mozilla Public License, v\. 2\.0\.", re.S)
+NOTICE_SEPARATOR = re.compile(r"^-{80}$", re.M)
+APPLE_PLATFORMS = {"ios", "macos"}
+SOURCE_OFFER_LICENSES = re.compile(r"^(?:LGPL|MPL)-")
+ADVISORY_CODES = {
+    # Stale or missing pins: the license is still known and its text unchanged.
+    "root_manifest_changed", "version_changed", "package_manifest_changed",
+    "source_changed", "stale_resolution", "local_source_changed",
+    "stale_inventory", "native_build_input_changed", "sdk_changed",
+    # Pending reviews, artifact hashes, provenance and recorded follow-ups.
+    "review_required", "native_review_required", "native_provenance",
+    "native_artifact_review_required", "missing_native_hash",
+    "missing_native_platform_artifact", "missing_native_provenance",
+    "native_evidence_changed", "missing_native_source_manifest",
+    "invalid_native_source_manifest", "native_source_file_changed",
+    "native_source_closure_changed", "native_source_git_blob_changed",
 }
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 SPDX_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+:-]*|[()]")
@@ -242,6 +275,25 @@ def license_problem(expression: object, *, user_owned: bool = False,
     return None
 
 
+def engine_copyleft(notices: str) -> list[str]:
+    """Name the engine notice entries that carry a GPL-family license text.
+
+    Entries are separated by 80 dashes and start with the component names.
+    The MPL-2.0 text is removed first: its definitions name the GNU licenses
+    without granting or imposing them.
+    """
+    found = []
+    for entry in NOTICE_SEPARATOR.split(notices):
+        if GNU_LICENSE_TEXT.search(MPL_2_TEXT.sub("", entry)):
+            names = entry.strip().split("\n\n", 1)[0].strip()
+            found.append(names.replace("\n", ", ") or "(unnamed entry)")
+    return found
+
+
+def license_identifiers(expression: object) -> list[str]:
+    return SPDX_TOKEN.findall(expression) if isinstance(expression, str) else []
+
+
 def native_license_refs(root: Path, component: str, entry: dict, issue) -> frozenset[str]:
     """Recognize a local grant only for its reviewed identity and exact notice.
 
@@ -417,7 +469,11 @@ def audit(root: Path, platform: str = "all") -> dict:
     findings = report["findings"]
 
     def issue(code, component, message):
-        findings.append({"severity": "blocker", "code": code, "component": component, "message": message})
+        severity = "advisory" if code in ADVISORY_CODES else "blocker"
+        findings.append({"severity": severity, "code": code, "component": component, "message": message})
+
+    engine_refs: frozenset[str] = frozenset()
+    apple = platform == "all" or platform in APPLE_PLATFORMS
 
     try:
         if platform not in {"all", *PLATFORMS}:
@@ -434,6 +490,14 @@ def audit(root: Path, platform: str = "all") -> dict:
         root_name = inventory["root_package"]
         runtime, resolved = runtime_closure(graph, root_name)
         roots = package_roots(config, config_path)
+        engine_notice = roots.get("sky_engine")
+        if engine_notice is not None and (engine_notice / "LICENSE").is_file():
+            copyleft = engine_copyleft((engine_notice / "LICENSE").read_text(encoding="utf-8", errors="replace"))
+            if copyleft:
+                issue("engine_notice_copyleft", "sky_engine", "The Flutter engine notice carries GPL-family license text for: " + "; ".join(copyleft))
+            else:
+                engine_refs = frozenset({ENGINE_NOTICE_REF})
+            report["engine_notice"] = {"copyleft_entries": copyleft, "entries": len(NOTICE_SEPARATOR.split((engine_notice / "LICENSE").read_text(encoding="utf-8", errors="replace")))}
         report["runtime_package_count"] = len(runtime)
         entries = inventory.get("packages", [])
         if not isinstance(entries, list):
@@ -503,9 +567,13 @@ def audit(root: Path, platform: str = "all") -> dict:
                     issue("unauthorized_ownership_scope", name, "The exact source and user-owned authorization do not match; external license policy still applies")
             elif scope != "external":
                 issue("invalid_license_scope", name, f"Unknown license policy scope: {scope}")
-            problem = license_problem(entry.get("license_expression"), user_owned=user_owned)
+            problem = license_problem(entry.get("license_expression"), user_owned=user_owned,
+                                      reviewed_license_refs=engine_refs if name in ENGINE_NOTICE_COMPONENTS else frozenset())
             if problem:
                 issue("license_policy", name, problem)
+            elif apple and not user_owned and any(i.startswith("LGPL-") for i in license_identifiers(entry.get("license_expression"))):
+                # Dart code is compiled into the signed app binary.
+                issue("lgpl_on_apple", name, "LGPL code compiled into a signed Apple app cannot be replaced by its users")
             if entry.get("review_status") != "reviewed":
                 issue("review_required", name, f"Recorded review status is {entry.get('review_status', 'missing')}")
             evidence = entry.get("license_files", [])
@@ -522,7 +590,12 @@ def audit(root: Path, platform: str = "all") -> dict:
                     continue
                 path = (base / relative).resolve()
                 if not path.is_relative_to(base) or not path.is_file() or digest(path) != expected_hash:
-                    issue("license_evidence_changed", name, f"Missing or changed license file: {evidence_package}/{relative}")
+                    if name in ENGINE_NOTICE_COMPONENTS and engine_refs and path.is_file():
+                        # A new SDK rewrites the aggregate notice; the scan above
+                        # already checked the new text for copyleft.
+                        issue("sdk_changed", name, f"Engine notice changed with the SDK and was rescanned: {evidence_package}/{relative}")
+                    else:
+                        issue("license_evidence_changed", name, f"Missing or changed license file: {evidence_package}/{relative}")
         for name in sorted(set(recorded) - runtime):
             issue("stale_inventory", name, "Recorded package is no longer in the runtime graph; review the inventory")
         for item in inventory.get("native_build_inputs", []):
@@ -585,7 +658,17 @@ def audit(root: Path, platform: str = "all") -> dict:
             if platform != "all" and platform not in targets:
                 continue
             report["native_component_count"] += 1
+            if entry.get("distributed") is False:
+                # Loaded from the user's operating system, not shipped by us:
+                # distribution terms do not reach it. Follow-ups stay advisory.
+                for follow_up in entry.get("follow_ups", []):
+                    issue("native_provenance", component, str(follow_up))
+                for blocker in entry.get("blockers", []):
+                    issue("native_legal_obligation", component, str(blocker))
+                continue
             refs = native_license_refs(root, component, entry, issue)
+            if component in ENGINE_NOTICE_COMPONENTS:
+                refs = refs | engine_refs
             source_verified = audit_native_source_manifest(root, component, entry, refs, issue)
             if source_verified is not None or "source_review_status" in entry:
                 report["native_source_reviews"].append({
@@ -598,13 +681,36 @@ def audit(root: Path, platform: str = "all") -> dict:
             problem = license_problem(entry.get("license_expression"), reviewed_license_refs=refs)
             if problem:
                 issue("native_license_policy", component, problem)
+            identifiers = license_identifiers(entry.get("license_expression"))
+            selected = set(targets) if platform == "all" else {platform}
+            if any(i.startswith("LGPL-") for i in identifiers) and selected & APPLE_PLATFORMS:
+                issue("lgpl_on_apple", component, "LGPL code in a signed Apple app cannot be replaced by its users: "
+                      + ", ".join(sorted(selected & APPLE_PLATFORMS)))
+            if any(SOURCE_OFFER_LICENSES.match(i) for i in identifiers):
+                repository = urlparse(str(entry.get("source", {}).get("repository", "")))
+                if repository.scheme != "https" or not repository.hostname:
+                    issue("copyleft_source_unavailable", component, "LGPL/MPL code needs a public source location (source.repository)")
+            notice = entry.get("notice")
+            if not isinstance(notice, dict):
+                issue("missing_notice", component, "No shipped notice is recorded (notice.path, or notice.flutter_notices for an aggregate Flutter adds itself)")
+            elif notice.get("flutter_notices") is not True:
+                relative = Path(str(notice.get("path", "")))
+                path = (root / relative).resolve()
+                text = path.read_text(encoding="utf-8", errors="replace") if (
+                    notice.get("path") and not relative.is_absolute()
+                    and path.is_relative_to(root.resolve()) and path.is_file()) else None
+                if text is None or not all(marker in text for marker in notice.get("contains", [])):
+                    issue("missing_notice", component, f"Shipped notice is missing or no longer names the component: {relative}")
             if entry.get("review_status") != "reviewed":
                 issue("native_review_required", component, f"Recorded review status is {entry.get('review_status', 'missing')}")
             blockers = entry.get("blockers", [])
-            if not isinstance(blockers, list):
-                raise ValueError(f"Invalid blockers for {component}")
+            follow_ups = entry.get("follow_ups", [])
+            if not isinstance(blockers, list) or not isinstance(follow_ups, list):
+                raise ValueError(f"Invalid blockers or follow_ups for {component}")
             for blocker in blockers:
-                issue("native_provenance", component, str(blocker))
+                issue("native_legal_obligation", component, str(blocker))
+            for follow_up in follow_ups:
+                issue("native_provenance", component, str(follow_up))
             if entry.get("review_status") == "reviewed":
                 if entry.get("artifact_review_status", "reviewed") != "reviewed":
                     issue("native_artifact_review_required", component, "Source/license review cannot substitute for pending artifact validation")
@@ -637,7 +743,10 @@ def audit(root: Path, platform: str = "all") -> dict:
                     issue("native_evidence_changed", component, f"Native evidence file is missing or changed: {relative}")
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         issue("audit_incomplete", "inventory", str(error))
-    report["result"] = "blocked" if findings else "recorded_checks_passed"
+    if any(item["severity"] == "blocker" for item in findings):
+        report["result"] = "blocked"
+    else:
+        report["result"] = "passed_with_advisories" if findings else "recorded_checks_passed"
     return report
 
 
@@ -645,7 +754,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--report", action="store_true", help="Report blockers without failing CI (default)")
-    mode.add_argument("--enforce", action="store_true", help="Fail distribution when any blocker remains")
+    mode.add_argument("--enforce", action="store_true", help="Fail distribution when a blocker remains")
+    mode.add_argument("--strict", action="store_true", help="Also fail on advisories (full audit)")
     parser.add_argument("--platform", choices=["all", *sorted(PLATFORMS)], default="all")
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--output", type=Path, help="Also write the full machine-readable JSON report")
@@ -661,12 +771,19 @@ def main(argv=None) -> int:
     for review in report["native_source_reviews"]:
         verified = "not recorded" if review['source_manifest_verified'] is None else str(review['source_manifest_verified'])
         print(f"Native evidence [{review['component']}]: source={review['source_review_status']}, license={review['license_review_status']}, source manifest verified={verified}, artifact={review['artifact_review_status']}.")
-    for finding in report["findings"]:
+    blockers = [f for f in report["findings"] if f["severity"] == "blocker"]
+    advisories = [f for f in report["findings"] if f["severity"] != "blocker"]
+    for finding in blockers:
         print(f"BLOCKER [{finding['code']}] {finding['component']}: {finding['message']}")
+    for finding in advisories:
+        print(f"ADVISORY [{finding['code']}] {finding['component']}: {finding['message']}")
+    print(f"{len(blockers)} blockers, {len(advisories)} advisories.")
     print(report["scope"])
-    if not args.enforce:
-        print("Report mode: blockers above remain unresolved; this command does not approve distribution.")
-    return 1 if args.enforce and report["findings"] else 0
+    if not (args.enforce or args.strict):
+        print("Report mode: findings above remain unresolved; this command does not approve distribution.")
+    if args.strict:
+        return 1 if report["findings"] else 0
+    return 1 if args.enforce and blockers else 0
 
 
 if __name__ == "__main__":

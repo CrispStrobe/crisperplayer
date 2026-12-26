@@ -263,6 +263,11 @@ jobs:
           name: native-audio-evidence-${{ matrix.target }}
           path: build/license-evidence/native-audio.json
           if-no-files-found: error
+      - name: Mac app bundles the Rust SMB bridge and no libsmb2 (LGPL)
+        if: matrix.target == 'macos'
+        run: |
+          test -d build/macos/Build/Products/Release/crisperplayer.app/Contents/Frameworks/crisp_smb_bridge.framework
+          if ls -d build/macos/Build/Products/Release/crisperplayer.app/Contents/Frameworks/*smb2* 2>/dev/null; then echo 'libsmb2 must not ship on macOS'; exit 1; fi
       - name: Ad-hoc sign complete Mac app
         if: matrix.target == 'macos'
         run: |

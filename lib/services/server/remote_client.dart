@@ -30,11 +30,13 @@ final shared.SmbBackend appDefaultSmbBackend = shared.parseSmbBackend(
   const String.fromEnvironment('CRISPER_SMB_DEFAULT', defaultValue: 'auto'),
 )!;
 
-/// Whether this build bundles libsmb2. The iOS app does not (LGPL-2.1; see
-/// packages/dart_smb2/CRISP_PATCHES.md), so SMB there always uses the Rust
-/// engine, whatever a saved or restored profile chose. Tests may change it.
+/// Whether this build bundles libsmb2. The iOS and macOS apps do not
+/// (LGPL-2.1; see packages/dart_smb2/CRISP_PATCHES.md), so SMB there always
+/// uses the Rust engine, whatever a saved or restored profile chose. Tests may
+/// change it.
 bool libsmb2Bundled =
-    const bool.fromEnvironment('dart.library.js_interop') || !Platform.isIOS;
+    const bool.fromEnvironment('dart.library.js_interop') ||
+    !(Platform.isIOS || Platform.isMacOS);
 
 /// The engine an SMB connection actually uses in this build.
 shared.SmbBackend smbBackendForBuild(shared.SmbBackend? chosen) =>

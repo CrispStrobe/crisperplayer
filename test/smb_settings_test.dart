@@ -28,6 +28,8 @@ class _Remote extends RemoteLibraryService {
 }
 
 void main() {
+  // These tests cover builds that bundle libsmb2, also on macOS hosts.
+  setUp(() => libsmb2Bundled = true);
   TestWidgetsFlutterBinding.ensureInitialized();
   HttpOverrides.global = null;
 

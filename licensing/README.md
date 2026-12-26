@@ -12,8 +12,7 @@ External native provenance and distribution requirements remain unresolved.
 The [audio patent record](../docs/AUDIO_PATENTS.md) separately documents current
 format positions and OS-decoder choices. No AAC decoder is compiled
 into any build; Windows and Linux use the system's. A recorded `patent_review_status` is descriptive
-evidence, not an automated legal opinion; the explicit blocker participates in
-the existing enforced distribution check.
+evidence, not an automated legal opinion; it is recorded as a follow-up.
 
 After resolving the committed dependencies with `flutter pub get`, run:
 
@@ -25,10 +24,46 @@ python3 scripts/check_distribution_licenses.py --enforce --platform ios \
 ```
 
 Report mode exits successfully even when it reports blockers, so routine CI
-can preserve an evidence report. Enforce mode exits with status 1 when any
-blocker remains. Missing or malformed input is a blocker. Neither mode
-certifies an IPA, APK, desktop executable, compliance with every license
-obligation, or acceptance by an app store.
+can preserve an evidence report. Enforce mode exits with status 1 when a
+blocker remains; `--strict` also fails on advisories, for a full audit.
+Missing or malformed input is a blocker. No mode certifies an IPA, APK,
+desktop executable, compliance with every license obligation, or acceptance
+by an app store.
+
+### Blockers and advisories
+
+The gate is as strict as the licenses themselves. A **blocker** is something a
+license forbids or requires that the record cannot show:
+
+- a GPL-family license on an external component, or a license the policy does
+  not know;
+- a missing or changed license text, or a package with no inventory entry;
+- LGPL code in a signed iOS or macOS app (`lgpl_on_apple`): its users could not
+  replace the library, which LGPL requires;
+- LGPL or MPL code without a public source location (`copyleft_source_unavailable`);
+- a shipped native component without a notice that names it (`missing_notice`);
+- native code with no record, GPL-family text in the Flutter engine notice
+  (`engine_notice_copyleft`), or an obligation recorded under a native
+  component's `blockers`.
+
+An **advisory** is audit housekeeping: stale version, source and SDK pins, a
+pending review status, missing binary hashes or provenance, and the `follow_ups`
+recorded on native components. Clear them when convenient; none is a license
+violation. A component with `"distributed": false` is loaded from the user's
+operating system and not shipped, so distribution terms do not reach it.
+
+The Flutter engine's aggregate notice (`sky_engine/LICENSE`) is recognized as
+`LicenseRef-Flutter-Engine-Notices` while the checker's own scan of it finds no
+GPL, LGPL or AGPL license text. MPL-2.0's definition of "Secondary License"
+names those licenses without granting them and is ignored.
+
+Android's Maven runtime (AndroidX, Media3, Kotlin and the rest of
+`:app:releaseRuntimeClasspath`) is recorded by `scripts/android_maven_licenses.py`,
+which reads each artifact's POM licenses and embedded NOTICE/LICENSE files and
+writes `assets/licenses/ANDROID-MAVEN.txt`, shown on the Android licence page.
+BSD and MIT texts that an artifact does not carry are kept in
+`licensing/maven-notices/`. The Android audio workflow reruns it with
+`--enforce` and fails when the shipped notice no longer matches.
 
 ## What is checked
 

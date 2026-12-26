@@ -14,6 +14,7 @@ import 'sync/plex_progress_service.dart';
 import 'sync/server_progress_service.dart';
 import 'sync/play_reporting.dart';
 import 'server/remote_library_service.dart';
+import 'server/remote_client.dart' show libsmb2Bundled;
 import 'server/smb_check.dart';
 import 'audio/waveform_service.dart';
 
@@ -374,7 +375,7 @@ class DesktopControlService {
           secret: _string(args, 'secret'),
           requireEncryption: args['requireEncryption'] != false,
           engines: engines == null
-              ? const [SmbBackend.libsmb2, SmbBackend.rust]
+              ? [if (libsmb2Bundled) SmbBackend.libsmb2, SmbBackend.rust]
               : [
                   for (final name in engines as List)
                     parseSmbBackend(name) ??

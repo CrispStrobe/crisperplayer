@@ -68,10 +68,12 @@ void main(List<String> args) async {
   await build(args, (input, output) async {
     if (!input.config.buildCodeAssets) return;
     final code = input.config.code;
-    // CrisperPlayer patch: `hooks.user_defines.dart_smb2.skip_ios: true`
-    // bundles no libsmb2 (LGPL-2.1) into iOS apps. The app must then use
-    // only the Rust SMB engine there; a libsmb2 call fails to resolve.
-    if (code.targetOS == OS.iOS && input.userDefines['skip_ios'] == true) {
+    // CrisperPlayer patch: `hooks.user_defines.dart_smb2.skip_ios: true` and
+    // `skip_macos: true` bundle no libsmb2 (LGPL-2.1) into iOS or macOS apps.
+    // The app must then use only the Rust SMB engine there; a libsmb2 call
+    // fails to resolve.
+    if ((code.targetOS == OS.iOS && input.userDefines['skip_ios'] == true) ||
+        (code.targetOS == OS.macOS && input.userDefines['skip_macos'] == true)) {
       return;
     }
     final target = _Target.of(code);

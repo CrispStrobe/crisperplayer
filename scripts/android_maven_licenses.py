@@ -51,7 +51,7 @@ ENGINE_REF = "LicenseRef-Flutter-Engine-Notices"
 APACHE_TEXT_URL = "https://www.apache.org/licenses/LICENSE-2.0.txt"
 # Licenses that must be reproduced in a binary (BSD, MIT) need their text with
 # the copyright line. When an artifact does not carry it, the text is kept in
-# licensing/maven-notices/<group>:<artifact>.txt.
+# licensing/maven-notices/<group>/<artifact>.txt (no ":" so Windows can check it out).
 REPRODUCE = {"BSD-2-Clause", "BSD-3-Clause", "MIT", "ISC"}
 SUPPLEMENTS = Path(__file__).resolve().parents[1] / "licensing/maven-notices"
 NOTICE_NAME = re.compile(r"(?:^|/)(?:META-INF/)?(?:NOTICE|LICENSE)(?:\.txt|\.md)?$", re.I)
@@ -221,7 +221,8 @@ def notice_text(report: dict, apache_text: str) -> str:
             continue
         own = [b for b in row.get("_texts", {}).values() if "Apache License" not in b[:200]]
         group_artifact = row["coordinate"].rsplit(":", 1)[0]
-        supplement = SUPPLEMENTS / f"{group_artifact}.txt"
+        group, artifact = group_artifact.split(":", 1)
+        supplement = SUPPLEMENTS / group / f"{artifact}.txt"
         if supplement.is_file():
             texts[f"{group_artifact} (licensing/maven-notices)"] = supplement.read_text(encoding="utf-8").strip()
         elif not own:

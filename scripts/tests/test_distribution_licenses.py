@@ -53,7 +53,8 @@ class DistributionLicenseTests(unittest.TestCase):
             "schema_version": 1,
             "components": [{
                 "id": "native", "platforms": ["ios"], "version": "1.0",
-                "license_expression": "LGPL-2.1-or-later", "review_status": "reviewed",
+                "license_expression": "MIT", "review_status": "reviewed",
+                "notice": {"path": "LICENSE"},
                 "artifact": {"url": "https://example.invalid/library", "sha256": "d" * 64},
                 "source": {"repository": "https://example.invalid/source", "revision": "e" * 40},
                 "evidence": [{"url": "https://example.invalid/review"}], "blockers": [],
@@ -214,7 +215,7 @@ class DistributionLicenseTests(unittest.TestCase):
         entry = self.recorded("transitive")
         entry["license_expression"] = "LGPL-3.0-or-later"
         entry["license_files"][0]["sha256"] = check.digest(source_root / "LICENSE")
-        self.assertEqual(self.findings(), [])
+        self.assertEqual(self.findings("android"), [])
 
     def test_spdx_parser_rejects_gpl_and_unknown_or_malformed_grants(self):
         for expression in ("GPL-2.0-or-later", "MIT AND AGPL-3.0-only", "MIT OR GPL-3.0-only", "GPL-3.0-only WITH GCC-exception-3.1", "LicenseRef-Unknown", "MIT Apache-2.0", "MIT AND", "(MIT", ""):
@@ -475,7 +476,7 @@ class DistributionLicenseTests(unittest.TestCase):
         self.native["components"].append({
             "id": "linux-only", "platforms": ["linux"], "version": "uncontrolled",
             "license_expression": "GPL-2.0-or-later", "review_status": "needs_review",
-            "blockers": ["System build is not pinned"],
+            "follow_ups": ["System build is not pinned"],
         })
         self.assertEqual(self.findings("ios"), [])
         codes = self.codes("linux")
@@ -520,6 +521,111 @@ class DistributionLicenseTests(unittest.TestCase):
         report = json.loads(output.read_text())
         self.assertEqual(report["result"], "blocked")
         self.assertEqual(report["findings"][0]["code"], "audit_incomplete")
+
+    def severities(self, platform="all"):
+        return {row["code"]: row["severity"] for row in self.findings(platform)}
+
+    def test_audit_housekeeping_is_advisory_and_only_strict_fails_on_it(self):
+        self.graph["packages"][1]["version"] = "2.0.0"
+        self.locks["dependency"] = {**self.locks["dependency"], "sha256": "1" * 64}
+        self.recorded("dependency")["review_status"] = "needs_review"
+        self.native["components"][0]["follow_ups"] = ["Record the device build hash"]
+        del self.native["components"][0]["artifact"]["sha256"]
+        severities = self.severities()
+        self.assertEqual(set(severities.values()), {"advisory"})
+        self.assertTrue({"version_changed", "source_changed", "review_required",
+                         "native_provenance", "missing_native_hash"}.issubset(severities))
+        self.assertEqual(check.audit(self.root)["result"], "passed_with_advisories")
+        common = ["--root", str(self.root), "--platform", "ios"]
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(check.main([*common, "--enforce"]), 0)
+            self.assertEqual(check.main([*common, "--strict"]), 1)
+
+    def test_license_facts_stay_blockers(self):
+        (self.root / "cache/transitive/LICENSE").write_text("Relicensed")
+        self.recorded("dependency")["license_expression"] = "GPL-3.0-only"
+        self.native["components"][0]["blockers"] = ["Offer the corresponding source"]
+        severities = self.severities()
+        for code in ("license_evidence_changed", "license_policy", "native_legal_obligation"):
+            self.assertEqual(severities.get(code), "blocker", code)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(check.main(["--root", str(self.root), "--enforce"]), 1)
+
+    def test_lgpl_native_code_blocks_only_signed_apple_targets(self):
+        entry = self.native["components"][0]
+        entry.update(license_expression="LGPL-2.1-or-later", platforms=["android", "ios", "macos"])
+        self.inventory["required_native_components"][0]["platforms"] = entry["platforms"]
+        self.assertEqual(self.findings("android"), [])
+        for platform in ("ios", "macos", "all"):
+            with self.subTest(platform=platform):
+                self.assertIn("lgpl_on_apple", self.codes(platform))
+
+    def test_lgpl_dart_code_blocks_apple_targets(self):
+        self.recorded("transitive")["license_expression"] = "LGPL-3.0-only"
+        self.assertNotIn("lgpl_on_apple", self.codes("android"))
+        self.assertIn("lgpl_on_apple", self.codes("ios"))
+
+    def test_copyleft_native_code_needs_a_public_source(self):
+        entry = self.native["components"][0]
+        entry["license_expression"] = "MIT AND MPL-2.0"
+        self.assertEqual(self.findings(), [])
+        entry["source"]["repository"] = "local checkout"
+        self.assertIn("copyleft_source_unavailable", self.codes())
+
+    def test_native_component_needs_a_shipped_notice_naming_it(self):
+        entry = self.native["components"][0]
+        entry["notice"] = {"path": "LICENSE", "contains": ["Application"]}
+        self.assertEqual(self.findings(), [])
+        entry["notice"]["contains"] = ["Something else"]
+        self.assertIn("missing_notice", self.codes())
+        del entry["notice"]
+        self.assertEqual(self.severities()["missing_notice"], "blocker")
+        entry["notice"] = {"flutter_notices": True}
+        self.assertEqual(self.findings(), [])
+
+    def test_host_provided_libraries_are_not_distribution(self):
+        self.native["components"].append({
+            "id": "system", "platforms": ["linux"], "license_expression": None,
+            "review_status": "needs_review", "distributed": False,
+            "follow_ups": ["Confirm the bundle copies no system library"],
+        })
+        self.assertEqual(self.severities("linux"), {"native_provenance": "advisory"})
+
+    ENGINE_NOTICE = "\n".join([
+        "skia", "", "BSD-style grant", "-" * 80,
+        "fallback_root_certificates", "", "Mozilla Public License Version 2.0",
+        "\"Secondary License\" means either the GNU General Public License, Version 2.0, the GNU",
+        "Lesser General Public License, Version 2.1, the GNU Affero General Public License",
+        "  This Source Code Form is \"Incompatible With Secondary Licenses\", as",
+        "  defined by the Mozilla Public License, v. 2.0.", "-" * 80,
+        "zlib", "", "zlib grant",
+    ])
+
+    def test_engine_notice_scan_ignores_mpl_definitions_but_finds_gpl_grants(self):
+        self.assertEqual(check.engine_copyleft(self.ENGINE_NOTICE), [])
+        gpl = self.ENGINE_NOTICE + "\n" + "-" * 80 + "\nreadline\n\nGNU GENERAL PUBLIC LICENSE Version 3"
+        self.assertEqual(check.engine_copyleft(gpl), ["readline"])
+
+    def add_engine(self, notice):
+        self.add_package("sky_engine")
+        self.graph["packages"][0]["dependencies"].append("sky_engine")
+        path = self.root / "cache/sky_engine/LICENSE"
+        path.write_text(notice)
+        entry = self.recorded("sky_engine")
+        entry["license_expression"] = check.ENGINE_NOTICE_REF
+        entry["license_files"][0]["sha256"] = check.digest(path)
+        return path
+
+    def test_engine_aggregate_is_recognized_only_while_it_carries_no_gpl(self):
+        path = self.add_engine(self.ENGINE_NOTICE)
+        self.assertEqual(self.findings(), [])
+        self.assertEqual(check.audit(self.root)["engine_notice"]["copyleft_entries"], [])
+        # A new SDK's notice is rescanned rather than blocked.
+        path.write_text(self.ENGINE_NOTICE + "\nnew entry")
+        self.assertEqual(self.severities(), {"sdk_changed": "advisory"})
+        path.write_text(self.ENGINE_NOTICE + "\n" + "-" * 80 + "\nreadline\n\nGNU General Public License")
+        codes = self.codes()
+        self.assertTrue({"engine_notice_copyleft", "license_policy", "license_evidence_changed"}.issubset(codes))
 
     def test_malformed_inventory_and_graph_are_not_silently_ignored(self):
         self.graph["packages"][1]["dependencies"].append("missing")

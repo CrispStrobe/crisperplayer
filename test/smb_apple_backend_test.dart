@@ -21,7 +21,7 @@ void main() {
     expect(smb(SmbBackend.auto).smbBackend, SmbBackend.auto);
   });
 
-  test('builds without libsmb2 (iOS) always use the Rust engine', () {
+  test('builds without libsmb2 (iOS, macOS) always use the Rust engine', () {
     libsmb2Bundled = false;
     for (final saved in [null, ...SmbBackend.values]) {
       expect(smb(saved).smbBackend, SmbBackend.rust, reason: '$saved');

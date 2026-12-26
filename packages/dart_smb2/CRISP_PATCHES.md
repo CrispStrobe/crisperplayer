@@ -28,4 +28,8 @@ Vendored into CrisperPlayer from CrispCloud `e0d29a7c` (`packages/dart_smb2`).
 `hook/build.dart` honours `hooks.user_defines.dart_smb2.skip_ios: true`: for an
 iOS target it adds no code asset, so the LGPL-2.1 libsmb2 binary is not in the
 App Store build. CrisperPlayer uses the Rust SMB engine (crisp_storage) on iOS.
-Other targets are unchanged.
+
+`skip_macos: true` does the same for macOS targets (since 0.1.0 build 23): a
+signed Mac app gives users no practical way to replace the library, which
+LGPL-2.1 requires, so macOS also uses only the Rust engine. Android, Linux and
+Windows still bundle libsmb2 as a separately replaceable shared library.

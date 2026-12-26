@@ -2,7 +2,7 @@
   "schema_version": 1,
   "reviewed_at": "2026-11-11",
   "root_package": "crisperplayer",
-  "root_pubspec_sha256": "85e5e0982b5f215acf2e07b8eac80821cdbc3afafa60f2b8477eb959c110b6ea",
+  "root_pubspec_sha256": "a8dc27d2b7d5816b43bb5b3fe22149ae6d62edd8ff5eeb2c9902cffc38ae826e",
   "scope": "Package-level declared grants and exact resolved source/license evidence. Reviewed means the recorded package grant was identified; it is not approval of copied third-party code, native transitive payloads, final artifacts, patent rights, or store distribution. Known unresolved native closure is recorded separately. Dev-only graph branches are excluded; packages reachable through production dependencies remain included even if named test. The exact user-owned CrisperPlayer and crisp_storage identities have an explicit external-license policy exemption; their original license files and every external dependency remain checked.",
   "sdk": {
     "flutter_version": "3.44.4",
@@ -370,7 +370,7 @@
       "source": {
         "type": "root"
       },
-      "pubspec_sha256": "85e5e0982b5f215acf2e07b8eac80821cdbc3afafa60f2b8477eb959c110b6ea",
+      "pubspec_sha256": "a8dc27d2b7d5816b43bb5b3fe22149ae6d62edd8ff5eeb2c9902cffc38ae826e",
       "license_expression": "AGPL-3.0-only",
       "review_status": "reviewed",
       "license_files": [
@@ -532,7 +532,7 @@
         "BSD-3-Clause upstream 0.2.5 with a documented Crisp Apple packaging patch. Native libsmb2 remains LGPL-2.1-or-later and is reviewed separately.",
         "Vendored from CrispCloud e0d29a7c with one CrisperPlayer patch (CRISP_PATCHES.md): with hooks.user_defines.dart_smb2.skip_ios the build hook adds no libsmb2 asset for iOS, so the App Store build contains no LGPL code from it; iOS uses only the Rust SMB engine."
       ],
-      "source_tree_sha256": "2c88c0a78112fbf2d0f209f62e09e137b8ab081d08fb4624b40c009319f4925e"
+      "source_tree_sha256": "b1ffbd7be85734ae3e89f96422be160a34968a13feb30d8c980b6c28584a1231"
     },
     {
       "name": "dartssh2",
@@ -2561,8 +2561,8 @@
         "sdk": "flutter"
       },
       "pubspec_sha256": "f08241742a8286a35aacc231780fdae568a6d0927a7d7b2f080dfd60f56b11b6",
-      "license_expression": null,
-      "review_status": "needs_review",
+      "license_expression": "LicenseRef-Flutter-Engine-Notices",
+      "review_status": "reviewed",
       "license_files": [
         {
           "package": "sky_engine",
@@ -2571,7 +2571,7 @@
         }
       ],
       "notes": [
-        "Generated aggregate engine notice contains multiple third-party grants. References to GPL in BSD compatibility language or MPL definitions are not evidence of a shipped GPL component. Target engine binaries and full license closure still require review."
+        "Aggregate engine notice, recognized as a whole while the checker's scan finds no GPL-family license text in it (MPL-2.0's definition of Secondary License is not a grant). Flutter 3.44.4: 1,594 entries, none GPL/LGPL/AGPL."
       ]
     },
     {
@@ -3378,7 +3378,6 @@
       "id": "libsmb2-r10",
       "platforms": [
         "android",
-        "macos",
         "linux",
         "windows"
       ]
@@ -4441,7 +4440,7 @@
     {
       "package": "crisperplayer",
       "path": ".github/workflows/ci.yml",
-      "sha256": "c481b516de028ea21687f5db1d13819b545c2cb1d344da6d90a181f5c50c46b5",
+      "sha256": "c503c3fb44a894f0d85ba83edf04d05979b3605278b1b4e3ca170b99d0437b7c",
       "platforms": [
         "android"
       ]
@@ -4470,7 +4469,7 @@
     {
       "package": "crisperplayer",
       "path": ".github/workflows/release.yml",
-      "sha256": "93ad182f3d3a82821ec9aae1e1a55803d6f4e181a4e3cdd8bab4023ff338a033",
+      "sha256": "134dbd19617d1c654bf8266f980f4dc60917ef2d8ea2230bc45cfa36eb2964c7",
       "platforms": [
         "android"
       ]
@@ -4547,7 +4546,7 @@
     {
       "package": "crisperplayer",
       "path": "lib/services/native_licenses.dart",
-      "sha256": "02b076d79dbe203fedbee0a63a8ef8dcf505162e93b411176207b0c734b0dd52",
+      "sha256": "440523ee68ae49817ab3135cf26cdd87d0c1422283b1f245ccebdcf45a2a09d0",
       "platforms": [
         "android",
         "ios",
@@ -4608,7 +4607,7 @@
     {
       "package": "dart_smb2",
       "path": "hook/build.dart",
-      "sha256": "b5f453962b35099dbd6daad8f7109d5d43ecda7fef8699e14267f70c31563407",
+      "sha256": "39aaf033f50ee4f23cb1d2859332524514558bec82a5373f56f03583c7840c97",
       "platforms": [
         "android",
         "ios",

@@ -75,7 +75,7 @@ or replace the text of any published additional permission or third-party grant.
 | Component | Evidence in this checkout | Consequence |
 | --- | --- | --- |
 | Direct Windows/Linux audio | Glint's selected MIT/Apache source closure, output-only miniaudio and the existing shared DSP core. | Preserve exact source/artifact identity and all original notices; passing playback tests do not complete distribution review. |
-| SMB/NAS | `crisp_storage → dart_smb2 0.2.1 → libsmb2-r9`; the BSD wrapper bundles an LGPL-2.1-or-later native library. | Keep source/replacement and target artifact reviews explicit. The successful Linux bundle audit confirms `libdart_smb2.so`; other targets follow the platform build hook. |
+| SMB/NAS | iOS and macOS: only the Rust SMB engine (MIT/Apache), no libsmb2. Android, Linux, Windows: `crisp_storage → dart_smb2 0.2.5 → libsmb2-r10`, an LGPL-2.1-or-later native library behind a BSD wrapper. | libsmb2 ships as a separate, replaceable shared library with its notice and public source. A signed Apple app cannot offer that, so the vendored hook skips it there (`skip_ios`, `skip_macos`) and the checker blocks LGPL on Apple targets. |
 | Linux host libraries | GTK/GLib, libsecret, PulseAudio/ALSA and glibc-based runtime dependencies are separate system libraries. | Record the exact target distribution's dependency closure. Removing mpv does not remove these LGPL system dependencies. Optional JACK loading is disabled in the owned output configuration. |
 
 Filen and Internxt are MPL-2.0 components. Their source availability and notice

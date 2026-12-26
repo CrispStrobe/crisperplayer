@@ -9,8 +9,11 @@ void registerNativeLicenses() {
       'Copyright © 2026 Christian Ströbele. Licensed under GNU AGPL version 3.\n\n'
       '${await rootBundle.loadString('assets/licenses/AGPL-3.0.txt')}',
     );
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) {
-      // The iOS app bundles no libsmb2 (packages/dart_smb2/CRISP_PATCHES.md).
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.iOS &&
+            defaultTargetPlatform != TargetPlatform.macOS)) {
+      // The iOS and macOS apps bundle no libsmb2
+      // (packages/dart_smb2/CRISP_PATCHES.md).
       yield const LicenseEntryWithLineBreaks(['libsmb2'], smbLicense);
     }
     yield LicenseEntryWithLineBreaks([

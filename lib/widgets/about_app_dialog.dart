@@ -93,7 +93,7 @@ class _AppAboutDialogState extends State<AppAboutDialog> {
             ),
             _section(
               'Playback and storage',
-              'Android, iOS and macOS use native audio playback. Windows and Linux use direct Dart playback with Glint decoding and native audio output. The local database uses SQLite. SMB2/3 access uses the Rust SMB engine, with libsmb2 through dart_smb2 as a fallback except on iOS. Codec support depends on the platform and decoder.',
+              'Android, iOS and macOS use native audio playback. Windows and Linux use direct Dart playback with Glint decoding and native audio output. The local database uses SQLite. SMB2/3 access uses the Rust SMB engine, with libsmb2 through dart_smb2 as a fallback on Android, Windows and Linux. Codec support depends on the platform and decoder.',
             ),
             _section(
               'Radio station data',

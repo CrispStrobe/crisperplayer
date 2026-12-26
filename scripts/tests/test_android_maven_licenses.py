@@ -62,6 +62,17 @@ class MavenLicenseTests(unittest.TestCase):
         self.assertIn("UNKNOWN:\n  org.jetbrains.kotlin:kotlin-stdlib:2.3.20", text)
         self.assertNotIn("io.flutter", text)
 
+    def test_bsd_and_mit_texts_must_be_reproduced(self):
+        with patch.object(maven, "artifact_files", return_value=[]):
+            report = self.audit()
+        # androidx.core is MIT here and carries no license text of its own.
+        with self.assertRaises(SystemExit):
+            maven.notice_text(report, "Apache License\nVersion 2.0, January 2004")
+        core = next(r for r in report["artifacts"] if r["coordinate"].startswith("androidx.core:"))
+        core["_texts"] = {"META-INF/LICENSE": "MIT License\nCopyright (c) Example"}
+        self.assertIn("Copyright (c) Example",
+                      maven.notice_text(report, "Apache License\nVersion 2.0, January 2004"))
+
     def test_copyleft_and_unrecognized_names_are_not_mapped(self):
         for name in ("GNU Lesser General Public License", "Eclipse Public License 2.0", "BSD"):
             with self.subTest(name=name):

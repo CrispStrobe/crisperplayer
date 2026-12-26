@@ -4432,7 +4432,7 @@
     {
       "package": "crisperplayer",
       "path": ".github/workflows/android-audio.yml",
-      "sha256": "ef46ee87b6df83a3a4b4e415cef0336705c6d99baa1b9d0ed41f4a380602f1c7",
+      "sha256": "86727ae31d1aa05f5c0c8d331235a136d90c7eee75d041e352c65156a805eb68",
       "platforms": [
         "android"
       ]
@@ -4546,7 +4546,7 @@
     {
       "package": "crisperplayer",
       "path": "lib/services/native_licenses.dart",
-      "sha256": "440523ee68ae49817ab3135cf26cdd87d0c1422283b1f245ccebdcf45a2a09d0",
+      "sha256": "63b33717b9215d091ae06ef8179cdcf297b8e4060119040e36b28d1179184d5a",
       "platforms": [
         "android",
         "ios",

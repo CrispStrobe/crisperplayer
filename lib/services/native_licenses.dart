@@ -35,6 +35,11 @@ void registerNativeLicenses() {
     yield LicenseEntryWithLineBreaks([
       'Android NDK: packaged C++ runtime notices',
     ], await rootBundle.loadString('assets/licenses/ANDROID-NDK.txt'));
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      yield LicenseEntryWithLineBreaks([
+        'Android runtime libraries: AndroidX, Media3, Kotlin and others',
+      ], await rootBundle.loadString('assets/licenses/ANDROID-MAVEN.txt'));
+    }
     for (final version in ['2.1', '3.0']) {
       yield LicenseEntryWithLineBreaks([
         'GNU LGPL $version',

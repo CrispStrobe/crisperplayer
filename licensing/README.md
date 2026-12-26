@@ -57,6 +57,14 @@ The Flutter engine's aggregate notice (`sky_engine/LICENSE`) is recognized as
 GPL, LGPL or AGPL license text. MPL-2.0's definition of "Secondary License"
 names those licenses without granting them and is ignored.
 
+Android's Maven runtime (AndroidX, Media3, Kotlin and the rest of
+`:app:releaseRuntimeClasspath`) is recorded by `scripts/android_maven_licenses.py`,
+which reads each artifact's POM licenses and embedded NOTICE/LICENSE files and
+writes `assets/licenses/ANDROID-MAVEN.txt`, shown on the Android licence page.
+BSD and MIT texts that an artifact does not carry are kept in
+`licensing/maven-notices/`. The Android audio workflow reruns it with
+`--enforce` and fails when the shipped notice no longer matches.
+
 ## What is checked
 
 `dependencies.json` records the actual production dependency closure from

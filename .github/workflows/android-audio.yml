@@ -19,6 +19,8 @@ on:
       - 'assets/licenses/ANDROID-NDK.txt'
       - 'scripts/audit_android_audio.py'
       - 'scripts/android_maven_licenses.py'
+      - 'licensing/maven-notices/**'
+      - 'android/**'
       - 'scripts/tests/test_android_audio_audit.py'
       - 'licensing/**'
       - 'pubspec.yaml'
@@ -117,10 +119,13 @@ jobs:
               raise SystemExit('Release registrant still includes the development-only integration_test plugin')
           PY
       - name: Record the licenses of the Maven runtime libraries
-        run: >-
-          python3 scripts/android_maven_licenses.py --report
-          --output build/android-audio-evidence/maven-runtime-licenses.json
-          --notice build/android-audio-evidence/ANDROID-MAVEN.txt
+        # Fails on an unknown or GPL-family license, or when the shipped notice
+        # no longer matches the libraries (regenerate it with the same command).
+        run: |
+          python3 scripts/android_maven_licenses.py --enforce \
+            --output build/android-audio-evidence/maven-runtime-licenses.json \
+            --notice build/android-audio-evidence/ANDROID-MAVEN.txt
+          diff -u assets/licenses/ANDROID-MAVEN.txt build/android-audio-evidence/ANDROID-MAVEN.txt
       - name: Inspect the final debug and release APK payloads
         env:
           AUDIT_SOURCE_REVISION: ${{ github.sha }}

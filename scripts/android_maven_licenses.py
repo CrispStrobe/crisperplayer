@@ -49,6 +49,11 @@ COPYLEFT = re.compile(r"\b(?:A?GPL|LGPL|GNU)\b", re.I)
 ENGINE_GROUP = "io.flutter"
 ENGINE_REF = "LicenseRef-Flutter-Engine-Notices"
 APACHE_TEXT_URL = "https://www.apache.org/licenses/LICENSE-2.0.txt"
+# Licenses that must be reproduced in a binary (BSD, MIT) need their text with
+# the copyright line. When an artifact does not carry it, the text is kept in
+# licensing/maven-notices/<group>:<artifact>.txt.
+REPRODUCE = {"BSD-2-Clause", "BSD-3-Clause", "MIT", "ISC"}
+SUPPLEMENTS = Path(__file__).resolve().parents[1] / "licensing/maven-notices"
 NOTICE_NAME = re.compile(r"(?:^|/)(?:META-INF/)?(?:NOTICE|LICENSE)(?:\.txt|\.md)?$", re.I)
 NS = re.compile(r"^\{[^}]*\}")
 
@@ -210,6 +215,20 @@ def notice_text(report: dict, apache_text: str) -> str:
             body = body.strip()
             if body and body not in texts.values() and "Apache License" not in body[:200]:
                 texts[f"{row['coordinate']} ({name})"] = body
+    missing = []
+    for row in report["artifacts"]:
+        if not set(row["spdx"][:1]) & REPRODUCE:
+            continue
+        own = [b for b in row.get("_texts", {}).values() if "Apache License" not in b[:200]]
+        group_artifact = row["coordinate"].rsplit(":", 1)[0]
+        supplement = SUPPLEMENTS / f"{group_artifact}.txt"
+        if supplement.is_file():
+            texts[f"{group_artifact} (licensing/maven-notices)"] = supplement.read_text(encoding="utf-8").strip()
+        elif not own:
+            missing.append(row["coordinate"])
+    if missing:
+        raise SystemExit("No license text with copyright for: " + ", ".join(missing)
+                         + f"; add it under {SUPPLEMENTS}")
     for label, body in texts.items():
         lines += ["-" * 80, label, "", body, ""]
     lines += ["-" * 80, "Apache License, Version 2.0", "", apache_text.strip(), ""]

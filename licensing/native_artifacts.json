@@ -86,8 +86,8 @@
       "platforms": [
         "android"
       ],
-      "version": "Media3 1.4.1 plus resolved Gradle runtime closure",
-      "license_expression": null,
+      "version": "118 artifacts of :app:releaseRuntimeClasspath (Media3 1.4.1, AndroidX, Kotlin, Guava, Tink, Okio, Gson, SQLite native)",
+      "license_expression": "Apache-2.0 AND BSD-3-Clause AND CC0-1.0",
       "review_status": "needs_review",
       "source": {
         "repository": "https://github.com/androidx/media",
@@ -97,11 +97,23 @@
         {
           "url": "https://github.com/androidx/media/tree/1.4.1",
           "note": "just_audio 0.10.6 declares Media3 ExoPlayer/DASH/HLS/SmoothStreaming 1.4.1. Media3 and its Sonic implementation are Apache-2.0; no FFmpeg extension is declared by the plugin."
+        },
+        {
+          "path": "licensing/evidence/android-maven-runtime.json",
+          "sha256": "aa4b1d5c9411facb9ea44b0a52cdfe37b31c1ce76a248e99b0dea3bc2852fe33",
+          "note": "Resolved by scripts/android_maven_licenses.py in the Android audio workflow (run 51914530789): 112 Apache-2.0, the protobuf copy in DataStore BSD-3-Clause, the SQLite native library public domain (CC0-1.0), and 4 Flutter engine artifacts covered by the engine notice. No NOTICE files in any artifact; none GPL-family or unknown."
         }
       ],
       "follow_ups": [
-        "The complete Gradle release runtime dependency graph, Maven artifact hashes and transitive licenses have not been captured. Do not treat reviewed Flutter package licenses as certification of native Android dependencies."
-      ]
+        "The Android audio workflow regenerates this list on each run and fails when the shipped notice no longer matches; record per-artifact hashes if a full audit needs them."
+      ],
+      "notice": {
+        "path": "assets/licenses/ANDROID-MAVEN.txt",
+        "contains": [
+          "androidx.media3:media3-exoplayer",
+          "Copyright 2008 Google Inc."
+        ]
+      }
     },
     {
       "id": "linux-system-libraries",
@@ -317,7 +329,7 @@
         },
         {
           "path": "lib/services/native_licenses.dart",
-          "sha256": "440523ee68ae49817ab3135cf26cdd87d0c1422283b1f245ccebdcf45a2a09d0",
+          "sha256": "63b33717b9215d091ae06ef8179cdcf297b8e4060119040e36b28d1179184d5a",
           "note": "Registers portable DSP notices and the platform/native component notices in the in-app license registry."
         },
         {
@@ -332,7 +344,7 @@
         },
         {
           "path": ".github/workflows/android-audio.yml",
-          "sha256": "ef46ee87b6df83a3a4b4e415cef0336705c6d99baa1b9d0ed41f4a380602f1c7",
+          "sha256": "86727ae31d1aa05f5c0c8d331235a136d90c7eee75d041e352c65156a805eb68",
           "note": "Builds and inspects debug plus debug-signed R8 release APKs for arm64 and x86-64 after collecting pinned NDK notices."
         },
         {
@@ -486,12 +498,12 @@
         },
         {
           "path": "lib/services/native_licenses.dart",
-          "sha256": "440523ee68ae49817ab3135cf26cdd87d0c1422283b1f245ccebdcf45a2a09d0",
+          "sha256": "63b33717b9215d091ae06ef8179cdcf297b8e4060119040e36b28d1179184d5a",
           "note": "Registers Android DSP notices and the prepared exact NDK notice asset in the app license registry."
         },
         {
           "path": ".github/workflows/android-audio.yml",
-          "sha256": "ef46ee87b6df83a3a4b4e415cef0336705c6d99baa1b9d0ed41f4a380602f1c7",
+          "sha256": "86727ae31d1aa05f5c0c8d331235a136d90c7eee75d041e352c65156a805eb68",
           "note": "Builds and inspects debug plus debug-signed R8 release APKs for arm64 and x86-64 after collecting pinned NDK notices."
         },
         {

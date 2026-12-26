@@ -46,6 +46,7 @@ NS = re.compile(r"^\{[^}]*\}")
 
 
 def resolve(android: Path, configuration: str) -> list[tuple[str, str, str]]:
+    android = android.resolve()
     gradlew = android / ("gradlew.bat" if os.name == "nt" else "gradlew")
     output = subprocess.run(
         [str(gradlew), "-q", ":app:dependencies", "--configuration", configuration],
